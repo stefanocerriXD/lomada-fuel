@@ -3160,10 +3160,8 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .denuncia-acciones .boton-chico { display: inline-flex; align-items: center; gap: 5px; }
 .denuncia-acciones .boton-chico.peligro { color: var(--peligro, #c0392b); }
 
-/* Historias: editar la tuya, favorita y responder, en una fila. */
+/* Historias: editar la tuya y responder, en una fila. */
 .hdia-acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.hdia-favorita { width: 44px; padding: 0; justify-content: center; }
-.hdia-favorita.activa { border-color: #ffc83a; color: #ffc83a; }
 .favorita-ajena { margin-left: auto; }
 .favorita-ajena + .denunciar-comida { margin-left: 0; }
 .mas-opciones-cuerpo .importar-dia { display: inline-flex; align-items: center; gap: 6px; justify-self: start; }

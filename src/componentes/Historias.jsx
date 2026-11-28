@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, animate, motion, useDragControls, useMotionValue, useTransform } from "motion/react";
 import { CakeSlice, ChevronUp, Lock, Pencil, Reply, Star, X } from "lucide-react";
-import { useFavorita } from "./Favorita.jsx";
 import { useDatos } from "../lib/datos.jsx";
 import { fechaLocal, haceCuanto, hora } from "../lib/fechas.js";
 import { sumarComidas } from "../lib/macros.js";
@@ -127,7 +126,6 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
   const cargada = !item.ruta || sinFotos || cargadaClave === item.clave;
   const pausado = sostenido || detalle || oculta || !cargada;
 
-  const { favorita, alternar: alternarFavorita, disponible: favoritaDisponible } = useFavorita(comida, setAviso);
   const porComida = useMemo(() => puntajesPorComida(puntajes || [], usuario.id), [puntajes, usuario.id]);
   const puntaje = porComida.get(comida.id) || { votos: 0, promedio: 0, mio: 0, quienes: [] };
 
@@ -356,11 +354,6 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                 {propia && onEditar && (
                   <button type="button" className="hdia-responder" onClick={() => { onCerrar(); onEditar(comida); }}>
                     <Pencil size={16} /> Editar
-                  </button>
-                )}
-                {favoritaDisponible && (
-                  <button type="button" className={favorita ? "hdia-responder hdia-favorita activa" : "hdia-responder hdia-favorita"} onClick={() => { vibrar(6); alternarFavorita(); }} aria-pressed={Boolean(favorita)} aria-label={favorita ? "Sacar de favoritas" : "Guardar en favoritas"}>
-                    <Star size={17} fill={favorita ? "currentColor" : "none"} />
                   </button>
                 )}
                 {!propia && (

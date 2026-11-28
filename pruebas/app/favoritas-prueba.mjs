@@ -35,19 +35,15 @@ await p.locator(".aviso", { hasText: "Sacada de favoritas" }).waitFor();
 assert.ok(!(await favoritas(p)).includes("Pizza de muzzarella"));
 await ctx.close();
 
-// 2) En las historias: la de otro se guarda; la propia, además, se edita.
+// 2) En las historias no hay favorita (se guarda desde Imágenes); la propia se edita.
 ({ ctx, p } = await abrir({ __segundosHistoria: 600 }));
 await p.locator(".hdias").getByRole("button", { name: /^Almuerzo/ }).click();
 const visor = p.locator(".hdia-visor");
 await visor.waitFor();
 await p.waitForTimeout(600);
-// Primero Juan (12 h): sin Editar, con favorita y responder.
+// Primero Juan (12 h): sin Editar, con responder.
 assert.equal(await visor.getByRole("button", { name: "Editar" }).count(), 0, "la de otro no se edita");
-await visor.getByRole("button", { name: "Guardar en favoritas" }).click();
-await visor.locator(".hdia-aviso", { hasText: "Guardada en favoritas" }).waitFor();
-assert.ok((await favoritas(p)).includes("Ensalada con pollo"));
-assert.equal(await visor.getByRole("button", { name: "Sacar de favoritas" }).getAttribute("aria-pressed"), "true");
-await p.screenshot({ path: "capturas/historia-favorita.png" });
+assert.equal(await visor.getByRole("button", { name: /favoritas/ }).count(), 0, "sin estrella de favoritas");
 // Después la propia (Steve, 13 h): Editar abre la comida en el +.
 for (let n = 0; n < 3 && (await visor.locator(".hdia-autor > span > strong").innerText()) !== "Vos"; n += 1) {
   const caja = await visor.locator(".hdia-tipo").last().boundingBox();
