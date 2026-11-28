@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, animate, motion, useDragControls, useMotionValue, useTransform } from "motion/react";
-import { ChevronUp, Lock, Pencil, Reply, Star, X } from "lucide-react";
+import { CakeSlice, ChevronUp, Lock, Pencil, Reply, Star, X } from "lucide-react";
 import { useFavorita } from "./Favorita.jsx";
 import { useDatos } from "../lib/datos.jsx";
 import { fechaLocal, haceCuanto, hora } from "../lib/fechas.js";
@@ -49,8 +49,8 @@ function useVistas() {
 }
 
 export default function HistoriasComidas({ delDia, onEditar }) {
-  const { fotos, usuario, castigo } = useDatos();
-  const grupos = useMemo(() => historiasDelDia(delDia), [delDia]);
+  const { fotos, usuario, castigo, invitaciones } = useDatos();
+  const grupos = useMemo(() => historiasDelDia(delDia, invitaciones || []), [delDia, invitaciones]);
   const [vistas, marcarVista] = useVistas();
   // Al abrir se congela la lista: si alguien sube algo mientras mirás, no se corre lo que estás viendo.
   const [abierta, setAbierta] = useState(null);
@@ -244,6 +244,11 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
   }
 
   const titulo = comida.descripcion || grupo.tipo.texto;
+  // La comida grupal: con quiénes más la comió ("con Juan y vos").
+  const nombresCon = (ids) => {
+    const n = ids.map((id) => (id === usuario.id ? "vos" : perfiles[id]?.nombre || "alguien"));
+    return n.length > 1 ? `${n.slice(0, -1).join(", ")} y ${n.at(-1)}` : n[0];
+  };
   const kcal = Math.round(comida.calorias || 0);
 
   return createPortal(
@@ -285,14 +290,20 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                   </ul>
                 </div>
               )}
-              {item.postre && <span className="hdia-postre">🍮 Postre{comida.postre_nombre ? ` · ${comida.postre_nombre}` : ""}</span>}
+              {/* Que se vea que es la misma comida: qué foto es, o que es el postre de esa comida. */}
+              {item.postre ? (
+                <span className="hdia-postre"><CakeSlice size={14} aria-hidden="true" /> Postre{comida.postre_nombre ? ` · ${comida.postre_nombre}` : ""}</span>
+              ) : item.ruta && item.fotos > 1 ? (
+                <span className="hdia-postre">Foto {item.numero} de {item.fotos}</span>
+              ) : null}
             </div>
             <div className="hdia-sombra arriba" aria-hidden="true" />
             <div className="hdia-sombra abajo" aria-hidden="true" />
 
             <div className="hdia-barras" aria-hidden="true">
+              {/* Las fotos de una misma comida van pegadas; entre comidas, un espacio más grande. */}
               {grupo.items.map((it, n) => (
-                <span key={it.clave}>
+                <span key={it.clave} className={n > 0 && grupo.items[n - 1].comida.id !== it.comida.id ? "otra-comida" : undefined}>
                   {n < pos.i && <span className="llena" />}
                   {n === pos.i && (
                     <span
@@ -311,6 +322,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                 <Avatar perfil={perfil} tam={34} />
                 <span>
                   <strong>{propia ? "Vos" : perfil?.nombre || "Amigo"}</strong>
+                  {item.con.length > 0 && <em className="hdia-con">con {nombresCon(item.con)}</em>}
                   <small>{grupo.tipo.texto} · {comida.fecha === fechaLocal(new Date(comida.creado_en)) ? hora(comida.creado_en) : haceCuanto(comida.creado_en)}</small>
                 </span>
               </button>

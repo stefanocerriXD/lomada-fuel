@@ -1,19 +1,50 @@
 // Las historias de un día (Resumen): por comida, cada foto es una historia; la comida sin foto, una tarjeta.
 // Van por hora de carga. No entran las planeadas, las privadas, el resumen del día ni la fiesta.
+// Las fotos de una misma comida (las extra y el postre) van seguidas y se saben de la misma comida.
+// La comida grupal sale una sola vez, la de quien la subió, con quiénes más la comieron.
 import { TIPOS } from "./macros.js";
 import { puntuable } from "./estrellas.js";
 
 const conAlimentos = (c) => (c.alimentos || []).some((a) => a.fuente !== "foto" && !/^(importado|foto)$/i.test(a.nombre || ""));
 
-export function historiasDelDia(delDia) {
+// La copia de una comida grupal (la que le queda al invitado): tiene grupo_comida apuntando a otra.
+const esCopia = (c) => Boolean(c.grupo_comida) && c.grupo_comida !== c.id;
+
+export function historiasDelDia(delDia, invitaciones = []) {
+  const ids = new Set(delDia.map((c) => c.id));
+  // Con quién más se comió cada comida: las copias aceptadas y los invitados que no dijeron que no.
+  const conQuien = (comida) => {
+    const raiz = esCopia(comida) ? comida.grupo_comida : comida.id;
+    const quienes = [
+      ...delDia.filter((c) => c.id !== comida.id && (c.grupo_comida === raiz || c.id === raiz)).map((c) => c.usuario_id),
+      ...invitaciones.filter((i) => i.comida_id === raiz && i.estado !== "rechazada").map((i) => i.para_usuario),
+    ];
+    return [...new Set(quienes)].filter((u) => u && u !== comida.usuario_id);
+  };
+
   return TIPOS.map((tipo) => {
     const lista = delDia
       .filter((c) => c.tipo === tipo.id && puntuable(c) && (c.foto_path || c.postre_foto || Number(c.calorias) > 0 || conAlimentos(c)))
+      // Si está la de quien la subió, la copia no se repite.
+      .filter((c) => !(esCopia(c) && ids.has(c.grupo_comida)))
       .sort((a, b) => (a.creado_en < b.creado_en ? -1 : a.creado_en > b.creado_en ? 1 : 0));
     const items = lista.flatMap((comida) => {
-      const rutas = [comida.foto_path, ...(comida.fotos_extra || []), comida.postre_foto].filter(Boolean);
-      return (rutas.length ? rutas : [null]).map((ruta, n) => ({ clave: `${comida.id}:${n}`, comida, ruta, postre: Boolean(ruta) && ruta === comida.postre_foto }));
+      const fotos = [comida.foto_path, ...(comida.fotos_extra || [])].filter(Boolean);
+      const rutas = [...fotos, comida.postre_foto].filter(Boolean);
+      const con = conQuien(comida);
+      return (rutas.length ? rutas : [null]).map((ruta, n) => ({
+        clave: `${comida.id}:${n}`,
+        comida,
+        ruta,
+        postre: Boolean(ruta) && ruta === comida.postre_foto,
+        // Qué foto es dentro de su comida (sin contar el postre): "Foto 2 de 3".
+        numero: n + 1,
+        fotos: fotos.length,
+        primera: n === 0,
+        con,
+      }));
     });
-    return { tipo, items, personas: new Set(lista.map((c) => c.usuario_id)).size };
+    const personas = new Set(lista.flatMap((c) => [c.usuario_id, ...conQuien(c)]));
+    return { tipo, items, personas: personas.size };
   });
 }

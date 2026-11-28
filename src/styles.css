@@ -2948,6 +2948,10 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .hdia-cabecera { position: absolute; top: calc(env(safe-area-inset-top) + 16px); left: 8px; right: 2px; z-index: 3; display: flex; align-items: center; gap: 8px; transition: opacity 0.2s; }
 .hdia-autor { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 4px; border: 0; background: none; color: #fff; text-align: left; text-shadow: 0 1px 3px rgb(0 0 0 / 50%); }
 .hdia-autor span { display: grid; min-width: 0; line-height: 1.2; }
+/* El nombre y, al lado, con quiénes más comió; abajo la comida y la hora. */
+.hdia-autor > span:last-child { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 6px; }
+.hdia-autor > span:last-child small { grid-column: 1 / -1; }
+.hdia-con { overflow: hidden; font-size: 0.82rem; font-style: normal; font-weight: 600; opacity: 0.92; text-overflow: ellipsis; white-space: nowrap; }
 .hdia-autor strong { overflow: hidden; font-size: 0.95rem; text-overflow: ellipsis; white-space: nowrap; }
 .hdia-autor small { font-size: 0.76rem; opacity: 0.85; }
 .hdia-cerrar { display: grid; place-items: center; width: 46px; height: 46px; margin-left: auto; border: 0; background: none; color: #fff; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 50%)); }
@@ -3111,3 +3115,7 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 /* La cacona: cambiar la imagen del Bocha o volver al dibujo. */
 .la-caca-botones { display: flex; flex: none !important; flex-direction: column; align-items: stretch; gap: 6px; }
 .la-caca-botones .boton-chico { justify-content: center; }
+
+/* Historias: las fotos de una misma comida, pegadas en las barras; entre comidas, más espacio. */
+.hdia-barras > span.otra-comida { margin-left: 5px; }
+.hdia-postre { display: inline-flex; align-items: center; gap: 5px; }
