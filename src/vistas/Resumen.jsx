@@ -256,6 +256,10 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
             )}
           </div>
         )}
+        <motion.button className="tarjeta accion" whileTap={{ scale: 0.97 }} onClick={() => onImportar(fecha)}>
+          <ClipboardPaste size={22} />
+          <span><strong>Importar el día</strong><small>Captura o texto</small></span>
+        </motion.button>
         {mias.some((c) => !esDeAppleSalud(c)) && (
           <motion.button className="tarjeta accion" whileTap={{ scale: 0.97 }} onClick={() => { vibrar(8); setCompartirDia(true); }}>
             <Share2 size={22} />

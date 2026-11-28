@@ -968,12 +968,6 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
           <details className="mas-opciones">
             <summary>Más opciones</summary>
             <div className="mas-opciones-cuerpo">
-              {/* Importar el día entero (antes estaba en el Resumen): captura o texto de MyFitnessPal con todas las comidas. */}
-              {!original && !carga.postre && onImportarDia && (
-                <button type="button" className="boton-chico importar-dia" onClick={() => onImportarDia(carga.fecha || fechaLocal())}>
-                  <ClipboardPaste size={15} /> Importar el día entero
-                </button>
-              )}
               {/* Ya pesada pero todavía sin comer: se guarda planeada (SQL 062). */}
               {columnaPlaneada && !original && !futura && !carga.postre && !vistaFoto && tipo !== "resumen" && (
                 <label className="interruptor planear-comida">

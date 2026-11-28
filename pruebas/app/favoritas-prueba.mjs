@@ -1,5 +1,4 @@
 // Guardar cualquier comida en favoritas (la propia o la de otro) y editar la propia desde las historias.
-// Importar el día se mudó del Resumen al +, en Más opciones.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
@@ -60,17 +59,6 @@ await hoja.waitFor();
 assert.equal(await hoja.getByLabel("Nota de la comida").inputValue(), "Milanesa con puré", "abre la comida propia para editar");
 await ctx.close();
 
-// 3) Importar el día: ya no está en el Resumen, sino en el +, en Más opciones.
-({ ctx, p } = await abrir());
-assert.equal(await p.getByText("Importar el día", { exact: true }).count(), 0, "no está en el resumen");
-await p.locator("[aria-label='Subir comida']").last().click();
-await p.waitForTimeout(700);
-await p.getByText("Más opciones").click();
-await p.getByRole("button", { name: "Importar el día entero" }).click();
-await p.waitForTimeout(700);
-assert.ok(await p.getByText(/Importar/).count(), "abre el importador del día");
-await ctx.close();
-
 await b.close();
 assert.deepEqual(errores, []);
-console.log("favoritas, editar desde historias e importar el día: pasaron");
+console.log("favoritas y editar desde historias: pasaron");
