@@ -109,11 +109,14 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
       {fecha === hoy && <CartelInforme />}
       <div className="dia-encabezado">
         <p className="dia-titulo">{fecha === hoy ? `${saludo()}, ${yo.nombre}` : nombreDia(fecha)}</p>
-        {extras.multasActivas && fecha === hoy && (
-          <span className={fotosHoy >= FOTOS_POR_DIA ? "fotos-hoy completas" : "fotos-hoy"} title="Fotos de comidas de hoy">
-            {fotosHoy >= FOTOS_POR_DIA ? <><Check size={14} /> Foto de hoy</> : <><Camera size={14} /> Sin foto hoy</>}
-          </span>
-        )}
+        <span className="dia-chips">
+          {racha > 1 && <span className="racha" title="Días seguidos cargando"><Flame size={14} /> {racha} días</span>}
+          {extras.multasActivas && fecha === hoy && (
+            <span className={fotosHoy >= FOTOS_POR_DIA ? "fotos-hoy completas" : "fotos-hoy"} title="Fotos de comidas de hoy">
+              {fotosHoy >= FOTOS_POR_DIA ? <><Check size={14} /> Foto de hoy</> : <><Camera size={14} /> Sin foto hoy</>}
+            </span>
+          )}
+        </span>
       </div>
 
       <InvitacionesComida avisar={avisar} />
@@ -124,11 +127,6 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
       <HistoriasComidas delDia={delDia} onEditar={(comida) => onCargar({ comida })} />
 
       <section className="tarjeta tarjeta-heroe">
-        {racha > 1 && (
-          <span className="racha">
-            <Flame size={15} /> {racha} días seguidos
-          </span>
-        )}
         <div className="heroe-principal">
           <Anillo valor={total.kcal} meta={yo.meta_calorias} tam={124}>
             <strong className="heroe-numero"><Numero valor={Math.round(total.kcal)} /></strong>
@@ -142,10 +140,10 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
                 <><strong>{Math.abs(restante).toLocaleString("es-AR")}</strong> kcal sobre la meta</>
               )}
             </p>
-            <BarraMacros total={total} compacta />
+            {/* Al lado del anillo: con plan, lo que falta de cada macro; sin plan, la barra de colores. */}
+            {plan ? <MacrosRestantes total={total} plan={plan} meta={yo.meta_calorias} /> : <BarraMacros total={total} compacta />}
           </div>
         </div>
-        {plan && <MacrosRestantes total={total} plan={plan} meta={yo.meta_calorias} />}
         <ul className="ranuras">
           {TIPOS.map((t) => {
             const lista = mias.filter((c) => c.tipo === t.id);
@@ -230,10 +228,8 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
         </button>
       )}
 
-      <div className="acciones-rapidas">
-        {fecha === hoy && <Recomendador yo={yo} salud={salud} total={total} cargadas={mias.map((c) => c.tipo)} fecha={fecha} onCargar={onCargar} />}
-        {/* Solo si ya hay una noche en marcha (para sumar vasos con un toque); si no, se abre desde el + o desde abajo de todo. */}
-        {(nocheDeFiesta || vasosNoche.length > 0 || invitacionFiesta) && (
+      {/* Solo si ya hay una noche en marcha (para sumar vasos con un toque); si no, Modo fiesta es un botón chico. */}
+      {(nocheDeFiesta || vasosNoche.length > 0 || invitacionFiesta) && (
           <div className="fiesta-fila">
             <motion.button className="tarjeta accion fiesta-accion" whileTap={{ scale: 0.97 }} onClick={onFiesta}>
               <Martini size={22} />
@@ -255,12 +251,19 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
               </motion.button>
             )}
           </div>
-        )}
+      )}
+      <div className="acciones-rapidas acciones-chips">
+        {fecha === hoy && <Recomendador yo={yo} salud={salud} total={total} cargadas={mias.map((c) => c.tipo)} fecha={fecha} onCargar={onCargar} />}
         {mias.some((c) => !esDeAppleSalud(c)) && (
           <motion.button className="tarjeta accion" whileTap={{ scale: 0.97 }} onClick={() => { vibrar(8); setCompartirDia(true); }}>
             <Share2 size={22} />
             <span><strong>Compartir {fecha === hoy ? "mi día" : "ese día"}</strong><small>Historia o post con tus fotos</small></span>
           </motion.button>
+        )}
+        {fecha === hoy && !nocheDeFiesta && !vasosNoche.length && !invitacionFiesta && (
+          <button className="enlace-fiesta enlace-fiesta-pie" onClick={onFiesta}>
+            <Martini size={16} /> Modo fiesta
+          </button>
         )}
       </div>
 
@@ -280,11 +283,6 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
       {compartirNoche && <CompartirInstagram abierta onCerrar={() => setCompartirNoche(null)} fiesta={compartirNoche} />}
       {compartirDia && <CompartirInstagram abierta onCerrar={() => setCompartirDia(false)} dia={diaParaCompartir} />}
 
-      {fecha === hoy && !nocheDeFiesta && !vasosNoche.length && !invitacionFiesta && (
-        <button className="enlace-fiesta enlace-fiesta-pie" onClick={onFiesta}>
-          <Martini size={16} /> ¿Salís de fiesta? Modo fiesta
-        </button>
-      )}
     </>
   );
 }
@@ -487,7 +485,7 @@ function TarjetaAmigo({ perfil, comidas, fotos, propio, avisar, onCargar }) {
   return (
     <motion.li className={castigo.calavera && !propio ? "tarjeta tarjeta-amigo fotos-ocultas" : "tarjeta tarjeta-amigo"} variants={{ oculto: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0 } }}>
       <button className="amigo-cabecera" onClick={() => (comidas.length ? setAbierta(!abierta) : abrirPerfil(perfil.id))} aria-expanded={comidas.length ? abierta : undefined}>
-        <Avatar perfil={perfil} tam={44} />
+        <Avatar perfil={perfil} tam={38} />
         <span className="amigo-datos">
           <strong>{propio ? `${perfil.nombre} (vos)` : perfil.nombre}<MarcaFiesta perfil={perfil} /></strong>
           <span>

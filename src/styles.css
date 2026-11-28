@@ -3178,3 +3178,70 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 /* Historias: las fotos de una misma comida, pegadas en las barras; entre comidas, más espacio. */
 .hdia-barras > span.otra-comida { margin-left: 5px; }
 .hdia-postre { display: inline-flex; align-items: center; gap: 5px; }
+
+/* ---------- Resumen más limpio: lo importante sin bajar, sin repetir datos ---------- */
+/* Arriba, una línea: saludo, racha y foto de hoy. */
+.dia-chips { display: inline-flex; flex: none; align-items: center; gap: 6px; }
+.dia-chips .racha { margin: 0; padding: 5px 10px; font-size: 0.8rem; }
+/* Las cinco comidas, una tira chica adentro de la misma tarjeta. */
+.tarjeta-heroe .ranuras { gap: 4px; margin-top: 8px; }
+.tarjeta-heroe .ranura { gap: 0; min-height: 0; padding: 4px 2px; }
+.tarjeta-heroe .ranura-icono { height: 24px; }
+.tarjeta-heroe .ranura-nombre { font-size: 0.68rem; }
+.tarjeta-heroe .ranura-valor { min-height: 16px; font-size: 0.74rem; }
+/* El cambio de vista de los macros, más chico. */
+.vista-macros { margin-top: 0; }
+.vista-macros .flecha-vista { width: 30px; height: 30px; }
+/* ¿Qué puedo comer?, Compartir mi día y Modo fiesta: botones chicos en un renglón. */
+.acciones-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.acciones-chips .accion { flex: 0 0 auto; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--superficie); box-shadow: var(--sombra); }
+.acciones-chips .accion > svg { width: 17px; height: 17px; }
+.acciones-chips .accion strong { font-size: 0.86rem; }
+.acciones-chips .accion small { display: none; }
+.acciones-chips .enlace-fiesta-pie { display: inline-flex; flex: 0 0 auto; width: auto; min-height: 40px; margin: 0; padding: 0 14px; border-radius: 999px; background: var(--superficie); box-shadow: var(--sombra); color: var(--tinta); font-size: 0.86rem; }
+/* Agua: una sola fila (título, cuánto llevás, menos y más) con la barrita abajo. */
+.habitos { gap: 8px; }
+.habito { display: grid; grid-template-areas: "titulo valor botones" "vaso vaso vaso"; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; padding: 9px 11px; }
+.habito .habito-titulo { grid-area: titulo; }
+.habito .habito-valor { grid-area: valor; margin: 0; }
+.habito .habito-valor strong { font-size: 1rem; }
+.habito .habito-botones { grid-area: botones; display: flex; gap: 6px; }
+.habito .habito-botones .boton-icono { width: 38px; height: 38px; min-height: 38px; }
+.habito .vaso { grid-area: vaso; height: 6px; }
+/* Los hábitos del día: fichas bajas en vez de cuadrados grandes. */
+.registros-dia { gap: 7px; padding: 9px 11px; }
+.registros-lista { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }
+.registro { flex-direction: row; justify-content: flex-start; gap: 8px; min-height: 48px; padding: 6px 10px; border-radius: 14px; }
+.registro .registro-check { width: 28px; height: 28px; }
+.registro-texto { align-items: flex-start; text-align: left; }
+.registro-texto strong { font-size: 0.86rem; }
+.registros-vacio { padding: 9px 11px; }
+/* El día de cada uno, más bajo: las fotos ya están en las historias. */
+.tarjeta-amigo .amigo-cabecera { gap: 10px; padding-top: 9px; padding-bottom: 9px; }
+.amigo-datos { gap: 2px; font-size: 0.82rem; }
+.amigo-datos strong { font-size: 0.95rem; }
+.amigo-fotos img { width: 32px; height: 32px; margin-left: -10px; border-radius: 10px; }
+/* Los macros al lado del anillo: un renglón por macro con su barrita. */
+.dia-encabezado .dia-titulo { flex: 1; min-width: 0; }
+.heroe-principal { align-items: center; }
+.heroe-detalle { gap: 6px; }
+.heroe-detalle .macros-del-dia { margin-top: 0; }
+.heroe-detalle .macros-faltan { grid-template-columns: 1fr; gap: 5px; margin-top: 0; }
+.heroe-detalle .macros-faltan li { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; padding: 0; background: transparent; }
+.heroe-detalle .macro-nombre { font-size: 0.74rem; }
+.heroe-detalle .macro-vista { display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 5px; min-width: 0; }
+.heroe-detalle .macro-vista strong { font-size: 0.95rem; }
+.heroe-detalle .macro-vista small { margin: 0; font-size: 0.66rem; white-space: nowrap; }
+.heroe-detalle .macro-vista .pista-progreso { flex-basis: 100%; margin-top: 2px; }
+.heroe-detalle .vista-macros { justify-content: flex-start; margin-left: -6px; }
+.heroe-detalle .vista-macros .flecha-vista { width: 26px; height: 26px; }
+/* Hábitos sin elegir: un renglón con Elegir y No uso. */
+.registros-vacio small { display: none; }
+.heroe-detalle .macro-vista .pista-progreso { display: block; width: 100%; }
+.heroe-detalle .macros-faltan li { grid-template-columns: 82px minmax(0, 1fr); }
+.heroe-detalle .macro-nombre { white-space: nowrap; }
+/* Los botones chicos en un solo renglón: si no entran, se deslizan de costado. */
+.acciones-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
+.acciones-chips::-webkit-scrollbar { display: none; }
+.acciones-chips .accion, .acciones-chips .enlace-fiesta-pie { white-space: nowrap; }
+.registros-vacio strong { font-size: 0.9rem; white-space: nowrap; }
