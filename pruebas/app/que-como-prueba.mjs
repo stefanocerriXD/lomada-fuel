@@ -42,8 +42,13 @@ assert.ok(!noche.some((n) => /Milanesa|Bife|Salmón|Merluza|Cerdo|Lentejas/.test
 await p.screenshot({ path: "capturas/que-como-noche.png" });
 // Preferencia escrita.
 await p.getByLabel("Preferencia para la recomendación").fill("algo dulce");
-await p.waitForTimeout(400);
-const dulces = await nombres(p);
+// La lista se filtra un ratito después de escribir: se espera a que queden solo cosas dulces.
+let dulces = [];
+for (let n = 0; n < 30; n += 1) {
+  await p.waitForTimeout(100);
+  dulces = await nombres(p);
+  if (dulces.length && dulces.every((x) => /yogur|banana|manzana|licuado|avena/i.test(x))) break;
+}
 console.log("dulce →", dulces.join(" | "));
 assert.ok(dulces.every((n) => /yogur|banana|manzana|licuado|avena/i.test(n)));
 await p.screenshot({ path: "capturas/que-como-dulce.png" });
