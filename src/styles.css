@@ -3011,10 +3011,11 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .hdia-autor { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 4px; border: 0; background: none; color: #fff; text-align: left; text-shadow: 0 1px 3px rgb(0 0 0 / 50%); }
 .hdia-autor span { display: grid; min-width: 0; line-height: 1.2; }
 /* El nombre y, al lado, con quiénes más comió; abajo la comida y la hora. */
-.hdia-autor > span:last-child { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 6px; }
-.hdia-autor > span:last-child small { grid-column: 1 / -1; }
-.hdia-con { overflow: hidden; font-size: 0.82rem; font-style: normal; font-weight: 600; opacity: 0.92; text-overflow: ellipsis; white-space: nowrap; }
-.hdia-autor strong { overflow: hidden; font-size: 0.95rem; text-overflow: ellipsis; white-space: nowrap; }
+/* El nombre completo (sin cortar); si con quién comió no entra al lado, pasa abajo. */
+.hdia-autor > span:last-child { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.hdia-autor > span:last-child small { flex-basis: 100%; }
+.hdia-con { font-size: 0.82rem; font-style: normal; font-weight: 600; opacity: 0.92; }
+.hdia-autor strong { font-size: 0.95rem; overflow-wrap: anywhere; }
 .hdia-autor small { font-size: 0.76rem; opacity: 0.85; }
 .hdia-cerrar { display: grid; place-items: center; width: 46px; height: 46px; margin-left: auto; border: 0; background: none; color: #fff; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 50%)); }
 .hdia-tipo.sostenida .hdia-barras, .hdia-tipo.sostenida .hdia-cabecera, .hdia-tipo.sostenida .hdia-pie { opacity: 0; transition-delay: 0.15s; }
@@ -3300,3 +3301,9 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 /* Historias: las reacciones de la comida, en una pastilla chiquita arriba del título. */
 .hdia-reacciones { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; background: rgb(0 0 0 / 38%); color: #fff; font-size: 0.74rem; font-weight: 700; }
 .hdia-reacciones > span { letter-spacing: 1px; }
+
+/* Las kcal libres arriba de las macros, más grandes que antes. */
+.heroe-detalle .heroe-restante { margin: 0 0 2px; color: var(--tinta-2); font-size: 0.95rem; font-weight: 600; }
+.heroe-detalle .heroe-restante strong { color: var(--acento); font-family: var(--titulo); font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
+.heroe-detalle .heroe-restante.pasado strong { color: var(--peligro); }
+.perfil-etapa { align-self: flex-start; margin-top: 3px; padding: 2px 8px; border-radius: 99px; background: var(--acento-suave); color: var(--sobre-acento-suave); font-size: 0.7rem; font-weight: 700; }

@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { borrarFotosGuardadas } from "./lib/fotosGuardadas.js";
-import { EVENTO_IR } from "./lib/navegar.js";
+import { EVENTO_IR, irAAjustes } from "./lib/navegar.js";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { CalendarDays, Plus, Settings, UserRound, Users } from "lucide-react";
 import { supabase } from "./lib/supabase.js";
@@ -508,7 +508,7 @@ function Principal({ recuperando, onRecuperado }) {
             {vista === "grupo" && <Grupo seccion={seccion} onSeccion={(s) => irA("grupo", s)} onCargar={abrirCarga} avisar={avisar} sentido={sentido} />}
             <Recuperable>
             <Suspense fallback={<CargandoSeccion />}>
-              {vista === "perfil" && <MiPerfil onEditar={() => irA("ajustes")} onEditarComida={(comida) => abrirCarga({ comida })} onEditarCuerpo={abrirCuerpo} avisar={avisar} seccionInicial={pedida === "retos" ? "logros" : "fotos"} />}
+              {vista === "perfil" && <MiPerfil onEditar={() => irAAjustes("perfil")} onEditarComida={(comida) => abrirCarga({ comida })} onEditarCuerpo={abrirCuerpo} avisar={avisar} seccionInicial={pedida === "retos" ? "logros" : "fotos"} />}
               {vista === "ajustes" && <Ajustes avisar={avisar} onEditarCuerpo={abrirCuerpo} pedido={pedidoAjustes} />}
             </Suspense>
             </Recuperable>
@@ -537,7 +537,7 @@ function Principal({ recuperando, onRecuperado }) {
 
       <Recuperable>
       <Suspense fallback={null}>
-      <Perfil onEditar={() => { abrirPerfil(null); setVista("ajustes"); }} onEditarComida={(comida) => { abrirPerfil(null); abrirCarga({ comida }); }} avisar={avisar} />
+      <Perfil onEditar={() => { abrirPerfil(null); irAAjustes("perfil"); }} onEditarComida={(comida) => { abrirPerfil(null); abrirCarga({ comida }); }} avisar={avisar} />
       <NuevaComida carga={carga} onCerrar={() => setCarga(null)} onGuardar={alGuardar} onImportarDia={abrirImportar} onFiesta={() => { setCarga(null); setFiesta(true); }} onPostre={(comida, extra) => setCarga({ comida, postre: true, extra })} avisar={avisar} />
       <Fiesta abierta={fiesta} onCerrar={() => setFiesta(false)} avisar={avisar} />
       <HojaFestejo />

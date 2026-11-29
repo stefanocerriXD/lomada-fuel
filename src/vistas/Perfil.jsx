@@ -20,6 +20,7 @@ import TarjetaLogro from "../componentes/TarjetaLogro.jsx";
 import Visor from "../componentes/Visor.jsx";
 import { useFotoPerfil, VerFotoPerfil } from "../componentes/FotoPerfil.jsx";
 
+const ETAPAS = { definir: "En definición", bulk: "En bulk", mantener: "Manteniendo" };
 const SECCIONES = [["fotos", "Fotos"], ["logros", "Logros"], ["dias", "Días"]];
 // De otra persona no se ve su plan, su peso ni su agua: esos logros muestran solo el nivel.
 const SOLO_PROPIOS = new Set(["proteina", "agua", "peso", "reto", "gym", "creatina", "futbol", "running", "padel", "caminata"]);
@@ -121,6 +122,8 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
           <span className="perfil-ig-nombre">
             <strong>{perfil.nombre}</strong>
             {perfil.usuario && <small className="perfil-usuario">@{perfil.usuario}</small>}
+            {/* La etapa (SQL 073): sale del objetivo del plan. */}
+            {ETAPAS[perfil.etapa] && <small className="perfil-etapa">{ETAPAS[perfil.etapa]}</small>}
           </span>
           {propio && <button className="boton-chico perfil-editar" onClick={onEditar}><Pencil size={14} /> Editar perfil</button>}
         </div>

@@ -123,15 +123,16 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
 
       <section className="tarjeta tarjeta-heroe">
         <div className="heroe-principal">
-          {/* En el centro, lo que más importa: cuántas kcal te quedan (o cuántas de más). Abajo, lo que comiste. */}
-          <Anillo valor={total.kcal} meta={yo.meta_calorias} tam={132}>
-            <strong className={restante >= 0 ? "heroe-libres" : "heroe-libres pasado"}>
-              {restante >= 0 ? <Numero valor={restante} /> : <>+<Numero valor={Math.abs(restante)} /></>}
-            </strong>
-            <span className="heroe-libres-texto">{restante >= 0 ? "kcal libres" : "kcal de más"}</span>
-            <small className="heroe-comido" title="Lo que comiste, de tu meta"><b className="heroe-numero">{Math.round(total.kcal).toLocaleString("es-AR")}</b> de {yo.meta_calorias.toLocaleString("es-AR")}</small>
+          {/* En el centro, lo que comiste de tu meta. */}
+          <Anillo valor={total.kcal} meta={yo.meta_calorias} tam={124}>
+            <strong className="heroe-numero"><Numero valor={Math.round(total.kcal)} /></strong>
+            <span>de {yo.meta_calorias.toLocaleString("es-AR")}</span>
           </Anillo>
           <div className="heroe-detalle">
+            {/* Arriba de las macros, bien visible: cuántas kcal te quedan (o cuántas de más). */}
+            <p className={restante >= 0 ? "heroe-restante" : "heroe-restante pasado"}>
+              <strong>{Math.abs(restante).toLocaleString("es-AR")}</strong> {restante >= 0 ? "kcal libres" : "kcal de más"}
+            </p>
             {/* Al lado del anillo: con plan, lo que falta de cada macro; sin plan, la barra de colores. */}
             {plan ? <MacrosRestantes total={total} plan={plan} meta={yo.meta_calorias} /> : <BarraMacros total={total} compacta />}
           </div>

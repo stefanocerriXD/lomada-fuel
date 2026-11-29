@@ -1718,3 +1718,21 @@ console.log("backup: pruebas pasadas");
   await db.query("delete from grupos where id = $1", [g.id]);
   console.log("072: pruebas pasadas");
 }
+
+// ===== 073: la etapa en el perfil =====
+{
+  const s073 = fs.readFileSync(raiz + "073_etapa_en_el_perfil.sql", "utf8");
+  assert.ok(/^[\x01-\x7f]*$/.test(s073), "073 en ASCII");
+  console.log((await db.exec(s073)).at(-1).rows[0].resultado);
+  await db.exec(s073);
+  const [u] = (await filas("select id from perfiles order by id limit 1")).map((r) => r.id);
+  await db.query("delete from perfiles_salud where usuario_id = $1", [u]);
+  await db.query("insert into perfiles_salud (usuario_id, sexo, anio_nacimiento, altura_cm, peso_kg, dias_actividad, peso_objetivo, objetivo) values ($1, 'masculino', 1995, 178, 80, 4, 76, 'definir')", [u]);
+  assert.equal((await uno("select etapa from perfiles where id = $1", [u])).etapa, "definir", "al elegir el objetivo");
+  await db.query("update perfiles_salud set objetivo = 'bulk' where usuario_id = $1", [u]);
+  assert.equal((await uno("select etapa from perfiles where id = $1", [u])).etapa, "bulk", "al cambiarlo");
+  // Solo la etapa: el peso sigue sin verse en perfiles.
+  assert.equal((await filas("select column_name from information_schema.columns where table_name = 'perfiles' and column_name in ('peso_kg', 'altura_cm')")).length, 0);
+  await db.query("delete from perfiles_salud where usuario_id = $1", [u]);
+  console.log("073: pruebas pasadas");
+}
