@@ -262,6 +262,16 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
 
       {whoop.dias[fecha] && <TarjetaWhoop dia={whoop.dias[fecha]} comidas={total.kcal} />}
 
+      {/* Abajo de todo: tu día, desplegable (tus comidas para editar, copiar o borrar). */}
+      {perfiles[usuario.id] && (
+        <section className="tu-dia">
+          <h2 className="titulo-seccion">Tu día</h2>
+          <ul className="lista-amigos">
+            <TarjetaAmigo perfil={perfiles[usuario.id]} comidas={delDia.filter((c) => c.usuario_id === usuario.id)} fotos={fotos} propio avisar={avisar} onCargar={onCargar} />
+          </ul>
+        </section>
+      )}
+
       {compartirNoche && <CompartirInstagram abierta onCerrar={() => setCompartirNoche(null)} fiesta={compartirNoche} />}
       {compartirDia && <CompartirInstagram abierta onCerrar={() => setCompartirDia(false)} dia={diaParaCompartir} />}
 
