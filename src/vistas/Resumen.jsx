@@ -113,12 +113,13 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
           )}
         </span>
       </div>
+      {/* Los días, arriba de las historias: eligen de qué día son. */}
+      <TiraDias fecha={fecha} onElegir={setFecha} conComidas={propias} />
       <HistoriasComidas delDia={delDia} onEditar={(comida) => onCargar({ comida })} />
 
       <InvitacionesComida avisar={avisar} />
 
       <CartelMejoras />
-      <TiraDias fecha={fecha} onElegir={setFecha} conComidas={propias} />
 
       <section className="tarjeta tarjeta-heroe">
         <div className="heroe-principal">

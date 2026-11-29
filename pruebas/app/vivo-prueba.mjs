@@ -73,7 +73,7 @@ await p.waitForTimeout(500);
 await p.getByRole("button", { name: "Integrantes" }).click();
 await p.waitForTimeout(400);
 await p.getByRole("button", { name: /^Nahuel/ }).click();
-await p.locator(".perfil-stats").waitFor();
+await p.locator(".perfil-ig-numeros").waitFor();
 await p.getByRole("tab", { name: "Logros" }).click();
 await p.waitForTimeout(300);
 assert.equal(await p.getByText("Cebador principiante").count(), 1, "logro ajeno en vivo");
