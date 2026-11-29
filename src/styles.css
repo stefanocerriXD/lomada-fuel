@@ -3274,11 +3274,10 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
   background: linear-gradient(115deg, transparent 30%, rgb(255 236 170 / 0%) 38%, rgb(255 246 214 / 70%) 50%, rgb(255 236 170 / 0%) 62%, transparent 70%);
   transform: translateX(-130%); animation: brillo-cinco 3.2s ease-in-out infinite;
 }
-.plato-cinco .comida-foto::before, .galeria > li.plato-cinco > button:first-child::before {
+.plato-cinco .comida-foto::before {
   content: "\2605 5,0"; position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 3px 8px; border-radius: 99px;
   background: linear-gradient(135deg, #ffe07a, #e9a800); color: #3b2a00; font-size: 0.72rem; font-weight: 800; box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
 }
-.galeria > li.plato-cinco > button:first-child::before { left: 5px; bottom: 5px; padding: 2px 6px; font-size: 0.62rem; }
 .hdia-medio.plato-cinco .hdia-foto { filter: drop-shadow(0 0 22px rgb(255 200 58 / 65%)); }
 @keyframes brillo-cinco { 0%, 35% { transform: translateX(-130%); } 75%, 100% { transform: translateX(130%); } }
 @media (prefers-reduced-motion: reduce) {
@@ -3307,3 +3306,8 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .heroe-detalle .heroe-restante strong { color: var(--acento); font-family: var(--titulo); font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
 .heroe-detalle .heroe-restante.pasado strong { color: var(--peligro); }
 .perfil-etapa { align-self: flex-start; margin-top: 3px; padding: 2px 8px; border-radius: 99px; background: var(--acento-suave); color: var(--sobre-acento-suave); font-size: 0.7rem; font-weight: 700; }
+
+/* Perfil: las estrellas de cada plato, chiquitas sobre su foto (las de 5, en dorado). */
+.galeria > li { position: relative; }
+.galeria-estrellas { position: absolute; left: 5px; bottom: 5px; z-index: 2; padding: 2px 6px; border-radius: 99px; background: rgb(0 0 0 / 55%); color: #ffd45e; font-size: 0.64rem; font-weight: 800; pointer-events: none; }
+.galeria > li.plato-cinco .galeria-estrellas { background: linear-gradient(135deg, #ffe07a, #e9a800); color: #3b2a00; }

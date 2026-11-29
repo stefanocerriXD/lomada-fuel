@@ -6,6 +6,7 @@ import { Award, Camera, Flag, Pencil, Pin, UtensilsCrossed } from "lucide-react"
 import { BotonBloquear, denunciar } from "../componentes/Denunciar.jsx";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
+import { promedioTexto, puntajesPorComida } from "../lib/estrellas.js";
 import { esDeAppleSalud } from "../lib/importar.js";
 import { nombreDia } from "../lib/fechas.js";
 import { tipoInfo } from "../lib/macros.js";
@@ -43,7 +44,9 @@ const MAX_FIJADAS = 3;
 export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionInicial = "fotos", logrosCompletos = null, progreso: progresoPropio = null }) {
   // En tu solapa de Perfil hay una pestaña más: Progreso.
   const secciones = progresoPropio ? [...SECCIONES, ["progreso", "Progreso"]] : SECCIONES;
-  const { usuario, comidas, fotos, extras, cargarHistorial, perfiles, progreso, reacciones, castigo, bloqueados, platosCinco } = useDatos();
+  const { usuario, comidas, fotos, extras, cargarHistorial, perfiles, progreso, reacciones, castigo, bloqueados, platosCinco, puntajes } = useDatos();
+  // Las estrellas de cada plato, para mostrarlas chiquitas sobre su foto.
+  const estrellasPorComida = useMemo(() => puntajesPorComida(puntajes || []), [puntajes]);
   const [abierto, setAbierto] = useState(null);
   const [listaCargada, setLista] = useState(null);
   const bloqueado = (bloqueados || []).includes(perfil.id);
@@ -224,6 +227,9 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
                 <button onClick={() => setVisor({ lista: conFoto, inicio: i })} aria-label={`Ver foto: ${c.descripcion || tipoInfo(c.tipo).texto}${c.fijada_en ? " (fijada)" : ""}`}>
                   <img src={fotos[c.foto_path]} alt="" loading="lazy" />
                 </button>
+                {estrellasPorComida.get(c.id)?.votos > 0 && (
+                  <span className="galeria-estrellas" aria-label={`${promedioTexto(estrellasPorComida.get(c.id).promedio)} estrellas`}>★ {promedioTexto(estrellasPorComida.get(c.id).promedio)}</span>
+                )}
                 {sePuedeFijar ? (
                   <button type="button" className={c.fijada_en ? "fijar activo" : "fijar"} onClick={() => alternarFijada(c)} aria-pressed={!!c.fijada_en} aria-label={c.fijada_en ? `Soltar la foto ${c.descripcion || tipoInfo(c.tipo).texto}` : `Fijar la foto ${c.descripcion || tipoInfo(c.tipo).texto}`}>
                     <Pin size={14} fill={c.fijada_en ? "currentColor" : "none"} />
