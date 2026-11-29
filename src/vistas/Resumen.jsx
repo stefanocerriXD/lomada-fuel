@@ -100,8 +100,7 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
 
   return (
     <>
-      {/* Lo primero: las historias del día que estás mirando, lo que comió cada uno comida por comida. */}
-      <HistoriasComidas delDia={delDia} onEditar={(comida) => onCargar({ comida })} />
+      {/* El cartel del informe (domingo y lunes), el saludo con la racha y la foto de hoy, y las historias del día. */}
       {fecha === hoy && <CartelInforme />}
       <div className="dia-encabezado">
         <p className="dia-titulo">{fecha === hoy ? `${saludo()}, ${yo.nombre}` : nombreDia(fecha)}</p>
@@ -114,6 +113,7 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
           )}
         </span>
       </div>
+      <HistoriasComidas delDia={delDia} onEditar={(comida) => onCargar({ comida })} />
 
       <InvitacionesComida avisar={avisar} />
 
