@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { IconoCorona, IconoGol, IconoResaca, IconoTrago } from "../componentes/IconosFiesta.jsx";
 import { abrirFestejo } from "../lib/fiestaEstado.js";
 import { AnimatePresence } from "motion/react";
-import { Award, Camera, Flag, Pencil, Pin, UtensilsCrossed } from "lucide-react";
+import { Award, Camera, Flag, Pencil, Pin, Star, UtensilsCrossed } from "lucide-react";
 import { BotonBloquear, denunciar } from "../componentes/Denunciar.jsx";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
@@ -22,7 +22,8 @@ import Visor from "../componentes/Visor.jsx";
 import { useFotoPerfil, VerFotoPerfil } from "../componentes/FotoPerfil.jsx";
 
 const ETAPAS = { definir: "En definición", bulk: "En bulk", mantener: "Manteniendo" };
-const SECCIONES = [["fotos", "Fotos"], ["logros", "Logros"], ["dias", "Días"]];
+// Fotos (como un feed), Mejores (los platos por estrellas, del mejor al peor), Logros y Días.
+const SECCIONES = [["fotos", "Fotos"], ["mejores", "Mejores"], ["logros", "Logros"], ["dias", "Días"]];
 // De otra persona no se ve su plan, su peso ni su agua: esos logros muestran solo el nivel.
 const SOLO_PROPIOS = new Set(["proteina", "agua", "peso", "reto", "gym", "creatina", "futbol", "running", "padel", "caminata"]);
 const numero = (v) => Math.round(v).toLocaleString("es-AR");
@@ -79,6 +80,10 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
     const fijadas = todas.filter((c) => c.fijada_en).sort((a, b) => (a.fijada_en < b.fijada_en ? 1 : -1));
     return [...fijadas, ...todas.filter((c) => !c.fijada_en)];
   }, [lista, fotos]);
+  const mejores = useMemo(() => (lista || [])
+    .filter((c) => estrellasPorComida.get(c.id)?.votos > 0)
+    .map((c) => ({ comida: c, ...estrellasPorComida.get(c.id) }))
+    .sort((a, b) => b.promedio - a.promedio || b.votos - a.votos || (a.comida.creado_en < b.comida.creado_en ? 1 : -1)), [lista, estrellasPorComida]);
   const sePuedeFijar = propio && (lista || []).some((c) => "fijada_en" in c);
   const cantidadFijadas = conFoto.filter((c) => c.fijada_en).length;
 
@@ -172,7 +177,7 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
       {error && <p className="error" role="alert">No pudimos traer el historial. Probá de nuevo.</p>}
 
 
-      <div className={secciones.length === 4 ? "selector cuatro" : "selector tres"} role="tablist" aria-label="Sección del perfil">
+      <div className={`selector ${["", "", "", "tres", "cuatro", "cinco"][secciones.length] || ""}`} role="tablist" aria-label="Sección del perfil">
         {secciones.map(([id, texto]) => (
           <button key={id} role="tab" aria-selected={seccion === id} className={seccion === id ? "activo" : ""} onClick={() => { setSeccion(id); vibrar(5); }}>
             <span>{texto}</span>
@@ -227,9 +232,6 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
                 <button onClick={() => setVisor({ lista: conFoto, inicio: i })} aria-label={`Ver foto: ${c.descripcion || tipoInfo(c.tipo).texto}${c.fijada_en ? " (fijada)" : ""}`}>
                   <img src={fotos[c.foto_path]} alt="" loading="lazy" />
                 </button>
-                {estrellasPorComida.get(c.id)?.votos > 0 && (
-                  <span className="galeria-estrellas" aria-label={`${promedioTexto(estrellasPorComida.get(c.id).promedio)} estrellas`}>★ {promedioTexto(estrellasPorComida.get(c.id).promedio)}</span>
-                )}
                 {sePuedeFijar ? (
                   <button type="button" className={c.fijada_en ? "fijar activo" : "fijar"} onClick={() => alternarFijada(c)} aria-pressed={!!c.fijada_en} aria-label={c.fijada_en ? `Soltar la foto ${c.descripcion || tipoInfo(c.tipo).texto}` : `Fijar la foto ${c.descripcion || tipoInfo(c.tipo).texto}`}>
                     <Pin size={14} fill={c.fijada_en ? "currentColor" : "none"} />
@@ -241,6 +243,30 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
             ))}
           </ul>
         ) : <Vacio icono={Camera} titulo="Todavía no hay fotos" />
+      )}
+
+      {lista && seccion === "mejores" && (
+        mejores.length ? (
+          <ol className="perfil-mejores">
+            {mejores.map(({ comida: c, promedio, votos }, i) => (
+              <li key={c.id} className={platosCinco?.has(c.id) ? "plato-cinco" : undefined}>
+                <span className="perfil-mejores-lugar">{i + 1}</span>
+                {c.foto_path && fotos[c.foto_path] ? (
+                  <button className="perfil-miniatura" onClick={() => abrirFoto(c)} aria-label={`Ver foto: ${c.descripcion || tipoInfo(c.tipo).texto}`}>
+                    <img src={fotos[c.foto_path]} alt="" loading="lazy" />
+                  </button>
+                ) : (
+                  <span className="perfil-miniatura sin-foto"><IconoComida tipo={c.tipo} size={19} /></span>
+                )}
+                <span className="perfil-comida-datos">
+                  <strong>{c.descripcion || tipoInfo(c.tipo).texto}</strong>
+                  <small>{tipoInfo(c.tipo).texto} · {nombreDia(c.fecha)} · {votos} {votos === 1 ? "voto" : "votos"}</small>
+                </span>
+                <span className="perfil-mejores-estrellas"><Star size={14} fill="currentColor" aria-hidden="true" /> {promedioTexto(promedio)}</span>
+              </li>
+            ))}
+          </ol>
+        ) : <Vacio icono={Star} titulo="Todavía no hay platos puntuados" texto="Cuando el grupo le ponga estrellas a sus platos, acá aparecen del mejor al peor." />
       )}
 
       {/* En tu solapa de Perfil, Logros muestra todos los logros (con lo que te falta) y tu camino de niveles. */}

@@ -76,6 +76,8 @@ function seMueveDeCostado(elemento) {
     if (el.matches(".burbuja")) return true;
     // Fotos ampliadas y hojas abiertas: el gesto es de ellas (pasar de foto, agrandar, cerrar).
     if (el.matches(".visor-foto, .imagen-zoom, .lupa, .receta-foto-grande, .capa")) return true;
+    // Con las historias abiertas, deslizar pasa de comida (desayuno, almuerzo...), no de solapa.
+    if (el.matches(".hdia-visor, .historia")) return true;
     if (el.scrollWidth > el.clientWidth + 2 && ["auto", "scroll"].includes(getComputedStyle(el).overflowX)) return true;
   }
   return false;
@@ -278,7 +280,9 @@ function Principal({ recuperando, onRecuperado }) {
   function alEmpezarToque(e) {
     const t = e.touches[0];
     const enElBorde = t.clientX < BORDE_PX || t.clientX > innerWidth - BORDE_PX;
-    toque.current = e.touches.length > 1 || enElBorde || seMueveDeCostado(e.target) ? null : { x: t.clientX, y: t.clientY, cuando: Date.now() };
+    // Con las historias (o el informe) abiertos, el gesto es de ellos: no cambia de solapa.
+    const historiaAbierta = Boolean(document.querySelector(".hdia-visor, .historia"));
+    toque.current = e.touches.length > 1 || enElBorde || historiaAbierta || seMueveDeCostado(e.target) ? null : { x: t.clientX, y: t.clientY, cuando: Date.now() };
   }
 
   function alTerminarToque(e) {

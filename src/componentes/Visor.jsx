@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronLeft, ChevronRight, Lock, Reply, Share2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, Reply, Share2, Star, X } from "lucide-react";
+import { promedioTexto, puntajesPorComida } from "../lib/estrellas.js";
 import { useDatos } from "../lib/datos.jsx";
 import { haceCuanto } from "../lib/fechas.js";
 import { tipoInfo } from "../lib/macros.js";
@@ -13,7 +14,8 @@ import ImagenZoom from "./ImagenZoom.jsx";
 
 // Foto a pantalla completa, con sus datos y una respuesta que cae en el chat del grupo.
 export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar }) {
-  const { perfiles, fotos, abrirPerfil, responder, castigo, usuario } = useDatos();
+  const { perfiles, fotos, abrirPerfil, responder, castigo, usuario, puntajes } = useDatos();
+  const estrellasPorComida = useMemo(() => puntajesPorComida(puntajes || []), [puntajes]);
   const [indice, setIndice] = useState(inicio);
   const [paso, setPaso] = useState(0);
   const [cual, setCual] = useState(inicioFoto);
@@ -113,6 +115,10 @@ export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar }) {
 
       <footer className="visor-pie">
         <p className="visor-texto">{titulo}</p>
+        {/* Las estrellas del plato (en la grilla del perfil no se muestran; acá sí). */}
+        {estrellasPorComida.get(comida.id)?.votos > 0 && (
+          <p className="visor-estrellas"><Star size={14} fill="currentColor" aria-hidden="true" /> {promedioTexto(estrellasPorComida.get(comida.id).promedio)} · {estrellasPorComida.get(comida.id).votos} {estrellasPorComida.get(comida.id).votos === 1 ? "voto" : "votos"}</p>
+        )}
         {(comida.postre_nombre || comida.postre_foto) && <p className="visor-datos">🍮 Postre{comida.postre_nombre ? `: ${comida.postre_nombre}` : ""}</p>}
         <p className="visor-datos">
           {soloFoto ? "Contada en el total del día" : `${(comida.calorias || 0).toLocaleString("es-AR")} kcal · P ${Math.round(comida.proteinas || 0)} · C ${Math.round(comida.carbohidratos || 0)} · G ${Math.round(comida.grasas || 0)}`}
