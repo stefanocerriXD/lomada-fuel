@@ -1,11 +1,13 @@
 // Registros del día: creatina, gym, fútbol, running... y los que escriba cada uno. Se tildan cada día. Son privados.
 import { useCallback, useEffect, useState } from "react";
-import { Activity, CircleCheck, Dumbbell, Footprints, Milk, PersonStanding, Pill, Tablets, Trophy, Volleyball } from "lucide-react";
+import { Activity, CircleCheck, Droplets, Dumbbell, Footprints, Milk, PersonStanding, Pill, Tablets, Trophy, Volleyball } from "lucide-react";
 import { supabase } from "./supabase.js";
 import { aFecha, fechaLocal, haceDias } from "./fechas.js";
 
 // Los que vienen armados. Los códigos son los de la base (SQL 043 y 053).
 export const REGISTROS = [
+  // El agua es uno más: se suma de a vaso y se tilda sola al llegar a la meta.
+  { codigo: "agua", nombre: "Agua", accion: "Agua", icono: Droplets, tipo: "tomar", nuevo: true, agua: true },
   { codigo: "creatina", nombre: "Creatina", accion: "Tomé la creatina", icono: Pill, tipo: "tomar" },
   { codigo: "gym", nombre: "Gym", accion: "Fui al gym", icono: Dumbbell, tipo: "actividad" },
   { codigo: "magnesio", nombre: "Magnesio", accion: "Tomé el magnesio", icono: Tablets, tipo: "tomar" },

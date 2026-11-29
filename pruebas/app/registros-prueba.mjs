@@ -5,7 +5,10 @@ const errores = [];
 async function abrir(banderas = {}) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, timezoneId: "America/Argentina/Buenos_Aires" });
   await ctx.route(/\/api\//, (r) => r.fulfill({ json: { disponible: false, conectado: false, resultados: [] } }));
-  await ctx.addInitScript((f) => { localStorage.setItem("comidas-bienvenida", "vista"); Object.assign(window, f); }, banderas);
+  // Salvo que se pida, el agua ya se acomodó en los hábitos antes (así se prueba el resto como siempre).
+  await ctx.addInitScript((f) => { localStorage.setItem("comidas-bienvenida", "vista"); if (!f.__aguaNueva) localStorage.setItem("lomada-agua-en-habitos-u1", "1"); Object.assign(window, f); }, banderas);
+  // Los festejos de logros nuevos tapan botones: en esta prueba no se muestran.
+  await ctx.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = ".nuevo-logro, .subida-nivel { display: none !important; }"; document.head.append(st); }));
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errores.push(e.message));
   await p.goto("http://localhost:5199"); await p.waitForTimeout(1600);
@@ -17,7 +20,7 @@ const fecha = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return 
 let { ctx, p } = await abrir();
 const vacio = p.locator(".registros-vacio");
 await vacio.scrollIntoViewIfNeeded();
-assert.match(await vacio.innerText(), /Creatina, gym, fútbol/);
+assert.match(await vacio.innerText(), /Agua, creatina, gym/);
 await vacio.getByRole("button", { name: "Elegir" }).click();
 const hoja = p.getByRole("dialog", { name: "Registros diarios" });
 await hoja.waitFor();
@@ -67,6 +70,29 @@ const v3 = p.locator(".registros-vacio");
 await v3.scrollIntoViewIfNeeded();
 await v3.getByRole("button", { name: "No uso" }).click(); await p.waitForTimeout(300);
 assert.equal(await p.locator(".registros-vacio").count(), 0, "No uso lo esconde");
+await ctx.close();
+
+// 4) El agua es un hábito más: a quien no la tenía le aparece sola, se suma de a vaso y se tilda al llegar a la meta.
+({ ctx, p } = await abrir({ __aguaNueva: true }));
+const t4 = p.locator(".registros-dia");
+await t4.scrollIntoViewIfNeeded();
+await t4.locator(".registro-agua").waitFor();
+assert.deepEqual((await p.evaluate(() => window.__db.registros_config))[0].activos, ["agua"], "queda elegida");
+const agua = t4.locator(".registro-agua");
+assert.match(await agua.innerText(), /Agua[\s\S]*de 2,5 L/);
+// Se suman vasos hasta llegar justo a la meta.
+for (let n = 0; n < 12 && !/hecho/.test(await agua.getAttribute("class")); n += 1) { await agua.getByRole("button", { name: "Sumar un vaso de 250 mililitros" }).click(); await p.waitForTimeout(250); }
+await p.waitForTimeout(300);
+assert.match(await agua.getAttribute("class"), /hecho/, "llegó a la meta: tildada");
+assert.ok((await p.evaluate(() => window.__db.registros_diarios.map((f) => f.codigo))).includes("agua"));
+await p.screenshot({ path: "capturas/registros-agua.png", clip: await t4.boundingBox() });
+await agua.getByRole("button", { name: "Restar un vaso" }).click(); await p.waitForTimeout(500);
+assert.doesNotMatch(await agua.getAttribute("class"), /hecho/, "abajo de la meta: se destilda");
+// Se saca como cualquier otro.
+await t4.getByRole("button", { name: "Elegir registros" }).click();
+const hoja4 = p.getByRole("dialog", { name: "Registros diarios" });
+await hoja4.getByLabel("Agua").uncheck(); await p.waitForTimeout(300);
+assert.deepEqual((await p.evaluate(() => window.__db.registros_config))[0].activos, []);
 await ctx.close();
 
 assert.deepEqual(errores, []);

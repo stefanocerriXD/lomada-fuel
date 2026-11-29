@@ -14,7 +14,8 @@ async function abrir(init) {
   return { ctx, p };
 }
 const aProgreso = async (p) => {
-  await p.getByRole("button", { name: "Resumen", exact: true }).locator("visible=true").first().click();
+  // Progreso está en Perfil.
+  await p.getByRole("button", { name: "Perfil", exact: true }).locator("visible=true").first().click();
   await p.waitForTimeout(300);
   await p.getByRole("tab", { name: "Progreso" }).click();
   await p.waitForTimeout(700);

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
 
@@ -43,12 +45,14 @@ let { ctx, p } = await abrir(21, { __fiestas: true });
 // El vaso de las 7 de la mañana del sábado es de la noche del viernes (al cargarlo en el modo fiesta).
 assert.equal(await p.evaluate(async () => (await import("/src/lib/noche.js")).fechaDeLaNoche(new Date("2026-11-21T07:30:00"))), "2026-11-20");
 assert.equal(await p.evaluate(async () => (await import("/src/lib/noche.js")).fechaDeLaNoche(new Date("2026-11-21T13:00:00"))), "2026-11-21");
+await irAlDia(p);
 assert.equal(await p.locator(".tarjeta-amigo", { hasText: "Nahuel" }).locator(".marca-fiesta").count(), 0, "a las 20 se va");
 assert.equal(await p.locator(".avatar-gol").count(), 0);
 await ctx.close();
 
 // 1) Al otro día: Nahuel hizo gol (resaca, corona y pelota); Juan salió hace dos noches: nada.
 ({ ctx, p } = await abrir(14, { __fiestas: true }));
+await irAlDia(p);
 const nahuel = p.locator(".tarjeta-amigo", { hasText: "Nahuel" });
 assert.match(await nahuel.locator(".amigo-datos strong").innerText(), /Nahuel[\s\S]*Gol[\s\S]*Resaca/);
 assert.equal(await nahuel.locator(".avatar-gol").count(), 1, "corona en el avatar");
@@ -70,8 +74,7 @@ assert.ok((await p.locator(".burbuja").allInnerTexts()).some((t) => t.includes("
 const autorNahuel = p.locator(".autor", { hasText: "Nahuel" }).first();
 if (await autorNahuel.count()) assert.match(await autorNahuel.innerText(), /Gol[\s\S]*Resaca/);
 // Desde el perfil: el sello, y ya felicitado.
-await p.getByRole("button", { name: "Resumen", exact: true }).locator("visible=true").first().click();
-await p.waitForTimeout(600);
+await irAlDia(p);
 await nahuel.locator(".amigo-cabecera").click();
 await p.waitForTimeout(400);
 await nahuel.getByRole("button", { name: /Ver perfil/ }).click();
@@ -83,6 +86,7 @@ await ctx.close();
 
 // 2) De noche: Juan y Nahuel están en modo fiesta (copita).
 ({ ctx, p } = await abrir(23, { __salida: true }));
+await irAlDia(p);
 const juan = p.locator(".tarjeta-amigo", { hasText: "Juan" });
 assert.match(await juan.locator(".amigo-datos strong").innerText(), /Juan[\s\S]*Fiesta/);
 await juan.locator(".marca-fiesta").click();

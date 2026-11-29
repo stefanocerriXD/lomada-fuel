@@ -16,6 +16,8 @@ async function abrir(modo, banderas = {}) {
   return { ctx, p };
 }
 const ir = (p, n) => p.getByRole("button", { name: n, exact: true }).locator("visible=true").first().click();
+// Los logros (y la maldición) están en Perfil, en la pestaña Logros.
+const irALogros = async (p) => { await ir(p, "Perfil"); await p.getByRole("tab", { name: "Logros" }).first().click(); };
 
 // ---------- Grupo sin Bocha, con la caca de ayer ----------
 let { ctx, p } = await abrir("viejos");
@@ -47,7 +49,7 @@ await p.waitForTimeout(600);
 assert.ok((await p.locator(".foto-castigo").count()) > 0, "fotos de los demás borrosas");
 await p.screenshot({ path: "capturas/gr-imagenes.png" });
 
-await ir(p, "Logros");
+await irALogros(p);
 await p.waitForTimeout(600);
 assert.equal(await p.getByRole("heading", { name: "La maldición de la cacona" }).count(), 1);
 assert.equal(await p.getByText(/Bocha/).count(), 0, "en Logros no aparece el Bocha");
@@ -85,21 +87,21 @@ await p.evaluate(() => {
   window.__db.perfiles.forEach((pf) => { pf.grupo_id = "g2"; });
   document.dispatchEvent(new Event("visibilitychange"));
 });
-await p.locator(".tarjeta-amigo").first().waitFor({ timeout: 5000 });
+await p.locator(".tarjeta-heroe").first().waitFor({ timeout: 5000 });
 await ctx.close();
 
 // ---------- Sin el SQL 046 todavía: se entra directo como antes ----------
 ({ ctx, p } = await abrir("sin", { __sin046: true }));
 await p.getByLabel("Código del grupo").fill("viejos");
 await p.getByRole("button", { name: "Pedir entrar" }).click();
-await p.locator(".tarjeta-amigo").first().waitFor({ timeout: 5000 });
+await p.locator(".tarjeta-heroe").first().waitFor({ timeout: 5000 });
 await ctx.close();
 
 // ---------- Crear un grupo: quien lo crea lo administra ----------
 ({ ctx, p } = await abrir("sin", { __pedidos: [{ id: "s1", usuario_id: "u9", nombre: "Tiago", usuario: "tiago", creado_en: new Date().toISOString() }, { id: "s2", usuario_id: "u8", nombre: "Pepa", usuario: "pepa", creado_en: new Date().toISOString() }] }));
 await p.getByPlaceholder("Nombre del grupo").fill("Los Pibes");
 await p.getByRole("button", { name: "Crear", exact: true }).click();
-await p.locator(".tarjeta-amigo").first().waitFor({ timeout: 5000 });
+await p.locator(".tarjeta-heroe").first().waitFor({ timeout: 5000 });
 assert.ok(await p.locator(".punto-novedad").locator("visible=true").count() >= 1, "puntito en Ajustes por los pedidos");
 await ir(p, "Ajustes");
 await p.waitForTimeout(500);
@@ -121,7 +123,7 @@ await ctx.close();
 
 // ---------- Lomada sigue con el Bocha y el viaje ----------
 ({ ctx, p } = await abrir("lomada"));
-await ir(p, "Logros");
+await irALogros(p);
 await p.waitForTimeout(500);
 assert.equal(await p.getByRole("heading", { name: "La maldición del Bocha" }).count(), 1);
 await ctx.close();

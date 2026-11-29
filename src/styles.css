@@ -329,6 +329,7 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
 
 /* Selector */
 .selector.tres { grid-template-columns: repeat(3, 1fr); }
+.selector.cuatro { grid-template-columns: repeat(4, 1fr); }
 .selector { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; background: var(--superficie-2); border-radius: 15px; }
 .selector button { position: relative; min-height: 40px; border-radius: 12px; color: var(--tinta-2); font-weight: 650; }
 .selector button.activo { color: var(--tinta); }
@@ -3245,3 +3246,11 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .acciones-chips::-webkit-scrollbar { display: none; }
 .acciones-chips .accion, .acciones-chips .enlace-fiesta-pie { white-space: nowrap; }
 .registros-vacio strong { font-size: 0.9rem; white-space: nowrap; }
+
+/* El agua en los hábitos: una ficha más ancha con cuánto llevás, la barrita y menos/más. */
+.registro-agua { grid-column: span 2; cursor: default; }
+.registro-agua .registro-texto { flex: 1; min-width: 0; }
+.registro-agua-barra { display: block; width: 100%; height: 4px; margin-top: 4px; overflow: hidden; border-radius: 9px; background: var(--pista); }
+.registro-agua-barra i { display: block; height: 100%; border-radius: 9px; background: var(--prot); transition: width 0.3s; }
+.registro-agua-botones { display: flex; flex: none; gap: 6px; }
+.registro-agua-botones .boton-icono { width: 34px; height: 34px; min-height: 34px; }

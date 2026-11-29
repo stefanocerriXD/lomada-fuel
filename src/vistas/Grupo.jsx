@@ -13,7 +13,10 @@ import { EnVivo } from "../componentes/EnVivo.jsx";
 const Chat = perezosa(() => import("./Chat.jsx"));
 const Imagenes = perezosa(() => import("./Imagenes.jsx"));
 
-const SECCIONES = [["chat", "Chat"], ["imagenes", "Imágenes"]];
+import { DiaDeCadaUno } from "./Resumen.jsx";
+
+// El día de cada uno vive acá (antes estaba abajo de todo en el Resumen).
+const SECCIONES = [["chat", "Chat"], ["imagenes", "Imágenes"], ["dia", "El día"]];
 
 function Integrantes({ abierta, onCerrar }) {
   const { usuario, perfiles, comidas, extras, abrirPerfil } = useDatos();
@@ -52,7 +55,7 @@ export default function Grupo({ seccion, onSeccion, onCargar, avisar, sentido })
 
   const barra = (
     <div className="grupo-barra">
-      <div className="selector" role="tablist" aria-label="Sección del grupo">
+      <div className="selector tres" role="tablist" aria-label="Sección del grupo">
         {SECCIONES.map(([id, texto]) => (
           <button key={id} role="tab" aria-selected={seccion === id} className={seccion === id ? "activo" : ""} onClick={() => { onSeccion(id); vibrar(5); }}>
             <span>{texto}{id === "chat" && sinLeer > 0 && seccion !== "chat" && <Insignia n={sinLeer} />}</span>
@@ -75,7 +78,7 @@ export default function Grupo({ seccion, onSeccion, onCargar, avisar, sentido })
         animate={{ opacity: 1, x: 0 }}
         transition={{ type: "spring", stiffness: 380, damping: 34 }}
       >
-        <Recuperable key={seccion}><Suspense fallback={<CargandoSeccion />}>{seccion === "chat" ? <Chat avisar={avisar} /> : <Imagenes onCargar={onCargar} avisar={avisar} />}</Suspense></Recuperable>
+        <Recuperable key={seccion}><Suspense fallback={<CargandoSeccion />}>{seccion === "chat" ? <Chat avisar={avisar} /> : seccion === "dia" ? <DiaDeCadaUno onCargar={onCargar} avisar={avisar} /> : <Imagenes onCargar={onCargar} avisar={avisar} />}</Suspense></Recuperable>
       </motion.div>
       <Integrantes abierta={viendo} onCerrar={() => setViendo(false)} />
     </div>

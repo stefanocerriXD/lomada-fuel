@@ -1,6 +1,8 @@
 // Compartir la noche de fiesta en Instagram: una foto o todas, con los vasos o sin; nunca el gol.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
@@ -92,6 +94,7 @@ if (await enResumen.count()) {
   await enResumen.click();
   await abreLaHoja("resumen");
 }
+await irAlDia(p);
 const mia = p.locator(".tarjeta-amigo").first();
 await mia.scrollIntoViewIfNeeded();
 await mia.locator(".amigo-cabecera").click();

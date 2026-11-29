@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
 const avisos = [];
@@ -114,15 +116,15 @@ await p.screenshot({ path: "capturas/calavera.png" });
 await pizza.locator(".foto-oculta").click();
 await p.waitForTimeout(400);
 assert.equal(await p.locator(".visor-foto").count(), 0, "no se destapa ampliando");
-await p.getByRole("button", { name: "Resumen", exact: true }).locator("visible=true").first().click();
-await p.waitForTimeout(700);
-assert.ok(await p.locator(".tarjeta-amigo.fotos-ocultas").count() >= 1, "en el resumen tampoco");
+await irAlDia(p);
+assert.ok(await p.locator(".tarjeta-amigo.fotos-ocultas").count() >= 1, "en el día de cada uno tampoco");
 assert.equal(await p.locator(".tarjeta-amigo:not(.fotos-ocultas)").count(), 1, "la propia sí");
 await p.screenshot({ path: "capturas/calavera-resumen.png" });
 await ctx.close();
 
 // Otro con calavera: se ve en su avatar, y yo sí veo las fotos.
 ({ ctx, p } = await abrir({ __calavera: "u2" }));
+await irAlDia(p);
 assert.ok(await p.locator(".avatar-caca.calavera").count() >= 1, "calavera en el avatar");
 assert.equal(await p.locator(".tarjeta-amigo.fotos-ocultas").count(), 0);
 await p.screenshot({ path: "capturas/calavera-otro.png" });

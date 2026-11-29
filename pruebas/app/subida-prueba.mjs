@@ -40,7 +40,9 @@ await p.locator(".subida-nivel").click();
 await p.waitForTimeout(600);
 assert.equal(await p.locator(".subida-nivel").count(), 0, "se cierra tocando");
 // El camino de niveles en Logros
-await p.getByRole("button", { name: "Logros", exact: true }).locator("visible=true").first().click();
+// Los logros están en Perfil, en la pestaña Logros.
+await p.getByRole("button", { name: "Perfil", exact: true }).locator("visible=true").first().click();
+await p.getByRole("tab", { name: "Logros" }).first().click();
 await p.waitForTimeout(900);
 // Cerrado: una sola línea, sin la lista.
 assert.equal(await p.locator(".camino-paso").count(), 0);

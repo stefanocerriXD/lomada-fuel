@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { borrarFotosGuardadas } from "./lib/fotosGuardadas.js";
 import { EVENTO_IR } from "./lib/navegar.js";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { CalendarDays, Plus, Settings, Trophy, Users } from "lucide-react";
+import { CalendarDays, Plus, Settings, UserRound, Users } from "lucide-react";
 import { supabase } from "./lib/supabase.js";
 import { avisarGrupo } from "./lib/api.js";
 import { medallasGanadas, nivelesGuardados, nivelGeneral, nombreDeCodigo } from "./lib/medallas.js";
@@ -23,7 +23,7 @@ const GUIA_HISTORIAS = [
   { donde: ".hdias .hdia:not(.vacia)", titulo: "Cómo se pasan", texto: "Tocá a la derecha para avanzar y a la izquierda para volver. Mantené apretado para pausar, deslizá de costado para ir a otra comida y hacia abajo para cerrar." },
   { donde: ".hdias .hdia:not(.vacia)", titulo: "Puntuá los platos", texto: "En cada historia le podés poner de 1 a 5 estrellas al plato de los demás. Tocando las calorías ves el desglose de lo que comió." },
   { donde: conTexto(".selector [role='tab']", "Semana"), titulo: "Chef y plato de la semana", texto: "En Semana ves quién va ganando con las estrellas: el chef (mejor promedio) y el plato de la semana. Se cierra el domingo a la noche." },
-  { donde: conTexto(".item-menu", "Logros"), titulo: "Logros de estrellas", texto: "Hay logros nuevos por las estrellas que recibís, por ganar la semana y también por puntuar los platos de los demás: el primero sale con tu primer voto." },
+  { donde: conTexto(".item-menu", "Perfil"), titulo: "Logros de estrellas", texto: "Tus logros ahora están en Perfil, en la pestaña Logros. Hay logros nuevos por las estrellas que recibís, por ganar la semana y también por puntuar los platos de los demás: el primero sale con tu primer voto." },
 ];
 import InstalarApp from "./componentes/InstalarApp.jsx";
 import Bocha from "./componentes/Bocha.jsx";
@@ -33,7 +33,8 @@ import Resumen from "./vistas/Resumen.jsx";
 import Grupo from "./vistas/Grupo.jsx";
 // Lo que no se ve al abrir la app se baja aparte, después: el primer arranque es más liviano.
 const Perfil = perezosa(() => import("./vistas/Perfil.jsx"));
-const Retos = perezosa(() => import("./vistas/Retos.jsx"));
+// La solapa Perfil: tu perfil con los logros adentro (antes, Logros era una solapa aparte).
+const MiPerfil = perezosa(() => import("./vistas/MiPerfil.jsx"));
 const Ajustes = perezosa(() => import("./vistas/Ajustes.jsx"));
 const NuevaComida = perezosa(() => import("./vistas/NuevaComida.jsx"));
 const Bienvenida = perezosa(() => import("./vistas/Bienvenida.jsx"));
@@ -54,14 +55,14 @@ import Recuperable, { CargandoSeccion } from "./componentes/Recuperable.jsx";
 const VISTAS = [
   { id: "resumen", texto: "Resumen", icono: CalendarDays },
   { id: "grupo", texto: "Grupo", icono: Users },
-  { id: "retos", texto: "Logros", icono: Trophy },
+  { id: "perfil", texto: "Perfil", icono: UserRound },
   { id: "ajustes", texto: "Ajustes", icono: Settings },
 ];
 
 const VISTAS_VALIDAS = VISTAS.map((v) => v.id);
-const SECCIONES_GRUPO = ["chat", "imagenes"];
+const SECCIONES_GRUPO = ["chat", "imagenes", "dia"];
 // Al deslizar se recorren en este orden.
-const PAGINAS = [["resumen"], ["grupo", "chat"], ["grupo", "imagenes"], ["retos"], ["ajustes"]];
+const PAGINAS = [["resumen"], ["grupo", "chat"], ["grupo", "imagenes"], ["grupo", "dia"], ["perfil"], ["ajustes"]];
 const paginaDe = (vista, seccion) => PAGINAS.findIndex(([v, s]) => v === vista && (!s || s === seccion));
 const BORDE_PX = 20;
 const DISTANCIA_PX = 70;
@@ -238,6 +239,8 @@ function Principal({ recuperando, onRecuperado }) {
   const [vista, setVista] = useState(() => {
     if (SECCIONES_GRUPO.includes(pedida)) return "grupo";
     if (pedida === "mejoras") return "ajustes";
+    // Los avisos de logros (de antes) abren Perfil, en Logros.
+    if (pedida === "retos") return "perfil";
     return VISTAS_VALIDAS.includes(pedida) ? pedida : "resumen";
   });
   const [seccion, setSeccion] = useState(SECCIONES_GRUPO.includes(pedida) ? pedida : "chat");
@@ -505,7 +508,7 @@ function Principal({ recuperando, onRecuperado }) {
             {vista === "grupo" && <Grupo seccion={seccion} onSeccion={(s) => irA("grupo", s)} onCargar={abrirCarga} avisar={avisar} sentido={sentido} />}
             <Recuperable>
             <Suspense fallback={<CargandoSeccion />}>
-              {vista === "retos" && <Retos />}
+              {vista === "perfil" && <MiPerfil onEditar={() => irA("ajustes")} onEditarComida={(comida) => abrirCarga({ comida })} onEditarCuerpo={abrirCuerpo} avisar={avisar} seccionInicial={pedida === "retos" ? "logros" : "dias"} />}
               {vista === "ajustes" && <Ajustes avisar={avisar} onEditarCuerpo={abrirCuerpo} pedido={pedidoAjustes} />}
             </Suspense>
             </Recuperable>

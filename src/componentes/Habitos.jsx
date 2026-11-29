@@ -8,13 +8,23 @@ import { gota } from "../lib/sonidos.js";
 
 const VASO_ML = 250;
 
+// Los hábitos del día (creatina, gym...). El agua va aparte, al fondo del Resumen.
 export default function Habitos({ fecha }) {
   const { extras } = useDatos();
   if (!extras.disponible) return null;
   return (
     <section className="habitos" aria-label="Hábitos del día">
-      <Agua fecha={fecha} />
       <RegistrosDiarios fecha={fecha} />
+    </section>
+  );
+}
+
+export function AguaDelDia({ fecha }) {
+  const { extras } = useDatos();
+  if (!extras.disponible) return null;
+  return (
+    <section className="habitos" aria-label="Agua del día">
+      <Agua fecha={fecha} />
     </section>
   );
 }

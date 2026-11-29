@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
-import { AlarmClock, Check, ListChecks, Plus, Settings2, Trash2 } from "lucide-react";
+import { AlarmClock, Check, Droplets, ListChecks, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import { useDatos } from "../lib/datos.jsx";
 import { fechaLocal } from "../lib/fechas.js";
 import { definiciones, rachaDe, TIPOS_PROPIOS, useRegistros } from "../lib/registros.js";
 import { leerHora, MAX_RECORDATORIOS, textoHora, useRecordatorios } from "../lib/recordatorios.js";
 import { DIAS_SEMANA } from "../lib/motivacion.js";
 import { Hoja, vibrar } from "./Base.jsx";
-import { tic } from "../lib/sonidos.js";
+import { gota, tic } from "../lib/sonidos.js";
+
+const VASO_ML = 250;
+const claveAgua = (uid) => `lomada-agua-en-habitos-${uid}`;
 
 const CLAVE_NO = "lomada-registros-no";
 const dijoQueNo = () => {
@@ -164,14 +167,28 @@ function Recordatorios({ usuarioId, avisar, sinTabla: alternativo }) {
 
 // La tarjeta del Resumen: tocar para tildar lo de ese día.
 export default function RegistrosDiarios({ fecha }) {
-  const { usuario } = useDatos();
+  const { usuario, extras } = useDatos();
   const registros = useRegistros(usuario.id);
-  const { config, marcas, listo, sinBase, alternar } = registros;
+  const { config, marcas, listo, sinBase, sin053, alternar, guardarConfig } = registros;
+  // El agua pasó a ser un hábito más: la primera vez queda elegida, así nadie la pierde. Después, cada uno la saca si quiere.
+  const migrada = useRef(false);
+  useEffect(() => {
+    if (!listo || sin053 || sinBase || migrada.current || config.activos.includes("agua")) return;
+    migrada.current = true;
+    try {
+      if (localStorage.getItem(claveAgua(usuario.id))) return;
+      localStorage.setItem(claveAgua(usuario.id), "1");
+    } catch {
+      return;
+    }
+    guardarConfig({ activos: ["agua", ...config.activos] });
+  }, [listo, sin053, sinBase, config.activos, guardarConfig, usuario.id]);
   const [ajustes, setAjustes] = useState(false);
   const [noQuiere, setNoQuiere] = useState(dijoQueNo);
   const [error, setError] = useState("");
   const hoy = fechaLocal();
-  const activos = definiciones(config).filter((r) => config.activos.includes(r.codigo));
+  // El agua va abajo de todo (la creatina, el gym y los demás arriba).
+  const activos = definiciones(config).filter((r) => config.activos.includes(r.codigo)).sort((a, b) => Number(Boolean(a.agua)) - Number(Boolean(b.agua)));
 
   async function tocar(codigo) {
     const puso = !marcas.has(`${fecha}|${codigo}`);
@@ -195,7 +212,7 @@ export default function RegistrosDiarios({ fecha }) {
       <>
         <article className="tarjeta registros-vacio">
           <span className="registros-vacio-icono"><ListChecks size={18} /></span>
-          <span><strong>¿Creatina, gym, fútbol?</strong><small>Tildá lo que hacés cada día y poné recordatorios.</small></span>
+          <span><strong>¿Agua, creatina, gym?</strong><small>Elegí qué querés anotar cada día y poné recordatorios.</small></span>
           <button type="button" className="boton-texto" onClick={() => setAjustes(true)}>Elegir</button>
           <button
             type="button"
@@ -222,12 +239,13 @@ export default function RegistrosDiarios({ fecha }) {
       <article className="tarjeta registros-dia" aria-label="Registros del día">
         <header className="registros-cabecera">
           <span className="habito-titulo"><ListChecks size={16} /> {fecha === hoy ? "Hoy" : "Ese día"}</span>
-          <button type="button" className="boton-icono chico" onClick={() => setAjustes(true)} aria-label="Elegir registros"><Settings2 size={16} /></button>
+          <button type="button" className="boton-icono chico" onClick={() => setAjustes(true)} aria-label="Elegir registros"><Pencil size={15} /></button>
         </header>
         <div className="registros-lista">
           {activos.map((r) => {
             const hecho = marcas.has(`${fecha}|${r.codigo}`);
             const racha = rachaDe(marcas, r.codigo, hoy);
+            if (r.agua) return <FichaAgua key={r.codigo} fecha={fecha} hecho={hecho} racha={racha} alternar={alternar} disponible={extras.disponible} />;
             return (
               <motion.button
                 key={r.codigo}
@@ -257,6 +275,36 @@ export default function RegistrosDiarios({ fecha }) {
       </article>
       {hoja}
     </>
+  );
+}
+
+// El agua en los hábitos: se suma de a vaso; al llegar a la meta se tilda sola (y se destilda si se resta).
+function FichaAgua({ fecha, hecho, racha, alternar, disponible }) {
+  const { usuario, extras, salud, cambiarAgua } = useDatos();
+  const ml = (extras.agua || []).find((a) => a.usuario_id === usuario.id && a.fecha === fecha)?.ml || 0;
+  const meta = useMemo(() => {
+    const porPeso = salud ? Math.round((Number(salud.peso_kg) * 35) / 250) * 250 : 2500;
+    return Math.min(Math.max(porPeso, 1500), 4000);
+  }, [salud]);
+  const litros = (n) => (n / 1000).toLocaleString("es-AR", { maximumFractionDigits: 2 });
+  async function cambiar(nuevo) {
+    const valor = Math.max(0, nuevo);
+    await cambiarAgua(fecha, valor);
+    if ((valor >= meta) !== hecho) alternar(fecha, "agua");
+  }
+  return (
+    <div className={hecho ? "registro registro-agua hecho" : "registro registro-agua"}>
+      <span className="registro-check" aria-hidden="true">{hecho ? <Check size={17} strokeWidth={3} /> : <Droplets size={17} />}</span>
+      <span className="registro-texto">
+        <strong>Agua</strong>
+        <small>{litros(ml)} de {litros(meta)} L{racha >= 2 ? ` · ${racha} días` : ""}</small>
+        <span className="registro-agua-barra" aria-hidden="true"><i style={{ width: `${Math.min(ml / meta, 1) * 100}%` }} /></span>
+      </span>
+      <span className="registro-agua-botones">
+        <button type="button" className="boton-icono chico" onClick={() => cambiar(ml - VASO_ML)} disabled={!disponible || ml === 0} aria-label="Restar un vaso"><Minus size={15} /></button>
+        <button type="button" className="boton-icono chico acento" onClick={() => { vibrar(8); gota(); cambiar(ml + VASO_ML); }} disabled={!disponible} aria-label="Sumar un vaso de 250 mililitros"><Plus size={15} /></button>
+      </span>
+    </div>
   );
 }
 

@@ -19,7 +19,9 @@ await p.waitForTimeout(6000);
 const ganadas = await p.evaluate(() => window.__db.medallas.filter((m) => m.usuario_id === "u1" && /^(gym|creatina):/.test(m.codigo)).map((m) => m.codigo).sort());
 console.log("guardadas:", ganadas);
 assert.deepEqual(ganadas, ["creatina:1", "creatina:2", "gym:1"], "se entregan los logros de gym y creatina");
-await p.getByRole("button", { name: "Logros", exact: true }).locator("visible=true").first().click(); await p.waitForTimeout(900);
+// Los logros están en Perfil, en la pestaña Logros.
+await p.getByRole("button", { name: "Perfil", exact: true }).locator("visible=true").first().click();
+await p.getByRole("tab", { name: "Logros" }).first().click(); await p.waitForTimeout(900);
 const g = p.locator(".grupo-medallas", { hasText: /^Gym/i }).last();
 await g.scrollIntoViewIfNeeded();
 const txt = await g.innerText();

@@ -6,7 +6,7 @@ const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile
 await ctx.route(/\/api\//, (r) => r.fulfill({ json: { disponible: false, conectado: false, resultados: [] } }));
 await ctx.addInitScript(() => {
   localStorage.setItem("comidas-bienvenida", "vista");
-  window.__registrosConfig = { usuario_id: "u1", activos: ["creatina", "gym"], aviso: false };
+  window.__registrosConfig = { usuario_id: "u1", activos: ["agua", "creatina", "gym"], aviso: false };
   window.__notas = 0;
   const original = OscillatorNode.prototype.start;
   OscillatorNode.prototype.start = function (...a) { window.__notas += 1; return original.apply(this, a); };

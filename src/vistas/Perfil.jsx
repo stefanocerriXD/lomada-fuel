@@ -40,14 +40,16 @@ export default function Perfil({ onEditar, onEditarComida, avisar }) {
 // Hasta 3 fotos fijadas arriba de todo en la galería del perfil (SQL 065).
 const MAX_FIJADAS = 3;
 
-function Contenido({ perfil, onEditar, onEditarComida, avisar }) {
+export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionInicial = "dias", logrosCompletos = null, progreso: progresoPropio = null }) {
+  // En tu solapa de Perfil hay una pestaña más: Progreso.
+  const secciones = progresoPropio ? [...SECCIONES, ["progreso", "Progreso"]] : SECCIONES;
   const { usuario, comidas, fotos, extras, cargarHistorial, perfiles, progreso, reacciones, castigo, bloqueados } = useDatos();
   const [abierto, setAbierto] = useState(null);
   const [listaCargada, setLista] = useState(null);
   const bloqueado = (bloqueados || []).includes(perfil.id);
   const lista = bloqueado && listaCargada ? [] : listaCargada;
   const [error, setError] = useState(false);
-  const [seccion, setSeccion] = useState("dias");
+  const [seccion, setSeccion] = useState(seccionInicial);
   const [visor, setVisor] = useState(null);
   const propio = perfil.id === usuario.id;
 
@@ -170,13 +172,13 @@ function Contenido({ perfil, onEditar, onEditarComida, avisar }) {
         <li><strong>{logros.length}</strong><small>Logros</small></li>
       </ul>
 
-      <div className="selector tres" role="tablist" aria-label="Sección del perfil">
-        {SECCIONES.map(([id, texto]) => (
+      <div className={secciones.length === 4 ? "selector cuatro" : "selector tres"} role="tablist" aria-label="Sección del perfil">
+        {secciones.map(([id, texto]) => (
           <button key={id} role="tab" aria-selected={seccion === id} className={seccion === id ? "activo" : ""} onClick={() => { setSeccion(id); vibrar(5); }}>
             <span>{texto}</span>
           </button>
         ))}
-        <Indicador indice={SECCIONES.findIndex(([id]) => id === seccion)} total={SECCIONES.length} />
+        <Indicador indice={secciones.findIndex(([id]) => id === seccion)} total={secciones.length} />
       </div>
 
       {lista === null && !error && <p className="nota">Cargando historial…</p>}
@@ -238,7 +240,10 @@ function Contenido({ perfil, onEditar, onEditarComida, avisar }) {
         ) : <Vacio icono={Camera} titulo="Todavía no hay fotos" />
       )}
 
-      {lista && seccion === "logros" && (
+      {/* En tu solapa de Perfil, Logros muestra todos los logros (con lo que te falta) y tu camino de niveles. */}
+      {lista && seccion === "logros" && logrosCompletos}
+      {seccion === "progreso" && progresoPropio}
+      {lista && seccion === "logros" && !logrosCompletos && (
         <>
           <section>
             <h3 className="perfil-subtitulo">Comidas favoritas</h3>

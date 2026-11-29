@@ -2,6 +2,8 @@
 // y al buscar va al final de tus recientes, avisado como "importado, sin peso".
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 import { comoPorciones } from "../../src/lib/unidades.js";
 
 // La regla.
@@ -36,6 +38,7 @@ await p.evaluate(() => {
 await p.waitForTimeout(1200);
 
 // 1) Editando esa comida: lo importado se ajusta por porciones.
+await irAlDia(p);
 const mia = p.locator(".tarjeta-amigo").first();
 await mia.scrollIntoViewIfNeeded();
 await mia.locator(".amigo-cabecera").click();
@@ -59,6 +62,8 @@ const guardado = await p.evaluate(() => window.__db.comidas.find((x) => x.id ===
 assert.deepEqual([guardado.porPorcion, guardado.cantidad, Math.round(guardado.kcal)], [true, 0.5, 250]);
 
 // 2) Buscando "ñoquis": lo que tiene peso primero; lo importado sin peso, al final y avisado.
+await p.getByRole("button", { name: "Resumen", exact: true }).locator("visible=true").first().click();
+await p.waitForTimeout(600);
 await p.getByRole("button", { name: /Agregar cena/ }).click();
 await p.waitForTimeout(700);
 await p.getByLabel("Buscar alimento o producto").fill("ñoquis");

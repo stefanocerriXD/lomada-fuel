@@ -1,6 +1,8 @@
 // Perfil tipo Instagram (SQL 063): cabecera con números y bio, destacadas con visor a pantalla completa y editor.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
 
@@ -38,6 +40,7 @@ await ctx.close();
     { id: "df2", destacada_id: "d1", usuario_id: "u2", foto_path: "f6", texto: null, orden: 1, creado_en: "2026-11-01T10:01:00Z" },
   ],
 }));
+await irAlDia(p);
 const nahuel = p.locator(".tarjeta-amigo", { hasText: "Nahuel" });
 await nahuel.scrollIntoViewIfNeeded();
 await nahuel.locator(".amigo-cabecera").click();

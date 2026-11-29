@@ -1,6 +1,8 @@
 // Fotos fijadas en el perfil (SQL 065): hasta 3, arriba de todo; solo las fija el dueño; los demás ven el pin.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
 
@@ -57,6 +59,7 @@ await ctx.close();
 
 // 3) El perfil de otro: ve la fijada arriba con el pin, pero no puede fijar.
 ({ ctx, p } = await abrir({ __con065: true, __fijadas: { c10: "2026-11-20T10:00:00Z" } }));
+await irAlDia(p);
 const nahuel = p.locator(".tarjeta-amigo", { hasText: "Nahuel" });
 await nahuel.scrollIntoViewIfNeeded();
 await nahuel.locator(".amigo-cabecera").click();

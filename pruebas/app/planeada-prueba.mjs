@@ -2,6 +2,8 @@
 // Las que se suben sin foto (ya comidas) siguen avisando. Las planeadas de los demás no se ven.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
 const avisos = [];
@@ -35,6 +37,8 @@ async function sumarPollo(p) {
 
 // 1) Sin el SQL 062 no aparece la opción.
 let { ctx, p } = await abrir();
+await p.getByRole("button", { name: "Resumen", exact: true }).locator("visible=true").first().click();
+await p.waitForTimeout(600);
 await p.getByRole("button", { name: /Agregar cena/ }).click();
 await p.waitForTimeout(700);
 await p.getByText("Más opciones").click();
@@ -45,10 +49,13 @@ await ctx.close();
 ({ ctx, p } = await abrir({ __con062: true }));
 // La planeada de Nahuel no se ve en el día de cada uno.
 assert.equal(await p.evaluate(() => document.body.innerText.includes("Salmón planeado")), false);
+await irAlDia(p);
 await p.locator(".amigo-cabecera", { hasText: "Nahuel" }).click();
 await p.waitForTimeout(400);
 assert.equal(await p.getByText("Salmón planeado").count(), 0, "la planeada de otro no se ve");
 
+await p.getByRole("button", { name: "Resumen", exact: true }).locator("visible=true").first().click();
+await p.waitForTimeout(600);
 await p.getByRole("button", { name: /Agregar cena/ }).click();
 await p.waitForTimeout(700);
 await sumarPollo(p);

@@ -2,6 +2,8 @@
 // tocando el avatar se ve en grande; la tuya se cambia o se saca. Sin el SQL, avisa.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 import { encuadre } from "../../src/lib/encuadre.js";
 
 // La cuenta del encuadre: siempre tapa todo el cuadrado.
@@ -135,6 +137,7 @@ await ctx.close();
 
 // 6) La de otro: se ve en su tarjeta y en su perfil; se abre en grande, sin botones para cambiarla.
 ({ ctx, p } = await abrir({ __con066: true, __fotoNahuel: true }));
+await irAlDia(p);
 const nahuel = p.locator(".tarjeta-amigo", { hasText: "Nahuel" });
 await nahuel.scrollIntoViewIfNeeded();
 assert.equal(await nahuel.locator(".avatar-foto").count() > 0, true, "en Resumen");

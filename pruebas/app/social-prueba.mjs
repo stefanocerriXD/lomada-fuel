@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 import { LOGROS } from "../../src/lib/medallas.js";
 
 const fuente = fs.readFileSync("recorrer.mjs", "utf8");
@@ -58,8 +60,11 @@ for (const [etiqueta, viewport, esquema] of [["m", { width: 390, height: 844 }, 
   const { ctx, p } = await abrir(viewport, esquema);
   const r = (n) => revisar(p, `${etiqueta}-${n}`);
   await r("resumen");
+  await irAlDia(p);
   assert.ok((await p.locator(".lista-amigos .tarjeta-amigo").count()) === 4, "aparecen todos");
   assert.ok((await p.locator(".lista-amigos .tarjeta-amigo").first().innerText()).includes("(vos)"), "incluido uno mismo");
+  await nav(p, "Resumen");
+  await p.waitForTimeout(400);
   assert.equal(await p.getByText("Ayuno", { exact: true }).count(), 0, "sin ayuno");
   const faltan = (await p.locator(".macros-faltan li").allInnerTexts()).map((x) => x.replace(/\n+/g, " "));
   console.log("faltan:", faltan);
@@ -274,7 +279,9 @@ for (const [etiqueta, viewport, esquema] of [["m", { width: 390, height: 844 }, 
   assert.ok((await p.locator(".tutorial").innerText()).includes("Pegar"));
 
   // Logros con nombres nuevos
-  await nav(p, "Logros");
+  // Los logros están en Perfil, en la pestaña Logros.
+  await nav(p, "Perfil");
+  await p.getByRole("tab", { name: "Logros" }).first().click();
   await p.waitForTimeout(500);
   assert.equal(await p.getByRole("heading", { name: "Objetivos" }).count(), 1);
   assert.equal(await p.getByRole("heading", { name: "Alimentación" }).count(), 1);

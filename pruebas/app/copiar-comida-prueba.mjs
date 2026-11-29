@@ -1,6 +1,8 @@
 // Copiar una comida en Resumen y pegarla en otro día; y encontrar comidas anteriores escribiendo en el buscador.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
 const avisos = [];
@@ -23,15 +25,19 @@ await p.evaluate(() => {
 await p.waitForTimeout(1200);
 
 // 1) Copiar el almuerzo de hoy desde tu día.
+await irAlDia(p);
 const mia = p.locator(".tarjeta-amigo").first();
 await mia.scrollIntoViewIfNeeded();
 await mia.locator(".amigo-cabecera").click();
 await p.waitForTimeout(500);
 await mia.getByRole("button", { name: "Copiar Milanesa con puré" }).click();
 await p.waitForTimeout(300);
+await mia.screenshot({ path: "capturas/copiar-comida-dia.png" });
+// Se pega desde el Resumen.
+await p.getByRole("button", { name: "Resumen", exact: true }).locator("visible=true").first().click();
+await p.waitForTimeout(600);
 const pegar = p.locator(".pegar-comida");
 assert.match(await pegar.innerText(), /Milanesa con puré[\s\S]*Copiada · Almuerzo de hoy · 780 kcal/);
-await mia.screenshot({ path: "capturas/copiar-comida-dia.png" });
 
 // 2) Ir a mañana y pegarla: se abre la carga con todo, planeada.
 const manana = p.getByRole("button", { name: "Mañana" });

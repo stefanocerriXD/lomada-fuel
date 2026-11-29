@@ -28,27 +28,30 @@ const activa = () => p.locator(".item-menu.activo").locator("visible=true").firs
 const pestana = async () => (await p.getByRole("tab", { selected: true }).first().innerText());
 
 assert.equal(await activa(), "Resumen");
-await deslizar(320, 90);
+// Más abajo de la tira de días (que se mueve sola de costado).
+await deslizar(320, 90, 620);
 assert.equal(await activa(), "Grupo");
 assert.equal(await pestana(), "Chat");
 await deslizar(320, 90, 300);
 assert.equal(await pestana(), "Imágenes", "pasa de Chat a Imágenes");
 await deslizar(320, 90, 600);
-assert.equal(await activa(), "Logros");
+assert.equal(await pestana(), "El día", "de Imágenes a El día");
+await deslizar(320, 90, 600);
+assert.equal(await activa(), "Perfil");
 await deslizar(320, 90);
 assert.equal(await activa(), "Ajustes");
 await deslizar(320, 90);
 assert.equal(await activa(), "Ajustes", "después del último no pasa nada");
 await deslizar(90, 320);
-assert.equal(await activa(), "Logros", "para atrás");
+assert.equal(await activa(), "Perfil", "para atrás");
 
 // Lo que no es deslizar de costado no cambia de sección
 await deslizar(320, 280);
-assert.equal(await activa(), "Logros", "movimiento corto");
+assert.equal(await activa(), "Perfil", "movimiento corto");
 await deslizar(320, 180, 300, 700);
-assert.equal(await activa(), "Logros", "bajar la pantalla");
+assert.equal(await activa(), "Perfil", "bajar la pantalla");
 await deslizar(5, 250);
-assert.equal(await activa(), "Logros", "desde el borde");
+assert.equal(await activa(), "Perfil", "desde el borde");
 
 // La tira de días tiene su propio movimiento
 await p.getByRole("button", { name: "Resumen", exact: true }).locator("visible=true").first().click();

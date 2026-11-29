@@ -1,6 +1,8 @@
 // Comidas de MyFitnessPal que completan las de Lomada, Apple Salud fuera del desglose y el viaje a Floripa.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
@@ -32,6 +34,7 @@ await p.waitForTimeout(5000);
 // Apple Salud no aparece como una comida más, pero cuenta en el total (gana el mayor: 1.900 > 1.200 cargadas).
 assert.equal(await p.locator(".resumen-importado").count(), 0, "sin tarjeta de Apple Salud");
 assert.ok((await p.locator(".heroe-numero").innerText()).includes("1.900"), "cuenta en el total");
+await irAlDia(p);
 const yo = p.locator(".tarjeta-amigo", { hasText: "(vos)" });
 await yo.locator(".amigo-cabecera").click();
 await p.waitForTimeout(400);
@@ -76,7 +79,8 @@ await p.screenshot({ path: "capturas/vi-fotos.png" });
 await hoja.getByRole("button", { name: "Ahora no" }).click();
 await p.waitForTimeout(600);
 
-// Viaje a Floripa en Progreso.
+// Viaje a Floripa en Progreso (en Perfil).
+await p.getByRole("button", { name: "Perfil", exact: true }).locator("visible=true").first().click();
 await p.getByRole("tab", { name: "Progreso" }).click();
 const viaje = p.locator(".viaje");
 await viaje.waitFor();

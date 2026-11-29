@@ -45,7 +45,7 @@ await ctx.close();
 await p.getByPlaceholder("Nombre del grupo").fill("Los Pibes");
 antes = await cuenta(p);
 await p.getByRole("button", { name: "Crear", exact: true }).click();
-await p.locator(".tarjeta-amigo").first().waitFor({ timeout: 5000 }); await p.waitForTimeout(300);
+await p.locator(".tarjeta-heroe").first().waitFor({ timeout: 5000 }); await p.waitForTimeout(300);
 console.log("campanita:", (await cuenta(p)) - antes); assert.ok((await cuenta(p)) - antes >= 6, "campanita");
 await ctx.close();
 assert.deepEqual(errores, []);

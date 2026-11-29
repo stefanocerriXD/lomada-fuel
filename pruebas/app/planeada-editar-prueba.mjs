@@ -2,6 +2,8 @@
 // (tipo y cantidades), se borran desde el Resumen; y las tuyas de cualquier día se editan desde "El día de cada uno".
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+// El día de cada uno está en Grupo, en la solapa El día.
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, timezoneId: "America/Argentina/Buenos_Aires" });
@@ -68,6 +70,7 @@ assert.equal(await p.evaluate(() => window.__db.comidas.some((c) => c.id === "m2
 assert.doesNotMatch(await tarjeta.innerText(), /Yogur de mañana/);
 
 // En "El día de cada uno": un lápiz para editar las tuyas (hoy).
+await irAlDia(p);
 const hoy = p.getByRole("button", { name: "Hoy" });
 await hoy.scrollIntoViewIfNeeded();
 await hoy.click();

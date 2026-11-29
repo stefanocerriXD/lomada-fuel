@@ -9,6 +9,23 @@ import NivelGeneral from "../componentes/NivelGeneral.jsx";
 import TarjetaLogro from "../componentes/TarjetaLogro.jsx";
 import Multas from "../componentes/Multas.jsx";
 
+// Los logros completos (para la solapa Perfil): tus medallas por grupo, el nivel del grupo y la maldición.
+export function LogrosCompletos() {
+  const { extras, grupo } = useDatos();
+  if (!extras.disponible) return <Vacio icono={Trophy} titulo="Los logros todavía no están activos" texto="Se activan al terminar la configuración de la base de datos." />;
+  return (
+    <>
+      <section><Medallas sinNivel /></section>
+      {extras.multasActivas && (
+        <section>
+          <h2 className="titulo-seccion">{grupo.conBocha ? "La maldición del Bocha" : "La maldición de la cacona"}</h2>
+          <Multas />
+        </section>
+      )}
+    </>
+  );
+}
+
 // Los logros de cada uno, el nivel del grupo y, al final, la maldición del Bocha.
 export default function Retos() {
   const { extras, grupo } = useDatos();
@@ -40,7 +57,7 @@ export default function Retos() {
   );
 }
 
-function Medallas() {
+export function Medallas({ sinNivel = false }) {
   const { usuario, extras, perfiles, progreso, abrirPerfil } = useDatos();
   const [abierto, setAbierto] = useState(null);
   const nivelesDe = (id) => nivelesGuardados(extras.medallas.filter((m) => m.usuario_id === id).map((m) => m.codigo));
@@ -51,7 +68,8 @@ function Medallas() {
 
   return (
     <>
-      <div className="tarjeta nivel-propio"><NivelGeneral niveles={nivelesDe(usuario.id)} perfil={perfiles[usuario.id]} /></div>
+      {/* En el perfil el nivel ya está arriba: no se repite. */}
+      {!sinNivel && <div className="tarjeta nivel-propio"><NivelGeneral niveles={nivelesDe(usuario.id)} perfil={perfiles[usuario.id]} /></div>}
       <CaminoNiveles perfil={perfiles[usuario.id]} nivel={nivelGeneral(nivelesDe(usuario.id)).nivel} />
       {[["objetivos", "Objetivos"], ["alimentacion", "Alimentación"], ["estrellas", "Estrellas"], ["fiesta", "Fiesta"], ["gym", "Gym"], ["deportes", "Deportes"]].map(([grupo, titulo]) => (
         <div key={grupo} className="grupo-medallas">

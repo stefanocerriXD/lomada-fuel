@@ -19,7 +19,6 @@ import IconoComida from "../componentes/IconoComida.jsx";
 import TiraDias from "../componentes/TiraDias.jsx";
 import CartelMejoras from "../componentes/CartelMejoras.jsx";
 import Recomendador from "../componentes/Recomendador.jsx";
-import Progreso from "./Progreso.jsx";
 import Visor from "../componentes/Visor.jsx";
 import HistoriasComidas from "../componentes/Historias.jsx";
 import EstrellasSemana from "../componentes/EstrellasSemana.jsx";
@@ -31,17 +30,16 @@ export default function Resumen({ onCargar, onImportar, onEditarCuerpo, onFiesta
   const [modo, setModo] = useState("dia");
   return (
     <>
-      <div className="selector tres" role="tablist" aria-label="Sección del resumen">
-        {[["dia", "Por día"], ["semana", "Semana"], ["progreso", "Progreso"]].map(([id, texto]) => (
+      <div className="selector" role="tablist" aria-label="Sección del resumen">
+        {[["dia", "Por día"], ["semana", "Semana"]].map(([id, texto]) => (
           <button key={id} role="tab" aria-selected={modo === id} className={modo === id ? "activo" : ""} onClick={() => { setModo(id); vibrar(5); }}>
             <span>{texto}</span>
           </button>
         ))}
-        <Indicador indice={[["dia", "Por día"], ["semana", "Semana"], ["progreso", "Progreso"]].findIndex(([id]) => id === modo)} total={3} />
+        <Indicador indice={modo === "semana" ? 1 : 0} total={2} />
       </div>
       {modo === "dia" && <ResumenDia onCargar={onCargar} onImportar={onImportar} onFiesta={onFiesta} onDia={onDia} avisar={avisar} />}
       {modo === "semana" && <ResumenSemana />}
-      {modo === "progreso" && <Progreso onEditarCuerpo={onEditarCuerpo} avisar={avisar} />}
     </>
   );
 }
@@ -97,15 +95,13 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
   const diaParaCompartir = useMemo(() => ({ comidas: mias.filter((c) => !esDeAppleSalud(c)), fotos, fecha, total, meta: yo.meta_calorias }), [compartirDia]); // eslint-disable-line react-hooks/exhaustive-deps
   const racha = calcularRacha(comidas.filter((c) => c.usuario_id === usuario.id).map((c) => c.fecha));
 
-  const amigos = Object.values(perfiles)
-    .map((p) => ({ perfil: p, comidas: delDia.filter((c) => c.usuario_id === p.id) }))
-    .sort((a, b) => (a.perfil.id === usuario.id ? -1 : b.perfil.id === usuario.id ? 1 : b.comidas.length - a.comidas.length));
-
   const plan = useMemo(() => (salud ? calcularPlan(salud) : null), [salud]);
   const propias = useMemo(() => new Set(comidas.filter((c) => c.usuario_id === usuario.id).map((c) => c.fecha)), [comidas, usuario.id]);
 
   return (
     <>
+      {/* Lo primero: las historias del día que estás mirando, lo que comió cada uno comida por comida. */}
+      <HistoriasComidas delDia={delDia} onEditar={(comida) => onCargar({ comida })} />
       {fecha === hoy && <CartelInforme />}
       <div className="dia-encabezado">
         <p className="dia-titulo">{fecha === hoy ? `${saludo()}, ${yo.nombre}` : nombreDia(fecha)}</p>
@@ -123,8 +119,6 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
 
       <CartelMejoras />
       <TiraDias fecha={fecha} onElegir={setFecha} conComidas={propias} />
-      {/* Las historias del día que estás mirando: lo que comió cada uno, comida por comida. */}
-      <HistoriasComidas delDia={delDia} onEditar={(comida) => onCargar({ comida })} />
 
       <section className="tarjeta tarjeta-heroe">
         <div className="heroe-principal">
@@ -270,15 +264,6 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
       <Habitos fecha={fecha} />
 
       {whoop.dias[fecha] && <TarjetaWhoop dia={whoop.dias[fecha]} comidas={total.kcal} />}
-
-      <section>
-        <h2 className="titulo-seccion">El día de cada uno</h2>
-        <motion.ul className="lista-amigos" initial="oculto" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.05 } } }}>
-          {amigos.map(({ perfil, comidas: lista }) => (
-            <TarjetaAmigo key={perfil.id} perfil={perfil} comidas={lista} fotos={fotos} propio={perfil.id === usuario.id} avisar={avisar} onCargar={onCargar} />
-          ))}
-        </motion.ul>
-      </section>
 
       {compartirNoche && <CompartirInstagram abierta onCerrar={() => setCompartirNoche(null)} fiesta={compartirNoche} />}
       {compartirDia && <CompartirInstagram abierta onCerrar={() => setCompartirDia(false)} dia={diaParaCompartir} />}
@@ -448,6 +433,28 @@ function TarjetaWhoop({ dia, comidas }) {
 }
 
 // Borra una comida tuya (y sus fotos, salvo que sea grupal: esa foto la siguen usando los demás).
+// Grupo › El día: lo que comió cada uno ese día (con la tira de días para mirar otro).
+export function DiaDeCadaUno({ onCargar, avisar }) {
+  const { usuario, perfiles, comidas, fotos } = useDatos();
+  const [fecha, setFecha] = useState(fechaLocal());
+  const delDia = useMemo(() => comidas.filter((c) => c.fecha === fecha), [comidas, fecha]);
+  const propias = useMemo(() => new Set(comidas.filter((c) => c.usuario_id === usuario.id).map((c) => c.fecha)), [comidas, usuario.id]);
+  const amigos = Object.values(perfiles)
+    .map((p) => ({ perfil: p, comidas: delDia.filter((c) => c.usuario_id === p.id) }))
+    .sort((a, b) => (a.perfil.id === usuario.id ? -1 : b.perfil.id === usuario.id ? 1 : b.comidas.length - a.comidas.length));
+  return (
+    <section className="dia-de-cada-uno">
+      <TiraDias fecha={fecha} onElegir={setFecha} conComidas={propias} />
+      <h2 className="titulo-seccion">{fecha === fechaLocal() ? "El día de cada uno" : `El ${nombreDia(fecha).toLowerCase()} de cada uno`}</h2>
+      <motion.ul className="lista-amigos" initial="oculto" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.05 } } }}>
+        {amigos.map(({ perfil, comidas: lista }) => (
+          <TarjetaAmigo key={perfil.id} perfil={perfil} comidas={lista} fotos={fotos} propio={perfil.id === usuario.id} avisar={avisar} onCargar={onCargar} />
+        ))}
+      </motion.ul>
+    </section>
+  );
+}
+
 async function borrarComidaPropia(c, cargarComidas, avisar) {
   const { data, error } = await supabase.from("comidas").delete().eq("id", c.id).select("id");
   // Sin permiso, la base responde sin error pero no borra nada.
