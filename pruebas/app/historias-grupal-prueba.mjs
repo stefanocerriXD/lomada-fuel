@@ -65,6 +65,8 @@ for (let n = 0; n < 4 && (await autor()) !== "Nahuel"; n += 1) await avanzar();
 assert.equal(await autor(), "Nahuel");
 assert.equal(await visor.locator(".hdia-con").innerText(), "con Juan");
 assert.equal(await visor.locator(".hdia-postre").innerText(), "Foto 1 de 2");
+// Las reacciones de la pizza, chiquitas.
+assert.match(await visor.locator(".hdia-reacciones").innerText(), /🔥🐷[\s\S]*3$/u, "dos 🔥 y un 🐷");
 await p.screenshot({ path: "capturas/historia-grupal.png" });
 await avanzar();
 assert.equal(await autor(), "Nahuel", "sigue la misma comida");

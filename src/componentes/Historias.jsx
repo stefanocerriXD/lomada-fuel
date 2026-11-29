@@ -102,7 +102,7 @@ const pasoTipo = {
 };
 
 function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar }) {
-  const { fotos, usuario, perfiles, castigo, puntajes, puntuar, abrirPerfil, responder, platosCinco } = useDatos();
+  const { fotos, usuario, perfiles, castigo, puntajes, puntuar, abrirPerfil, responder, platosCinco, reacciones } = useDatos();
   const conItems = useMemo(() => grupos.map((g, i) => (g.items.length ? i : -1)).filter((i) => i >= 0), [grupos]);
   // Arranca en la primera que no viste de esa comida (si ya viste todas, desde el principio).
   const vistasAlAbrir = useRef(vistas);
@@ -242,6 +242,9 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
   }
 
   const titulo = comida.descripcion || grupo.tipo.texto;
+  // Las reacciones de la comida, chiquitas: los emojis que más pusieron y cuántas son.
+  const deLaComida = (reacciones || []).filter((r) => r.comida_id === comida.id);
+  const emojisTop = Object.entries(deLaComida.reduce((t, r) => ({ ...t, [r.emoji]: (t[r.emoji] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([e]) => e);
   // La comida grupal: con quiénes más la comió ("con Juan y vos").
   const nombresCon = (ids) => {
     const n = ids.map((id) => (id === usuario.id ? "vos" : perfiles[id]?.nombre || "alguien"));
@@ -328,6 +331,11 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
             </header>
 
             <footer className="hdia-pie">
+              {deLaComida.length > 0 && (
+                <span className="hdia-reacciones" aria-label={`${deLaComida.length} ${deLaComida.length === 1 ? "reacción" : "reacciones"}`}>
+                  <span aria-hidden="true">{emojisTop.join("")}</span> {deLaComida.length}
+                </span>
+              )}
               {item.ruta && <p className="hdia-titulo">{titulo}</p>}
               <button type="button" className="hdia-kcal" onClick={() => { vibrar(6); setDetalle(true); }} aria-label={`Ver calorías de ${titulo}`}>
                 <strong>{kcal.toLocaleString("es-AR")}</strong> kcal
