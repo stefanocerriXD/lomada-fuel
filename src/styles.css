@@ -3289,3 +3289,10 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .hdias.con-fiesta .hdia-nombre { font-size: 0.66rem; }
 .hdia.fiesta.nueva .hdia-aro { background: conic-gradient(from 200deg, #7b2ff7, #f107a3, #ffb347, #7b2ff7); }
 .hdia.fiesta .hdia-circulo svg { color: #a23cf0; }
+
+/* Las kcal libres, en grande en el centro del anillo; abajo, chico, lo que comiste. */
+.heroe-libres { color: var(--acento); font-family: var(--titulo); font-size: 2rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.heroe-libres.pasado { color: var(--peligro); }
+.heroe-libres-texto { margin-top: 2px; color: var(--tinta); font-size: 0.74rem; font-weight: 700; }
+.heroe-comido { margin-top: 3px; color: var(--tinta-2); font-size: 0.66rem; white-space: nowrap; }
+.heroe-comido .heroe-numero { font-family: inherit; font-size: inherit; font-weight: 700; letter-spacing: 0; }
