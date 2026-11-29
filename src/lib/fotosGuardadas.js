@@ -37,7 +37,27 @@ export async function fotosGuardadas(rutas) {
   return encontradas;
 }
 
-// Baja en segundo plano las que se vieron por primera vez, de a pocas para no trabar la carga.
+// Las fotos se guardan cuando se ven (no todas las del grupo por las dudas: eso gastaba muchísimos datos de Supabase).
+// Cada link firmado recuerda de qué foto es; cuando una imagen con ese link termina de cargar, se guarda.
+const porLink = new Map();
+let escuchando = false;
+export function recordarLinks(pares) {
+  pares.forEach(({ ruta, url }) => { if (url && esImagen(ruta)) porLink.set(url, ruta); });
+  if (escuchando || typeof document === "undefined") return;
+  escuchando = true;
+  // "load" no sube por el documento, pero se escucha en la captura: avisa de cada imagen que terminó de cargar.
+  document.addEventListener("load", (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    const url = img.currentSrc || img.src;
+    const ruta = porLink.get(url);
+    if (!ruta) return;
+    porLink.delete(url);
+    guardarFotos([{ ruta, url }]);
+  }, true);
+}
+
+// Guarda en el celu las que se vieron, de a pocas para no trabar la carga.
 export async function guardarFotos(pares) {
   const pendientes = pares.filter(({ ruta, url }) => url && esImagen(ruta) && !links.has(ruta));
   if (!pendientes.length) return;
@@ -46,7 +66,7 @@ export async function guardarFotos(pares) {
   const trabajar = async () => {
     for (let par = pendientes.shift(); par; par = pendientes.shift()) {
       try {
-        const resp = await fetch(par.url);
+        const resp = await fetch(par.url, { cache: "force-cache" });
         if (resp.ok && (resp.headers.get("content-type") || "").startsWith("image/")) await cache.put(clave(par.ruta), resp);
       } catch {
         // Sin señal: se vuelve a intentar la próxima vez que aparezca.

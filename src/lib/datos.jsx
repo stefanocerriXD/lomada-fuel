@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { esPlatoCinco, puntajesPorComida } from "./estrellas.js";
 import { reaccion } from "./sonidos.js";
-import { fotosGuardadas, guardarFotos } from "./fotosGuardadas.js";
+import { fotosGuardadas, recordarLinks } from "./fotosGuardadas.js";
 import { supabase } from "./supabase.js";
 import { accionWhoop, avisarGrupo } from "./api.js";
 import { haceDias } from "./fechas.js";
@@ -17,12 +17,16 @@ import { EVENTO_TILDE } from "./registros.js";
 const Contexto = createContext(null);
 export const useDatos = () => useContext(Contexto);
 
-export const VENTANA_DIAS = 30;
+// Las comidas de los últimos 21 días (lo que muestra la tira de días). Menos datos en cada descarga.
+export const VENTANA_DIAS = 21;
 const HISTORIAL_MAXIMO = 10000;
 const RENOVAR_FOTOS_MS = 50 * 60 * 1000; // Los links firmados duran 1 hora.
 const REINTENTO_MS = 3000;
 const SIN_CONEXION_MS = 15000; // Si el canal se cae, se sigue actualizando por pedidos.
-const RESPALDO_MS = 120000;
+// Con el canal conectado todo llega solo: el respaldo es raro y liviano (antes, cada 2 minutos se bajaba todo).
+const RESPALDO_MS = 15 * 60 * 1000;
+// Si estuviste afuera más que esto, al volver se baja todo; si no, solo lo que cambia seguido.
+const AUSENCIA_LARGA_MS = 30 * 60 * 1000;
 const AUSENCIA_MS = 15000; // En el iPhone la conexión muere al pasar a segundo plano.
 const PAGINA = 1000;
 
@@ -94,8 +98,8 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     const nuevas = (data || []).filter((u) => u.signedUrl);
     nuevas.forEach((u) => { firmas.current[u.path] = ahora; });
     setFotos((prev) => ({ ...prev, ...locales, ...Object.fromEntries(nuevas.map((u) => [u.path, u.signedUrl])) }));
-    // Las nuevas se guardan en el celu para la próxima vez.
-    guardarFotos(nuevas.map((u) => ({ ruta: u.path, url: u.signedUrl })));
+    // Se guardan en el celu recién cuando se ven (antes se bajaban todas las del grupo, aunque nadie las mirara).
+    recordarLinks(nuevas.map((u) => ({ ruta: u.path, url: u.signedUrl })));
   }, []);
 
   const firmarFotos = useCallback((lista) => firmarRutas(lista.flatMap((c) => [c.foto_path, ...(c.fotos_extra || []), c.postre_foto])), [firmarRutas]);
@@ -523,6 +527,13 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     await Promise.allSettled([cargarPerfiles(), cargarComidas(), cargarMensajes(), cargarReacciones(), cargarPuntajes(), cargarExtras(), cargarSocial(), cargarInvitaciones()]);
   }, [cargarPerfiles, cargarComidas, cargarMensajes, cargarReacciones, cargarPuntajes, cargarExtras, cargarSocial, cargarInvitaciones]);
 
+  // Lo que cambia seguido (comidas, mensajes, reacciones, invitaciones, vistos): para volver rápido sin bajar todo.
+  const refrescarLiviano = useCallback(async () => {
+    if (Date.now() - ultimoRefresco.current < 2000) return;
+    ultimoRefresco.current = Date.now();
+    await Promise.allSettled([cargarComidas(), cargarMensajes(), cargarReacciones(), cargarSocial(), cargarInvitaciones()]);
+  }, [cargarComidas, cargarMensajes, cargarReacciones, cargarSocial, cargarInvitaciones]);
+
   // Deslizar hacia abajo: trae todo de nuevo, también los logros y lo de cada pantalla.
   const actualizarTodo = useCallback(async () => {
     await Promise.allSettled([refrescar(true), cargarLogros()]);
@@ -530,6 +541,8 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
   }, [refrescar, cargarLogros]);
 
   const canalRef = useRef(null);
+  // Cuánto estuvo la app en segundo plano antes de reconectar (para saber cuánto bajar).
+  const ausenciaAlReconectar = useRef(0);
   const estadoCanal = useRef("");
   const reintento = useRef(null);
   const yaConecto = useRef(false);
@@ -553,7 +566,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     canal = tabla(canal, "comidas", ({ eventType, new: nueva, old: vieja }) => {
       if (eventType === "DELETE" && vieja?.id) quitarComida(vieja.id);
       else if (nueva?.id) ponerComida(nueva);
-      enTanda("comidas", cargarComidas, nueva?.id || vieja?.id ? 4000 : 250);
+      if (!nueva?.id && !vieja?.id) enTanda("comidas", cargarComidas);
     });
     canal = tabla(canal, "reacciones", () => enTanda("reacciones", cargarReacciones));
     // Las estrellas llegan de a una (no se vuelve a bajar toda la lista por cada estrella: menos tráfico).
@@ -606,14 +619,18 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       estadoCanal.current = estado;
       if (estado === "SUBSCRIBED") {
         // Lo que pasó mientras se conectaba no llegó por el canal.
-        if (yaConecto.current) refrescar(true);
+        if (yaConecto.current) {
+          if (ausenciaAlReconectar.current > AUSENCIA_LARGA_MS) refrescar(true);
+          else refrescarLiviano();
+        }
+        ausenciaAlReconectar.current = 0;
         yaConecto.current = true;
       } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(estado)) {
         clearTimeout(reintento.current);
         reintento.current = setTimeout(conectar, REINTENTO_MS);
       }
     });
-  }, [agregarMensaje, ponerComida, quitarComida, cargarComidas, cargarExtras, cargarInvitaciones, cargarMensajes, cargarPerfiles, cargarReacciones, cargarPuntajes, cargarSocial, firmarRutas, refrescar, ponerReaccion, ponerLectura, marcarEliminado, grupo.id]);
+  }, [agregarMensaje, ponerComida, quitarComida, cargarComidas, cargarExtras, cargarInvitaciones, cargarMensajes, cargarPerfiles, cargarReacciones, cargarPuntajes, cargarSocial, firmarRutas, refrescar, refrescarLiviano, ponerReaccion, ponerLectura, marcarEliminado, grupo.id]);
 
   useEffect(() => {
     cargarMensajes().catch(() => setMensajesListos(true));
@@ -628,8 +645,13 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       ocultaDesde = null;
       // Renueva la sesión antes de pedir nada: puede haber vencido en segundo plano.
       await supabase.auth.getSession().catch(() => {});
-      refrescar();
-      if (ausencia > AUSENCIA_MS || estadoCanal.current !== "SUBSCRIBED") conectar();
+      if (ausencia > AUSENCIA_MS || estadoCanal.current !== "SUBSCRIBED") {
+        // Se reconecta, y al conectar se baja lo que pasó mientras tanto (liviano o todo, según cuánto tiempo fue).
+        ausenciaAlReconectar.current = Math.max(ausenciaAlReconectar.current, ausencia);
+        conectar();
+      } else if (ausencia > 0) {
+        refrescarLiviano();
+      }
     };
     const alCambiar = () => {
       if (document.visibilityState === "hidden") ocultaDesde = Date.now();
@@ -644,7 +666,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       if (document.visibilityState === "visible" && estadoCanal.current !== "SUBSCRIBED") refrescar();
     }, SIN_CONEXION_MS);
     const respaldo = setInterval(() => {
-      if (document.visibilityState === "visible") refrescar();
+      if (document.visibilityState === "visible") refrescarLiviano();
     }, RESPALDO_MS);
 
     const tandas = tiempos.current;
@@ -664,7 +686,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       chatRef.current = null;
       if (chat) supabase.removeChannel(chat);
     };
-  }, [cargarMensajes, cargarSocial, conectar, refrescar]);
+  }, [cargarMensajes, cargarSocial, conectar, refrescar, refrescarLiviano]);
 
   // Quién está escribiendo o publicando ahora. No se guarda en la base: vive solo mientras la app está abierta.
   const [presentes, setPresentes] = useState({});
