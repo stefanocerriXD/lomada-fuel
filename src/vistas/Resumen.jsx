@@ -468,7 +468,7 @@ async function borrarComidaPropia(c, cargarComidas, avisar) {
 }
 
 function TarjetaAmigo({ perfil, comidas, fotos, propio, avisar, onCargar }) {
-  const { abrirPerfil, castigo, cargarComidas } = useDatos();
+  const { abrirPerfil, castigo, cargarComidas, platosCinco } = useDatos();
   const [borrando, setBorrando] = useState(null);
   const [noche, setNoche] = useState(null);
   function borrar(c) {
@@ -527,7 +527,7 @@ function TarjetaAmigo({ perfil, comidas, fotos, propio, avisar, onCargar }) {
                     {g.lista.map((c) => (
                       <div key={c.id} className="dia-por-comida-fila">
                         {fotos[c.foto_path] ? (
-                          <button type="button" className="dia-por-comida-foto" onClick={() => setVisor(Math.max(0, fotosDelDia.findIndex((x) => x.id === c.id)))} aria-label={`Ver foto: ${c.descripcion || tipoInfo(c.tipo).texto}`}>
+                          <button type="button" className={platosCinco?.has(c.id) ? "dia-por-comida-foto plato-cinco" : "dia-por-comida-foto"} onClick={() => setVisor(Math.max(0, fotosDelDia.findIndex((x) => x.id === c.id)))} aria-label={`Ver foto: ${c.descripcion || tipoInfo(c.tipo).texto}`}>
                             <img src={fotos[c.foto_path]} alt="" loading="lazy" />
                           </button>
                         ) : (

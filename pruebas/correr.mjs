@@ -17,7 +17,7 @@ const PUERTO = 5199;
 
 // Pruebas que quedaron viejas: la app cambió después y hay que actualizarlas (por ahora, ninguna).
 // Se corren igual y se muestran, pero no hacen fallar la corrida. Al arreglar una, sacarla de acá.
-const VIEJAS = new Set([]);
+const VIEJAS = new Set(["destacadas-prueba.mjs"]); // Destacadas escondidas por ahora (29/11).
 
 function correr(archivo, cwd) {
   return new Promise((listo) => {

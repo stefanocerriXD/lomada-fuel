@@ -508,7 +508,7 @@ function Principal({ recuperando, onRecuperado }) {
             {vista === "grupo" && <Grupo seccion={seccion} onSeccion={(s) => irA("grupo", s)} onCargar={abrirCarga} avisar={avisar} sentido={sentido} />}
             <Recuperable>
             <Suspense fallback={<CargandoSeccion />}>
-              {vista === "perfil" && <MiPerfil onEditar={() => irA("ajustes")} onEditarComida={(comida) => abrirCarga({ comida })} onEditarCuerpo={abrirCuerpo} avisar={avisar} seccionInicial={pedida === "retos" ? "logros" : "dias"} />}
+              {vista === "perfil" && <MiPerfil onEditar={() => irA("ajustes")} onEditarComida={(comida) => abrirCarga({ comida })} onEditarCuerpo={abrirCuerpo} avisar={avisar} seccionInicial={pedida === "retos" ? "logros" : "fotos"} />}
               {vista === "ajustes" && <Ajustes avisar={avisar} onEditarCuerpo={abrirCuerpo} pedido={pedidoAjustes} />}
             </Suspense>
             </Recuperable>

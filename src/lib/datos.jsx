@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { esPlatoCinco, puntajesPorComida } from "./estrellas.js";
 import { reaccion } from "./sonidos.js";
 import { fotosGuardadas, guardarFotos } from "./fotosGuardadas.js";
 import { supabase } from "./supabase.js";
@@ -758,6 +759,12 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     return { ...base, marca: base.marca && "dia", evo: false, activo: base.diario, soloTexto: false };
   }, [extras, comidas, usuario.id, grupo.conBocha]);
 
+  // Los platos de 5 estrellas (brillan en las fotos).
+  const platosCinco = useMemo(() => {
+    const porComida = puntajesPorComida(puntajes || []);
+    return new Set([...porComida].filter(([, d]) => esPlatoCinco(d)).map(([id]) => id));
+  }, [puntajes]);
+
   // Lo de quien bloqueaste no se ve: ni sus comidas ni sus mensajes.
   const comidasVisibles = useMemo(() => (bloqueados?.length ? comidas.filter((c) => !bloqueados.includes(c.usuario_id)) : comidas), [comidas, bloqueados]);
   const mensajesVisibles = useMemo(() => (bloqueados?.length ? mensajes.filter((m) => !bloqueados.includes(m.usuario_id)) : mensajes), [mensajes, bloqueados]);
@@ -820,6 +827,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       alternarReaccion,
       puntajes,
       puntuar,
+      platosCinco,
       bloqueados,
       bloquear,
       desbloquear,
@@ -827,7 +835,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       cargarExtras,
       cambiarAgua,
     }),
-    [usuario, grupo, misGrupos, cambiarGrupo, recargarGrupos, perfilesConFoto, castigo, comidasVisibles, fotos, estado, cargarComidas, cargarHistorial, cargarComida, respuesta, recetaAlChat, eliminarMensaje, cargarDia, perfilId, mensajesVisibles, mensajesListos, presentes, avisarEstado, reaccionesMensajes, alternarReaccionMensaje, lecturas, lecturasListas, sinLeer, marcarLeido, invitaciones, comidasInvitadas, cargarInvitaciones, firmarRutas, agregarMensaje, quitarMensaje, emitirChat, avisarActividad, comidasLogros, aguaLogros, registrosLogros, progreso, actualizarTodo, cargarPerfiles, whoop, cargarWhoop, salud, pesos, cargarSalud, reacciones, alternarReaccion, puntajes, puntuar, bloqueados, bloquear, desbloquear, extras, cargarExtras, cambiarAgua],
+    [usuario, grupo, misGrupos, cambiarGrupo, recargarGrupos, perfilesConFoto, castigo, comidasVisibles, fotos, estado, cargarComidas, cargarHistorial, cargarComida, respuesta, recetaAlChat, eliminarMensaje, cargarDia, perfilId, mensajesVisibles, mensajesListos, presentes, avisarEstado, reaccionesMensajes, alternarReaccionMensaje, lecturas, lecturasListas, sinLeer, marcarLeido, invitaciones, comidasInvitadas, cargarInvitaciones, firmarRutas, agregarMensaje, quitarMensaje, emitirChat, avisarActividad, comidasLogros, aguaLogros, registrosLogros, progreso, actualizarTodo, cargarPerfiles, whoop, cargarWhoop, salud, pesos, cargarSalud, reacciones, alternarReaccion, puntajes, puntuar, platosCinco, bloqueados, bloquear, desbloquear, extras, cargarExtras, cambiarAgua],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

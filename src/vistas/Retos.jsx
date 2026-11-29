@@ -15,7 +15,7 @@ export function LogrosCompletos() {
   if (!extras.disponible) return <Vacio icono={Trophy} titulo="Los logros todavía no están activos" texto="Se activan al terminar la configuración de la base de datos." />;
   return (
     <>
-      <section><Medallas sinNivel /></section>
+      <section><Medallas /></section>
       {extras.multasActivas && (
         <section>
           <h2 className="titulo-seccion">{grupo.conBocha ? "La maldición del Bocha" : "La maldición de la cacona"}</h2>

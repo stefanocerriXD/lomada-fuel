@@ -90,7 +90,8 @@ const alimentosDe = (c) => (Array.isArray(c.alimentos) ? c.alimentos : []);
 const listaNombres = (n) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} y ${n[n.length - 1]}` : n[0]);
 
 export default function TarjetaComida({ comida, perfil, foto, propia, indice, onZoom, onEditar, avisar }) {
-  const { castigo, usuario, perfiles, comidas, invitaciones, cargarComidas, extras, cargarExtras, abrirPerfil, responder, fotos, bloqueados } = useDatos();
+  const { castigo, usuario, perfiles, comidas, invitaciones, cargarComidas, extras, cargarExtras, abrirPerfil, responder, fotos, bloqueados, platosCinco } = useDatos();
+  const brilla = platosCinco?.has(comida.id);
   const fotosExtra = (comida.fotos_extra || []).map((r) => fotos[r]);
   // El postre va como una foto más, al final, marcada.
   const fotoPostre = comida.postre_foto ? fotos[comida.postre_foto] : null;
@@ -147,7 +148,7 @@ export default function TarjetaComida({ comida, perfil, foto, propia, indice, on
 
   return (
     <motion.article
-      className="tarjeta comida"
+      className={brilla ? "tarjeta comida plato-cinco" : "tarjeta comida"}
       layout
       initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}

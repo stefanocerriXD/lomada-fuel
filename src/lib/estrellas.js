@@ -29,6 +29,9 @@ export function puntajesPorComida(puntajes, yoId) {
   return porComida;
 }
 
+// Un plato de 5 estrellas (todas las que recibió, de 5): brilla en las fotos.
+export const esPlatoCinco = (d) => Boolean(d && d.votos >= 1 && d.promedio >= 4.95);
+
 export const promedioTexto = (n) => (Math.round(n * 10) / 10).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 // El lunes y el domingo de la semana de una fecha.

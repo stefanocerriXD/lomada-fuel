@@ -55,8 +55,8 @@ export default function HistoriasComidas({ delDia, onEditar }) {
   const [abierta, setAbierta] = useState(null);
 
   return (
-    <section className="hdias" aria-label="Historias del día">
-      <ul>
+    <section className={grupos.length > 5 ? "hdias con-fiesta" : "hdias"} aria-label="Historias del día">
+      <ul style={{ "--circulos": grupos.length }}>
         {grupos.map((g, i) => {
           const vacia = !g.items.length;
           const nuevas = g.items.some((it) => !vistas.has(it.clave));
@@ -66,7 +66,7 @@ export default function HistoriasComidas({ delDia, onEditar }) {
             <li key={g.tipo.id}>
               <motion.button
                 type="button"
-                className={`hdia ${vacia ? "vacia" : nuevas ? "nueva" : "vista"}`}
+                className={`hdia ${vacia ? "vacia" : nuevas ? "nueva" : "vista"}${g.fiesta ? " fiesta" : ""}`}
                 whileTap={vacia ? undefined : { scale: 0.9 }}
                 aria-disabled={vacia || undefined}
                 onClick={() => {
@@ -102,7 +102,7 @@ const pasoTipo = {
 };
 
 function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar }) {
-  const { fotos, usuario, perfiles, castigo, puntajes, puntuar, abrirPerfil, responder } = useDatos();
+  const { fotos, usuario, perfiles, castigo, puntajes, puntuar, abrirPerfil, responder, platosCinco } = useDatos();
   const conItems = useMemo(() => grupos.map((g, i) => (g.items.length ? i : -1)).filter((i) => i >= 0), [grupos]);
   // Arranca en la primera que no viste de esa comida (si ya viste todas, desde el principio).
   const vistasAlAbrir = useRef(vistas);
@@ -268,7 +268,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
             onPointerUp={alSoltar}
             onPointerCancel={alCancelar}
           >
-            <div className="hdia-medio">
+            <div className={item.ruta && platosCinco?.has(comida.id) ? "hdia-medio plato-cinco" : "hdia-medio"}>
               {item.ruta ? (
                 sinFotos ? (
                   <div className="hdia-bloqueada"><Lock size={28} /><p>Dos semanas sin subir fotos. Subí la tuya para volver a verlas.</p></div>
@@ -334,7 +334,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                 <span>P {Math.round(comida.proteinas || 0)} · C {Math.round(comida.carbohidratos || 0)} · G {Math.round(comida.grasas || 0)}</span>
                 <ChevronUp size={16} aria-hidden="true" />
               </button>
-              {puntajes && (
+              {puntajes && comida.tipo !== "fiesta" && (
                 <div className="hdia-puntaje">
                   {propia ? (
                     <button type="button" className="hdia-promedio" onClick={() => setDetalle(true)}>
@@ -351,7 +351,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
               )}
               {aviso && <p className="hdia-aviso" role="status">{aviso}</p>}
               <div className="hdia-acciones">
-                {propia && onEditar && (
+                {propia && onEditar && comida.tipo !== "fiesta" && (
                   <button type="button" className="hdia-responder" onClick={() => { onCerrar(); onEditar(comida); }}>
                     <Pencil size={16} /> Editar
                   </button>

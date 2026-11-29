@@ -18,10 +18,9 @@ import NivelGeneral from "../componentes/NivelGeneral.jsx";
 import { inicioSemana } from "../lib/multas.js";
 import TarjetaLogro from "../componentes/TarjetaLogro.jsx";
 import Visor from "../componentes/Visor.jsx";
-import Destacadas from "../componentes/Destacadas.jsx";
 import { useFotoPerfil, VerFotoPerfil } from "../componentes/FotoPerfil.jsx";
 
-const SECCIONES = [["dias", "Días"], ["fotos", "Fotos"], ["logros", "Logros"]];
+const SECCIONES = [["fotos", "Fotos"], ["logros", "Logros"], ["dias", "Días"]];
 // De otra persona no se ve su plan, su peso ni su agua: esos logros muestran solo el nivel.
 const SOLO_PROPIOS = new Set(["proteina", "agua", "peso", "reto", "gym", "creatina", "futbol", "running", "padel", "caminata"]);
 const numero = (v) => Math.round(v).toLocaleString("es-AR");
@@ -40,10 +39,10 @@ export default function Perfil({ onEditar, onEditarComida, avisar }) {
 // Hasta 3 fotos fijadas arriba de todo en la galería del perfil (SQL 065).
 const MAX_FIJADAS = 3;
 
-export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionInicial = "dias", logrosCompletos = null, progreso: progresoPropio = null }) {
+export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionInicial = "fotos", logrosCompletos = null, progreso: progresoPropio = null }) {
   // En tu solapa de Perfil hay una pestaña más: Progreso.
   const secciones = progresoPropio ? [...SECCIONES, ["progreso", "Progreso"]] : SECCIONES;
-  const { usuario, comidas, fotos, extras, cargarHistorial, perfiles, progreso, reacciones, castigo, bloqueados } = useDatos();
+  const { usuario, comidas, fotos, extras, cargarHistorial, perfiles, progreso, reacciones, castigo, bloqueados, platosCinco } = useDatos();
   const [abierto, setAbierto] = useState(null);
   const [listaCargada, setLista] = useState(null);
   const bloqueado = (bloqueados || []).includes(perfil.id);
@@ -116,8 +115,15 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
         onCambiar={() => { setVerFoto(false); cambiarFoto.elegir(); }}
         onQuitar={() => { setVerFoto(false); cambiarFoto.quitar(); }}
       />
-      {/* Como en Instagram: la foto con tres números al lado, y abajo el nombre, la bio y lo demás. */}
+      {/* Como en Instagram: arriba el nombre (y Editar perfil), la foto con sus datos, y abajo kcal por día, logros y nivel. */}
       <div className="perfil-ig">
+        <div className="perfil-ig-cabeza">
+          <span className="perfil-ig-nombre">
+            <strong>{perfil.nombre}</strong>
+            {perfil.usuario && <small className="perfil-usuario">@{perfil.usuario}</small>}
+          </span>
+          {propio && <button className="boton-chico perfil-editar" onClick={onEditar}><Pencil size={14} /> Editar perfil</button>}
+        </div>
         <div className="perfil-ig-fila">
           {perfil.foto || propio ? (
             <button type="button" className="perfil-avatar" onClick={() => { setVerFoto(true); vibrar(5); }} aria-label={perfil.foto ? `Ver foto de perfil de ${perfil.nombre}` : "Poner foto de perfil"}>
@@ -125,15 +131,7 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
               {propio && <span className="perfil-avatar-camara" aria-hidden="true"><Camera size={13} /></span>}
             </button>
           ) : <Avatar perfil={perfil} tam={84} />}
-          <ul className="perfil-ig-numeros">
-            <li><strong>{lista ? stats.fotos : "–"}</strong><small>Fotos</small></li>
-            <li><strong>{lista ? stats.racha : "–"}</strong><small>Racha</small></li>
-            <li><strong>{nivel}</strong><small>Nivel</small></li>
-          </ul>
-        </div>
-        <div className="perfil-ig-datos">
-          <strong>{perfil.nombre}</strong>
-          {perfil.usuario && <small className="perfil-usuario">@{perfil.usuario}</small>}
+          <div className="perfil-ig-datos">
           {perfil.bio && <p className="perfil-bio">{perfil.bio}</p>}
           <small>Meta: {numero(perfil.meta_calorias)} kcal por día</small>
           {perfil.fiesta && (
@@ -146,8 +144,13 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
           {perfil.calavera && <span className="sello-multas calavera">💀 Dos semanas sin subir fotos</span>}
           {perfil.caca === "evo" && <span className="sello-multas evo">BOCHA EVO esta semana</span>}
           {cacasSemana > 0 && <span className="sello-multas">{"💩".repeat(Math.min(cacasSemana, 7))} esta semana</span>}
+          </div>
         </div>
-        {propio && <button className="boton boton-secundario perfil-editar" onClick={onEditar}><Pencil size={15} /> Editar perfil</button>}
+        <ul className="perfil-ig-numeros">
+          <li><strong>{lista ? numero(stats.kcal) : "–"}</strong><small>kcal por día</small></li>
+          <li><strong>{logros.length}</strong><small>Logros</small></li>
+          <li><strong>{nivel}</strong><small>Nivel</small></li>
+        </ul>
         {!propio && bloqueados !== null && (
           <div className="perfil-moderacion">
             {bloqueado && <p className="nota">Bloqueaste a {perfil.nombre}: no ves sus comidas ni sus mensajes.</p>}
@@ -159,18 +162,9 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
         )}
       </div>
 
-      <Destacadas perfil={perfil} propio={propio} fotosComidas={propio ? conFoto : []} avisar={avisar} />
-
-      <div className="tarjeta nivel-propio"><NivelGeneral niveles={niveles} perfil={perfil} /></div>
 
       {error && <p className="error" role="alert">No pudimos traer el historial. Probá de nuevo.</p>}
 
-      <ul className="perfil-stats">
-        <li><strong>{stats.dias}</strong><small>Días</small></li>
-        <li><strong>{numero(stats.kcal)}</strong><small>kcal por día</small></li>
-        <li><strong>{stats.proteinas} g</strong><small>Prote por día</small></li>
-        <li><strong>{logros.length}</strong><small>Logros</small></li>
-      </ul>
 
       <div className={secciones.length === 4 ? "selector cuatro" : "selector tres"} role="tablist" aria-label="Sección del perfil">
         {secciones.map(([id, texto]) => (
@@ -223,7 +217,7 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
         conFoto.length ? (
           <ul className="galeria">
             {conFoto.map((c, i) => (
-              <li key={c.id} className={c.fijada_en ? "fijada" : undefined}>
+              <li key={c.id} className={[c.fijada_en && "fijada", platosCinco?.has(c.id) && "plato-cinco"].filter(Boolean).join(" ") || undefined}>
                 <button onClick={() => setVisor({ lista: conFoto, inicio: i })} aria-label={`Ver foto: ${c.descripcion || tipoInfo(c.tipo).texto}${c.fijada_en ? " (fijada)" : ""}`}>
                   <img src={fotos[c.foto_path]} alt="" loading="lazy" />
                 </button>
@@ -245,6 +239,7 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
       {seccion === "progreso" && progresoPropio}
       {lista && seccion === "logros" && !logrosCompletos && (
         <>
+          <div className="tarjeta nivel-propio"><NivelGeneral niveles={niveles} perfil={perfil} /></div>
           <section>
             <h3 className="perfil-subtitulo">Comidas favoritas</h3>
             {favoritas.length ? (

@@ -181,10 +181,12 @@ for (const [etiqueta, viewport, esquema] of [["m", { width: 390, height: 844 }, 
   await p.waitForTimeout(450);
   await r("integrantes");
   await p.getByRole("button", { name: /^Nahuel/ }).click();
-  await p.locator(".perfil-stats").waitFor();
+  await p.locator(".perfil-ig-numeros").waitFor();
   await p.waitForTimeout(300);
   await r("perfil");
   assert.equal(await p.getByRole("dialog").getByRole("heading", { name: "Nahuel" }).count(), 1);
+  // El perfil abre en Fotos (como un feed); los días están en su pestaña.
+  await p.getByRole("tab", { name: "Días" }).click();
   assert.ok((await p.locator(".perfil-dia").count()) >= 2);
   assert.equal(await p.getByRole("button", { name: /^Editar/ }).count(), 0, "lo ajeno no se edita");
   await p.locator(".perfil-dia summary").first().click();
@@ -213,9 +215,10 @@ for (const [etiqueta, viewport, esquema] of [["m", { width: 390, height: 844 }, 
 
   // Mi perfil: editar y borrar una comida sin foto
   await p.getByRole("button", { name: "Tu perfil" }).click();
-  await p.locator(".perfil-stats").waitFor();
+  await p.locator(".perfil-ig-numeros").waitFor();
   await p.waitForTimeout(300);
   await r("mi-perfil");
+  await p.getByRole("tab", { name: "Días" }).click();
   await p.locator(".perfil-dia summary").first().click();
   await p.getByRole("button", { name: /^Editar Milanesa/ }).click();
   await p.waitForTimeout(600);

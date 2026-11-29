@@ -10,12 +10,6 @@ export default function MiPerfil({ onEditar, onEditarComida, onEditarCuerpo, avi
   if (!yo) return null;
   return (
     <>
-      <header className="titulo-vista">
-        <div>
-          <p className="sobretitulo">Tu perfil, tus logros y tu progreso</p>
-          <h1>Perfil</h1>
-        </div>
-      </header>
       <Contenido
         perfil={yo}
         onEditar={onEditar}

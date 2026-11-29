@@ -2975,7 +2975,7 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 
 /* Historias del día (como Instagram): un círculo por comida, abajo del calendario. */
 .hdias { margin: 2px 0 14px; }
-.hdias ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 0; list-style: none; }
+.hdias ul { display: grid; grid-template-columns: repeat(var(--circulos, 5), minmax(0, 1fr)); gap: 2px; margin: 0; padding: 0; list-style: none; }
 .hdia { --lado: min(62px, 16.5vw); position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%; padding: 2px 0; border: 0; background: none; color: var(--tinta); -webkit-tap-highlight-color: transparent; }
 /* Como Instagram: sin ver, aro con los colores de Lomada (azul y verde del logo); ya vista, sin pintar (una línea gris finita). */
 .hdia-aro { display: grid; place-items: center; width: var(--lado); height: var(--lado); padding: 1px; border-radius: 50%; background: var(--borde); }
@@ -3254,3 +3254,38 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .registro-agua-barra i { display: block; height: 100%; border-radius: 9px; background: var(--prot); transition: width 0.3s; }
 .registro-agua-botones { display: flex; flex: none; gap: 6px; }
 .registro-agua-botones .boton-icono { width: 34px; height: 34px; min-height: 34px; }
+
+/* Perfil tipo Instagram: arriba el nombre con Editar perfil; la foto con la bio al lado; abajo los tres números. */
+.perfil-ig-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.perfil-ig-nombre { display: flex; flex-direction: column; min-width: 0; }
+.perfil-ig-nombre strong { overflow: hidden; color: var(--tinta); font-size: 1.15rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.perfil-ig-cabeza .perfil-editar { flex: none; width: auto; min-height: 34px; display: inline-flex; align-items: center; gap: 6px; }
+.perfil-ig-fila { align-items: flex-start; }
+.perfil-ig-fila .perfil-ig-datos { flex: 1; padding-top: 4px; }
+.perfil-ig > .perfil-ig-numeros { display: grid; grid-template-columns: repeat(3, 1fr); padding: 10px 0; border-block: 1px solid var(--borde); }
+
+/* Platos de 5 estrellas: borde dorado, un brillo que les pasa por encima y la marca de 5 estrellas. */
+.plato-cinco .comida-foto, .galeria > li.plato-cinco > button:first-child, .dia-por-comida-foto.plato-cinco {
+  position: relative; overflow: hidden; box-shadow: 0 0 0 2px #ffc83a, 0 0 16px 2px rgb(255 200 58 / 55%);
+}
+.plato-cinco .comida-foto::after, .galeria > li.plato-cinco > button:first-child::after, .dia-por-comida-foto.plato-cinco::after, .hdia-medio.plato-cinco::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 236 170 / 0%) 38%, rgb(255 246 214 / 70%) 50%, rgb(255 236 170 / 0%) 62%, transparent 70%);
+  transform: translateX(-130%); animation: brillo-cinco 3.2s ease-in-out infinite;
+}
+.plato-cinco .comida-foto::before, .galeria > li.plato-cinco > button:first-child::before {
+  content: "\2605 5,0"; position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 3px 8px; border-radius: 99px;
+  background: linear-gradient(135deg, #ffe07a, #e9a800); color: #3b2a00; font-size: 0.72rem; font-weight: 800; box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}
+.galeria > li.plato-cinco > button:first-child::before { left: 5px; bottom: 5px; padding: 2px 6px; font-size: 0.62rem; }
+.hdia-medio.plato-cinco .hdia-foto { filter: drop-shadow(0 0 22px rgb(255 200 58 / 65%)); }
+@keyframes brillo-cinco { 0%, 35% { transform: translateX(-130%); } 75%, 100% { transform: translateX(130%); } }
+@media (prefers-reduced-motion: reduce) {
+  .plato-cinco .comida-foto::after, .galeria > li.plato-cinco > button:first-child::after, .dia-por-comida-foto.plato-cinco::after, .hdia-medio.plato-cinco::after { animation: none; opacity: 0; }
+}
+
+/* Historias: con fiesta hay seis círculos (un poco más chicos) y el de la fiesta tiene su aro violeta. */
+.hdias.con-fiesta .hdia { --lado: min(54px, 14vw); }
+.hdias.con-fiesta .hdia-nombre { font-size: 0.66rem; }
+.hdia.fiesta.nueva .hdia-aro { background: conic-gradient(from 200deg, #7b2ff7, #f107a3, #ffb347, #7b2ff7); }
+.hdia.fiesta .hdia-circulo svg { color: #a23cf0; }

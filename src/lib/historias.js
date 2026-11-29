@@ -10,6 +10,9 @@ const conAlimentos = (c) => (c.alimentos || []).some((a) => a.fuente !== "foto" 
 // La copia de una comida grupal (la que le queda al invitado): tiene grupo_comida apuntando a otra.
 const esCopia = (c) => Boolean(c.grupo_comida) && c.grupo_comida !== c.id;
 
+// Si alguien salió esa noche, un círculo más al final: Fiesta (sus fotos o, sin fotos, sus vasos).
+export const FIESTA = { id: "fiesta", texto: "Fiesta" };
+
 export function historiasDelDia(delDia, invitaciones = []) {
   const ids = new Set(delDia.map((c) => c.id));
   // Con quién más se comió cada comida: las copias aceptadas y los invitados que no dijeron que no.
@@ -22,7 +25,7 @@ export function historiasDelDia(delDia, invitaciones = []) {
     return [...new Set(quienes)].filter((u) => u && u !== comida.usuario_id);
   };
 
-  return TIPOS.map((tipo) => {
+  const grupos = TIPOS.map((tipo) => {
     const lista = delDia
       .filter((c) => c.tipo === tipo.id && puntuable(c) && (c.foto_path || c.postre_foto || Number(c.calorias) > 0 || conAlimentos(c)))
       // Si está la de quien la subió, la copia no se repite.
@@ -47,4 +50,17 @@ export function historiasDelDia(delDia, invitaciones = []) {
     const personas = new Set(lista.flatMap((c) => [c.usuario_id, ...conQuien(c)]));
     return { tipo, items, personas: personas.size };
   });
+
+  const noches = delDia
+    .filter((c) => c.tipo === "fiesta" && !c.privada && (c.foto_path || (c.alimentos || []).length))
+    .sort((a, b) => (a.creado_en < b.creado_en ? -1 : a.creado_en > b.creado_en ? 1 : 0));
+  if (noches.length) {
+    const items = noches.flatMap((comida) => {
+      const fotos = [comida.foto_path, ...(comida.fotos_extra || [])].filter(Boolean);
+      const con = [...new Set(comida.salida_con || [])].filter((u) => u && u !== comida.usuario_id);
+      return (fotos.length ? fotos : [null]).map((ruta, n) => ({ clave: `${comida.id}:${n}`, comida, ruta, postre: false, numero: n + 1, fotos: fotos.length, primera: n === 0, con }));
+    });
+    grupos.push({ tipo: FIESTA, items, personas: new Set(noches.map((c) => c.usuario_id)).size, fiesta: true });
+  }
+  return grupos;
 }
