@@ -144,9 +144,12 @@ function ConGrupo({ usuario, children }) {
   const [grupo, setGrupo] = useState(undefined);
   const [misGrupos, setMisGrupos] = useState([]);
   const cargar = useCallback(async () => {
-    const { data, error } = await supabase.from("perfiles").select("grupo_id").eq("id", usuario.id).maybeSingle();
+    // Tu grupo y la lista de grupos, al mismo tiempo (antes uno después del otro).
+    const [{ data, error }, { data: lista }] = await Promise.all([
+      supabase.from("perfiles").select("grupo_id").eq("id", usuario.id).maybeSingle(),
+      supabase.from("grupos").select("id, nombre, con_bocha").order("nombre"),
+    ]);
     if (error || !data || data.grupo_id === undefined) return setGrupo(GRUPO_BASE);
-    const { data: lista } = await supabase.from("grupos").select("id, nombre, con_bocha").order("nombre");
     const grupos = (lista || []).map(aGrupo);
     setMisGrupos(grupos);
     if (!data.grupo_id) {

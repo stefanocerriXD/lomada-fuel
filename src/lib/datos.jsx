@@ -82,6 +82,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     const mapa = Object.fromEntries(data.map((p) => [p.id, { ...AVATAR_BASE, ...p }]));
     configurarTotales(mapa);
     setPerfiles(mapa);
+    return mapa;
   }, []);
 
   const firmarRutas = useCallback(async (todas) => {
@@ -114,8 +115,9 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     if (error) throw error;
     // Las planeadas de los demás no se ven hasta que las comen (SQL 062).
     const visibles = data.filter((c) => !c.planeada || c.usuario_id === usuario.id);
-    await firmarFotos(visibles);
     setComidas(visibles);
+    // Las fotos se preparan atrás: no frenan la entrada a la app.
+    firmarFotos(visibles).catch(() => {});
     return visibles;
   }, [firmarFotos, usuario.id]);
 
@@ -486,16 +488,22 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     cargarWhoop().catch(() => {});
   }, [cargarWhoop]);
 
+  // Lo que se ve enseguida (plan, reacciones, estrellas, bloqueos, logros del grupo) va apenas se entra; lo pesado
+  // (toda tu historia para tus logros) un segundo después, para no competir con la primera pantalla.
   useEffect(() => {
+    if (!estado.listo) return undefined;
     cargarSalud().catch(() => {});
     cargarReacciones().catch(() => {});
     cargarPuntajes().catch(() => {});
     cargarBloqueos().catch(() => {});
     cargarExtras().catch(() => {});
-    // El bot publica una sola vez por semana, sin importar cuántas veces se llame.
-    supabase.rpc("publicar_resumen_semanal").then(() => {}, () => {});
-    cargarLogros().catch(() => {});
-  }, [cargarSalud, cargarReacciones, cargarPuntajes, cargarExtras, cargarLogros]);
+    const despues = setTimeout(() => {
+      // El bot publica una sola vez por semana, sin importar cuántas veces se llame.
+      supabase.rpc("publicar_resumen_semanal").then(() => {}, () => {});
+      cargarLogros().catch(() => {});
+    }, 1200);
+    return () => clearTimeout(despues);
+  }, [estado.listo, cargarSalud, cargarReacciones, cargarPuntajes, cargarBloqueos, cargarExtras, cargarLogros]);
 
   useEffect(() => {
     let activo = true;
@@ -503,11 +511,14 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       try {
         const nombre = usuario.user_metadata?.nombre || usuario.email.split("@")[0];
         // Tiene que existir antes de cualquier comida o mensaje, que dependen del perfil.
-        const { error } = await supabase
-          .from("perfiles")
-          .upsert({ id: usuario.id, nombre }, { onConflict: "id", ignoreDuplicates: true });
+        const [{ error }, perfilesCargados] = await Promise.all([
+          supabase.from("perfiles").upsert({ id: usuario.id, nombre }, { onConflict: "id", ignoreDuplicates: true }),
+          cargarPerfiles().then((mapa) => Boolean(mapa?.[usuario.id]), () => false),
+          cargarComidas(),
+        ]);
         if (error) throw error;
-        await Promise.all([cargarPerfiles(), cargarComidas()]);
+        // Si recién se creó el perfil (primera vez), se vuelven a traer los perfiles para que esté el propio.
+        if (!perfilesCargados) await cargarPerfiles();
         if (activo) setEstado({ listo: true, error: "" });
       } catch (err) {
         if (activo) setEstado({ listo: true, error: err.message || "No se pudieron cargar los datos" });
