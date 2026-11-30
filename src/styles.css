@@ -3330,3 +3330,15 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .grupo-barra-fotos { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .grupo-barra-fotos .boton-texto { justify-self: start; display: inline-flex; align-items: center; gap: 3px; }
 .grupo-barra-fotos .boton-icono { justify-self: end; }
+
+/* iPhone: al bajar rápido y rebotar abajo de todo mientras carga contenido, Safari corría la barra fija.
+   Sin rebote en la página y con la barra en su propia capa, se queda pegada abajo. */
+html, body { overscroll-behavior-y: none; }
+.barra-inferior { -webkit-transform: translateZ(0); transform: translateZ(0); will-change: transform; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+:root[data-teclado="si"] .barra-inferior { transform: translateY(110%); }
+
+/* El postre separado de la comida: una línea con su título. */
+.detalle-empieza-postre { position: relative; margin-top: 14px; border-top: 1px dashed var(--borde); }
+.detalle-empieza-postre::before { content: attr(data-titulo); position: absolute; top: -9px; left: 0; padding-right: 6px; background: var(--superficie); color: var(--tinta-2); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.separador-postre { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; color: var(--tinta-2); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.separador-postre::after { content: ""; flex: 1; border-top: 1px dashed var(--borde); }

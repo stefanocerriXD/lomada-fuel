@@ -32,7 +32,7 @@ pts.push({ comida_id: "f", usuario_id: "u2", estrellas: 5 }, { comida_id: "g", u
 const r = rankingSemana({ comidas: comidasSemana, puntajes: pts, perfiles });
 assert.deepEqual(r.chefs.map((c) => c.perfil.id), ["u1"], "mejor promedio con 2 platos");
 assert.equal(r.plato.comida.id, "a", "plato de la semana: 4,5 con 2 votos");
-assert.equal(r.personas.find((p) => p.perfil.id === "u3").platos, 1);
+assert.equal(r.personas.find((p) => p.perfil.id === "u3"), undefined, "su plato no tiene foto: no se vota ni cuenta");
 const cant = cantidadesEstrellas({ usuarioId: "u1", comidas: comidasSemana, puntajes: pts, semanasChef: 2 });
 assert.deepEqual(cant, { estrellas: 14, cinco: 1, chef: 2, jurado: 3, jurado_dias: 0 });
 // Los días puntuando: cada día distinto en que votaste.

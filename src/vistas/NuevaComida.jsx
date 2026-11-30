@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { BadgeCheck, BookmarkPlus, CalendarClock, ChevronDown, HeartPulse, Camera, ClipboardPaste, ListChecks, LoaderCircle, Martini, Mic, Minus, PenLine, Plus, ScanBarcode, Search, Sparkles, Star, Trash2, Undo2, Users, X, Share2 } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
@@ -105,6 +105,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
   const [fotosExtra, setFotosExtra] = useState(() => (original?.fotos_extra || []).map((ruta) => ({ id: ruta, ruta, vista: fotos[ruta] })));
   const [extrasQuitadas, setExtrasQuitadas] = useState([]);
   const [texto, setTexto] = useState(carga.buscar || "");
+  const [sugerir, setSugerir] = useState(false);
   // Una comida de un día que todavía no llegó: se deja planeada, sin foto (la foto es la del día) y sin avisar al grupo.
   const futura = (original?.fecha || carga.fecha || fechaLocal()) > fechaLocal();
   // También de hoy, si ya está pesada pero todavía no se comió (SQL 062). Cuando se come, se le suma la foto
@@ -207,6 +208,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
   useEffect(() => () => { if (vistaFoto?.startsWith("blob:") && vistaFoto !== fotos[original?.foto_path]) URL.revokeObjectURL(vistaFoto); }, [vistaFoto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function agregar(alimento) {
+    setSugerir(false);
     sumarAlCatalogo(alimento);
     // Lo que viene sin valores por 100 g (importado o a mano) se repite tal cual.
     // En modo postre, lo que se suma queda marcado como postre de esa comida.
@@ -220,6 +222,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
   }
 
   function usarFavorita(favorita) {
+    setSugerir(false);
     setItems((prev) => [...prev, ...favorita.alimentos.map((a) => ({ ...paraCargar(a), id: crypto.randomUUID() }))]);
     setDescripcion((d) => d || favorita.nombre);
     setError("");
@@ -585,6 +588,91 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
     ? null
     : yaCargada || principales[0];
 
+  // Tus comidas anteriores, favoritas, recientes y recetas: al abrir el + y cada vez que tocás el buscador.
+  const haySugerencias = combos.length > 0 || extras.favoritas.length > 0 || historial.recientes.length > 0 || extras.recetas?.length > 0;
+  const sugerencias = (
+            <div className="historial">
+              {combos.length > 0 && (
+                <>
+                  <h3 className="titulo-lista">Tus {PLURALES[tipo]} anteriores</h3>
+                  <ul className="resultados">
+                    {combos.map((c) => (
+                      <li key={c.id} className="combo">
+                        <div className="combo-fila">
+                          <button className="combo-usar" onClick={() => usarCombo(c)} aria-label={`Repetir ${c.nombre}`}>
+                            <span className="resultado-datos">
+                              <strong>{c.nombre}</strong>
+                              <span>{nombreDia(c.fecha)} · {c.kcal.toLocaleString("es-AR")} kcal · {c.alimentos.length} {c.alimentos.length === 1 ? "alimento" : "alimentos"}</span>
+                            </span>
+                            <span className="resultado-mas" aria-hidden="true"><Plus size={18} /></span>
+                          </button>
+                          <button className={comboAbierto === c.id ? "combo-ver abierto" : "combo-ver"} onClick={() => { setComboAbierto(comboAbierto === c.id ? null : c.id); vibrar(5); }} aria-expanded={comboAbierto === c.id} aria-label={`Ver los alimentos de ${c.nombre}`}>
+                            <ChevronDown size={18} />
+                          </button>
+                        </div>
+                        <AnimatePresence initial={false}>
+                          {comboAbierto === c.id && (
+                            <motion.ul className="combo-alimentos" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+                              {c.alimentos.map((a, i) => {
+                                const r = resumenAlimento(a);
+                                return (
+                                  <li key={i}>
+                                    <span>{a.nombre}{a.marca ? <small> · {a.marca}</small> : null}</span>
+                                    <small>{r.medida ? `${r.medida} · ` : ""}{r.kcal} kcal</small>
+                                  </li>
+                                );
+                              })}
+                            </motion.ul>
+                          )}
+                        </AnimatePresence>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {extras.favoritas.length > 0 && (
+                <>
+                  <h3 className="titulo-lista">Favoritas</h3>
+                  <ul className="resultados">
+                    {extras.favoritas.slice(0, 4).map((f) => (
+                      <li key={f.id}>
+                        <button className="favorita-chip" onClick={() => usarFavorita(f)}>
+                          <Star size={15} fill="currentColor" />
+                          <span className="resultado-datos"><strong>{f.nombre}</strong></span>
+                          <span className="resultado-mas" aria-hidden="true"><Plus size={18} /></span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {historial.recientes.length > 0 && (
+                <>
+                  <h3 className="titulo-lista">Recientes</h3>
+                  <ul className="resultados">
+                    {historial.recientes.map((h) => <FilaHistorial key={h.alimento.nombre} uso={h} onElegir={agregar} />)}
+                  </ul>
+                </>
+              )}
+              {historial.frecuentes.length > 0 && (
+                <>
+                  <h3 className="titulo-lista">Los que más usás</h3>
+                  <ul className="resultados">
+                    {historial.frecuentes.map((h) => <FilaHistorial key={h.alimento.nombre} uso={h} onElegir={agregar} />)}
+                  </ul>
+                </>
+              )}
+              {extras.recetas?.length > 0 && (
+                <>
+                  <h3 className="titulo-lista">Tus recetas</h3>
+                  <ul className="resultados">
+                    {extras.recetas.slice(0, 4).map((r) => <FilaResultado key={r.id} alimento={recetaComoAlimento(r)} onElegir={agregar} />)}
+                  </ul>
+                </>
+              )}
+            </div>
+  );
+
   return (
     <div className="carga">
       {!buscando && items.length === 0 && sugeridasDeSalud.length > 0 && (
@@ -634,7 +722,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
       <div className="fila-busqueda">
         <div className="buscador-campo">
           <Search size={19} />
-          <input ref={campo} autoFocus={Boolean(carga.postre)} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="¿Qué comiste?" aria-label="Buscar alimento o producto" enterKeyHint="search" autoComplete="off" />
+          <input ref={campo} autoFocus={Boolean(carga.postre)} value={texto} onFocus={() => setSugerir(true)} onChange={(e) => setTexto(e.target.value)} placeholder="¿Qué comiste?" aria-label="Buscar alimento o producto" enterKeyHint="search" autoComplete="off" />
           {texto && <button className="limpiar" onClick={() => setTexto("")} aria-label="Borrar búsqueda"><X size={17} /></button>}
         </div>
         {!buscando && (
@@ -757,9 +845,13 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
               <button type="button" className="boton-texto" onClick={deshacerFoto}><Undo2 size={14} /> Deshacer</button>
             </div>
           )}
+          {items.length > 0 && sugerir && !panel && haySugerencias && sugerencias}
           <AnimatePresence initial={false}>
-            {items.map((i) => (
-              <FilaItem key={i.id} item={i} onCambiar={(n) => cambiarItem(i.id, n)} onQuitar={() => setItems((prev) => prev.filter((x) => x.id !== i.id))} />
+            {items.map((i, n) => (
+              <Fragment key={i.id}>
+                {i.postre && !items.slice(0, n).some((x) => x.postre) && items.some((x) => !x.postre) && <p className="separador-postre">Postre</p>}
+                <FilaItem item={i} onCambiar={(nuevo) => cambiarItem(i.id, nuevo)} onQuitar={() => setItems((prev) => prev.filter((x) => x.id !== i.id))} />
+              </Fragment>
             ))}
           </AnimatePresence>
 
@@ -770,88 +862,8 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
           )}
           {createPortal(<EditorReceta receta={recetaNueva} onCerrar={() => setRecetaNueva(null)} avisar={avisar || (() => {})} />, document.body)}
 
-          {!items.length && !panel && (combos.length > 0 || extras.favoritas.length > 0 || historial.recientes.length > 0 || extras.recetas?.length > 0) && (
-            <div className="historial">
-              {combos.length > 0 && (
-                <>
-                  <h3 className="titulo-lista">Tus {PLURALES[tipo]} anteriores</h3>
-                  <ul className="resultados">
-                    {combos.map((c) => (
-                      <li key={c.id} className="combo">
-                        <div className="combo-fila">
-                          <button className="combo-usar" onClick={() => usarCombo(c)} aria-label={`Repetir ${c.nombre}`}>
-                            <span className="resultado-datos">
-                              <strong>{c.nombre}</strong>
-                              <span>{nombreDia(c.fecha)} · {c.kcal.toLocaleString("es-AR")} kcal · {c.alimentos.length} {c.alimentos.length === 1 ? "alimento" : "alimentos"}</span>
-                            </span>
-                            <span className="resultado-mas" aria-hidden="true"><Plus size={18} /></span>
-                          </button>
-                          <button className={comboAbierto === c.id ? "combo-ver abierto" : "combo-ver"} onClick={() => { setComboAbierto(comboAbierto === c.id ? null : c.id); vibrar(5); }} aria-expanded={comboAbierto === c.id} aria-label={`Ver los alimentos de ${c.nombre}`}>
-                            <ChevronDown size={18} />
-                          </button>
-                        </div>
-                        <AnimatePresence initial={false}>
-                          {comboAbierto === c.id && (
-                            <motion.ul className="combo-alimentos" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
-                              {c.alimentos.map((a, i) => {
-                                const r = resumenAlimento(a);
-                                return (
-                                  <li key={i}>
-                                    <span>{a.nombre}{a.marca ? <small> · {a.marca}</small> : null}</span>
-                                    <small>{r.medida ? `${r.medida} · ` : ""}{r.kcal} kcal</small>
-                                  </li>
-                                );
-                              })}
-                            </motion.ul>
-                          )}
-                        </AnimatePresence>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              {extras.favoritas.length > 0 && (
-                <>
-                  <h3 className="titulo-lista">Favoritas</h3>
-                  <ul className="resultados">
-                    {extras.favoritas.slice(0, 4).map((f) => (
-                      <li key={f.id}>
-                        <button className="favorita-chip" onClick={() => usarFavorita(f)}>
-                          <Star size={15} fill="currentColor" />
-                          <span className="resultado-datos"><strong>{f.nombre}</strong></span>
-                          <span className="resultado-mas" aria-hidden="true"><Plus size={18} /></span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              {historial.recientes.length > 0 && (
-                <>
-                  <h3 className="titulo-lista">Recientes</h3>
-                  <ul className="resultados">
-                    {historial.recientes.map((h) => <FilaHistorial key={h.alimento.nombre} uso={h} onElegir={agregar} />)}
-                  </ul>
-                </>
-              )}
-              {historial.frecuentes.length > 0 && (
-                <>
-                  <h3 className="titulo-lista">Los que más usás</h3>
-                  <ul className="resultados">
-                    {historial.frecuentes.map((h) => <FilaHistorial key={h.alimento.nombre} uso={h} onElegir={agregar} />)}
-                  </ul>
-                </>
-              )}
-              {extras.recetas?.length > 0 && (
-                <>
-                  <h3 className="titulo-lista">Tus recetas</h3>
-                  <ul className="resultados">
-                    {extras.recetas.slice(0, 4).map((r) => <FilaResultado key={r.id} alimento={recetaComoAlimento(r)} onElegir={agregar} />)}
-                  </ul>
-                </>
-              )}
-            </div>
-          )}
+          {/* Sin nada cargado, o al tocar el buscador: tus comidas anteriores, favoritas, recientes y recetas. */}
+          {!items.length && !panel && haySugerencias && sugerencias}
 
           {original?.tipo === "fiesta" && (
             <button type="button" className="boton boton-secundario compartir-noche" onClick={() => setInstagram(true)}>

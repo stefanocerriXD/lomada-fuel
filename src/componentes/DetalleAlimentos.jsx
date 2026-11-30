@@ -30,11 +30,13 @@ export default function DetalleAlimentos({ alimentos, autorComida }) {
   const recetas = [...(extras.recetas || []), ...(extras.recetasGrupo || [])];
   return (
     <ul className="detalle-alimentos">
-      {alimentosVisibles(alimentos).map((a, i) => {
+      {alimentosVisibles(alimentos).map((a, i, todos) => {
         const m = macrosDeItem(a);
         const medida = medidaDe(a);
+        // El postre, separado de la comida con una línea y su título.
+        const empiezaPostre = a.postre && !todos.slice(0, i).some((x) => x.postre) && todos.some((x) => !x.postre);
         return (
-          <li key={`${a.nombre}-${i}`}>
+          <li key={`${a.nombre}-${i}`} className={empiezaPostre ? "detalle-empieza-postre" : undefined} data-titulo={empiezaPostre ? "Postre" : undefined}>
             <span className="detalle-nombre">
               <strong>{a.nombre}</strong>
               {a.receta_id && (() => {

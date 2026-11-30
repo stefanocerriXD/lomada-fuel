@@ -6,7 +6,7 @@ import { useDatos } from "../lib/datos.jsx";
 import { fechaLocal, haceCuanto, hora } from "../lib/fechas.js";
 import { sumarComidas } from "../lib/macros.js";
 import { historiasDelDia } from "../lib/historias.js";
-import { promedioTexto, puntajesPorComida } from "../lib/estrellas.js";
+import { promedioTexto, puntajesPorComida, votable } from "../lib/estrellas.js";
 import { Avatar, BarraMacros, vibrar } from "./Base.jsx";
 import IconoComida from "./IconoComida.jsx";
 import DetalleAlimentos, { alimentosVisibles } from "./DetalleAlimentos.jsx";
@@ -342,7 +342,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                 <span>P {Math.round(comida.proteinas || 0)} · C {Math.round(comida.carbohidratos || 0)} · G {Math.round(comida.grasas || 0)}</span>
                 <ChevronUp size={16} aria-hidden="true" />
               </button>
-              {puntajes && comida.tipo !== "fiesta" && (
+              {puntajes && votable(comida) && (
                 <div className="hdia-puntaje">
                   {propia ? (
                     <button type="button" className="hdia-promedio" onClick={() => setDetalle(true)}>

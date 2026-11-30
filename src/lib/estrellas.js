@@ -13,6 +13,8 @@ export const PREFIJO_CHEF = "chef_semana:";
 
 // Las comidas que se pueden puntuar: con dueño, no el resumen del día ni la fiesta, ni las planeadas.
 export const puntuable = (c) => c && !["resumen", "fiesta"].includes(c.tipo) && !c.planeada && !c.privada;
+// Se vota solo lo que tiene foto (o foto del postre): sin foto no hay plato para puntuar.
+export const votable = (c) => puntuable(c) && Boolean(c.foto_path || c.postre_foto);
 
 // Por comida: votos, promedio y lo que puse yo.
 export function puntajesPorComida(puntajes, yoId) {
@@ -46,7 +48,7 @@ export function semanaDe(fecha = fechaLocal()) {
 export function rankingSemana({ comidas, puntajes, perfiles, fecha = fechaLocal() }) {
   const { lunes, domingo } = semanaDe(fecha);
   const porComida = puntajesPorComida(puntajes);
-  const deLaSemana = comidas.filter((c) => puntuable(c) && c.fecha >= lunes && c.fecha <= domingo && porComida.has(c.id));
+  const deLaSemana = comidas.filter((c) => votable(c) && c.fecha >= lunes && c.fecha <= domingo && porComida.has(c.id));
   const personas = Object.values(perfiles).map((perfil) => {
     const suyas = deLaSemana.filter((c) => c.usuario_id === perfil.id).map((c) => ({ comida: c, ...porComida.get(c.id) }));
     const votos = suyas.reduce((t, s) => t + s.votos, 0);
@@ -85,7 +87,7 @@ export function semanasChefNuevas({ usuarioId, comidas, puntajes, perfiles, yaGa
 
 // Para los logros: estrellas recibidas, platos de 5, semanas de chef, platos que puntuaste y en cuántos días distintos.
 export function cantidadesEstrellas({ usuarioId, comidas, puntajes, semanasChef = 0 }) {
-  const mias = new Set(comidas.filter((c) => c.usuario_id === usuarioId && puntuable(c)).map((c) => c.id));
+  const mias = new Set(comidas.filter((c) => c.usuario_id === usuarioId && votable(c)).map((c) => c.id));
   const recibidos = puntajes.filter((p) => mias.has(p.comida_id));
   const porComida = puntajesPorComida(recibidos);
   return {

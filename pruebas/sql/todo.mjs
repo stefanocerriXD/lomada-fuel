@@ -1736,3 +1736,22 @@ console.log("backup: pruebas pasadas");
   await db.query("delete from perfiles_salud where usuario_id = $1", [u]);
   console.log("073: pruebas pasadas");
 }
+
+// ===== 074: solo se votan las comidas con foto =====
+{
+  const s074 = fs.readFileSync(raiz + "074_votar_solo_con_foto.sql", "utf8");
+  assert.ok(/^[-]*$/.test(s074), "074 en ASCII");
+  console.log((await db.exec(s074)).at(-1).rows[0].resultado);
+  await db.exec(s074);
+  const yo = U[0];
+  const companero = (await uno("select m2.usuario_id id from miembros_grupo m1 join miembros_grupo m2 on m1.grupo_id = m2.grupo_id where m1.usuario_id = $1 and m2.usuario_id <> $1 limit 1", [yo])).id;
+  const nueva = (foto) => rol(companero, () => uno("insert into comidas (usuario_id, tipo, fecha, descripcion, calorias, foto_path) values ($1, 'almuerzo', current_date, 'Plato', 600, $2) returning id", [companero, foto]));
+  const conFoto = (await nueva("x/con-foto.jpg")).id;
+  const sinFoto = (await nueva(null)).id;
+  const poner = (comida) => rol(yo, () => db.query("insert into puntajes_comida (comida_id, usuario_id, estrellas) values ($1, $2, 5)", [comida, yo]));
+  await poner(conFoto);
+  await assert.rejects(poner(sinFoto), /row-level security/, "sin foto no se vota");
+  await db.query("delete from puntajes_comida where comida_id = any($1)", [[conFoto, sinFoto]]);
+  await db.query("delete from comidas where id = any($1)", [[conFoto, sinFoto]]);
+  console.log("074: pruebas pasadas");
+}
