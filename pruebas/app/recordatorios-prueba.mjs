@@ -6,6 +6,8 @@ const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile
 await ctx.route(/\/api\//, (r) => r.fulfill({ status: 503, json: { error: "x" } }));
 await ctx.addInitScript(() => {
   localStorage.setItem("comidas-bienvenida", "vista");
+  // El agua ya se acomodó en los hábitos (si no, se suma sola la primera vez).
+  localStorage.setItem("lomada-agua-en-habitos-u1", "1");
   window.__con053 = true;
   window.__registrosConfig = { usuario_id: "u1", activos: ["creatina", "gym"], aviso: false, personalizados: [] };
   window.__recordatorios = [{ id: "r1", usuario_id: "u1", hora: 20, minuto: 0, dias: [0, 1, 2, 3, 4, 5, 6], texto: null, solo_si_falta: true, activo: true, creado_en: "2026-11-01T00:00:00Z" }];
