@@ -7,6 +7,7 @@ import { fechaLocal, haceCuanto, hora } from "../lib/fechas.js";
 import { sumarComidas } from "../lib/macros.js";
 import { historiasDelDia } from "../lib/historias.js";
 import { promedioTexto, puntajesPorComida, votable } from "../lib/estrellas.js";
+import { Reacciones } from "./TarjetaComida.jsx";
 import { Avatar, BarraMacros, vibrar } from "./Base.jsx";
 import IconoComida from "./IconoComida.jsx";
 import DetalleAlimentos, { alimentosVisibles } from "./DetalleAlimentos.jsx";
@@ -124,7 +125,9 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
   const sinFotos = !propia && castigo.calavera;
   const tapada = !propia && !sinFotos && castigo.diario;
   const cargada = !item.ruta || sinFotos || cargadaClave === item.clave;
-  const pausado = sostenido || detalle || oculta || !cargada;
+  // Mientras elegís una reacción, la historia no avanza.
+  const [reaccionando, setReaccionando] = useState(false);
+  const pausado = sostenido || detalle || oculta || !cargada || reaccionando;
 
   const porComida = useMemo(() => puntajesPorComida(puntajes || [], usuario.id), [puntajes, usuario.id]);
   const puntaje = porComida.get(comida.id) || { votos: 0, promedio: 0, mio: 0, quienes: [] };
@@ -159,6 +162,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
 
   const irA = (g, i, dir) => {
     setDetalle(false);
+    setReaccionando(false);
     setAviso("");
     setPos({ g, i, dir });
   };
@@ -242,9 +246,6 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
   }
 
   const titulo = comida.descripcion || grupo.tipo.texto;
-  // Las reacciones de la comida, chiquitas: los emojis que más pusieron y cuántas son.
-  const deLaComida = (reacciones || []).filter((r) => r.comida_id === comida.id);
-  const emojisTop = Object.entries(deLaComida.reduce((t, r) => ({ ...t, [r.emoji]: (t[r.emoji] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([e]) => e);
   // La comida grupal: con quiénes más la comió ("con Juan y vos").
   const nombresCon = (ids) => {
     const n = ids.map((id) => (id === usuario.id ? "vos" : perfiles[id]?.nombre || "alguien"));
@@ -331,10 +332,11 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
             </header>
 
             <footer className="hdia-pie">
-              {deLaComida.length > 0 && (
-                <span className="hdia-reacciones" aria-label={`${deLaComida.length} ${deLaComida.length === 1 ? "reacción" : "reacciones"}`}>
-                  <span aria-hidden="true">{emojisTop.join("")}</span> {deLaComida.length}
-                </span>
+              {/* Las reacciones: las que tiene (tocándolas, quién reaccionó) y el botón para reaccionar. */}
+              {!comida.privada && (
+                <div className="hdia-reacciones-zona">
+                  <Reacciones key={comida.id} comidaId={comida.id} avisar={setAviso} alElegir={setReaccionando} />
+                </div>
               )}
               {item.ruta && <p className="hdia-titulo">{titulo}</p>}
               <button type="button" className="hdia-kcal" onClick={() => { vibrar(6); setDetalle(true); }} aria-label={`Ver calorías de ${titulo}`}>

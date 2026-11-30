@@ -21,7 +21,7 @@ const OPCIONES = ["🔥", "🤤", "😂", "👏", "🐷", "🤮", "🏳️‍�
 
 // Las reacciones no ocupan lugar: un resumen con el total (que muestra quién reaccionó)
 // y un botón que abre los emojis solo cuando querés reaccionar.
-export function Reacciones({ comidaId, avisar }) {
+export function Reacciones({ comidaId, avisar, alElegir }) {
   const { usuario, perfiles, salud, reacciones, alternarReaccion, castigo, grupo } = useDatos();
   const [eligiendo, setEligiendo] = useState(false);
   const [quienes, setQuienes] = useState(false);
@@ -36,6 +36,7 @@ export function Reacciones({ comidaId, avisar }) {
   function abrir() {
     if (castigo.activo) return avisar?.(grupo.conBocha ? "Castigado por el Bocha: no podés reaccionar hasta que subas tu foto de hoy." : "Subí tu foto de hoy para reaccionar a las del grupo.");
     setEligiendo(!eligiendo);
+    alElegir?.(!eligiendo);
   }
 
   return (
@@ -59,7 +60,7 @@ export function Reacciones({ comidaId, avisar }) {
                 className={mias.has(e) ? "mia" : undefined}
                 aria-pressed={mias.has(e)}
                 aria-label={`Reaccionar con ${e}`}
-                onClick={() => { if (!mias.has(e)) reaccion(); alternarReaccion(comidaId, e); vibrar(8); setEligiendo(false); }}
+                onClick={() => { if (!mias.has(e)) reaccion(); alternarReaccion(comidaId, e); vibrar(8); setEligiendo(false); alElegir?.(false); }}
               >
                 {e}
               </motion.button>

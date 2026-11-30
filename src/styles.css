@@ -3342,3 +3342,10 @@ html, body { overscroll-behavior-y: none; }
 .detalle-empieza-postre::before { content: attr(data-titulo); position: absolute; top: -9px; left: 0; padding-right: 6px; background: var(--superficie); color: var(--tinta-2); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .separador-postre { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; color: var(--tinta-2); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .separador-postre::after { content: ""; flex: 1; border-top: 1px dashed var(--borde); }
+
+/* Historias: reaccionar como en las fotos, con los colores de la historia. */
+.hdia-reacciones-zona { display: flex; justify-content: center; }
+.hdia-reacciones-zona .reacciones-resumen { min-height: 32px; background: rgb(0 0 0 / 38%); color: #fff; }
+.hdia-reacciones-zona .boton-reaccionar { width: 34px; height: 34px; background: rgb(255 255 255 / 18%); color: #fff; }
+.hdia-reacciones-zona .boton-reaccionar.activo { background: #fff; color: #111; }
+.hdia-reacciones-zona .selector-reacciones { left: 50%; transform-origin: bottom center; translate: -50% 0; }

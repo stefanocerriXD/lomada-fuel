@@ -66,7 +66,15 @@ assert.equal(await autor(), "Nahuel");
 assert.equal(await visor.locator(".hdia-con").innerText(), "con Juan");
 assert.equal(await visor.locator(".hdia-postre").innerText(), "Foto 1 de 2");
 // Las reacciones de la pizza, chiquitas.
-assert.match(await visor.locator(".hdia-reacciones").innerText(), /🔥🐷[\s\S]*3$/u, "dos 🔥 y un 🐷");
+assert.match(await visor.locator(".hdia-reacciones-zona .reacciones-resumen").innerText(), /🔥🐷[\s\S]*3$/u, "dos 🔥 y un 🐷");
+// Se reacciona desde la historia, sin que avance mientras elegís.
+await visor.getByRole("button", { name: "Reaccionar" }).click();
+await p.waitForTimeout(1200);
+assert.equal(await visor.locator(".hdia-autor > span > strong").innerText(), "Nahuel", "no avanza mientras elegís");
+await visor.getByRole("button", { name: "Reaccionar con 🤤" }).click();
+await p.waitForTimeout(400);
+assert.ok(await p.evaluate(() => window.__db.reacciones.some((r) => r.comida_id === "c3" && r.usuario_id === "u1" && r.emoji === "🤤")), "quedó la reacción");
+assert.match(await visor.locator(".hdia-reacciones-zona .reacciones-resumen").innerText(), /4$/);
 await p.screenshot({ path: "capturas/historia-grupal.png" });
 await avanzar();
 assert.equal(await autor(), "Nahuel", "sigue la misma comida");
