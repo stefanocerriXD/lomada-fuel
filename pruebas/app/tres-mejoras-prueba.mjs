@@ -61,7 +61,7 @@ assert.equal(await p.locator(".chat-no-leidos").count(), 0);
 const alFondo = await p.locator(".chat-mensajes").evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
 assert.ok(alFondo < 5, `abajo de todo (${alFondo})`);
 // Pestaña Chat con globito cuando estás en Imágenes y llega algo.
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(500);
 await p.evaluate(() => {
   const m = { id: "nuevo1", usuario_id: "u2", texto: "Che, llegó esto", creado_en: new Date(Date.now() + 2 * 86400000).toISOString() };
@@ -78,7 +78,7 @@ await ctx.close();
 ({ ctx, p } = await abrir({ __muchosAlimentos: true }));
 await irGrupo(p);
 await p.waitForTimeout(600);
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(600);
 await p.getByRole("button", { name: /^Almuerzo/ }).click();
 await p.waitForTimeout(800);

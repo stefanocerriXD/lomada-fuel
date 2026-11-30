@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Activity, BarChart3, CalendarClock, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ClipboardPaste, Copy, Flame, Martini, Moon, Pencil, Plus, Share2, Trash2, UserRound, X, Zap } from "lucide-react";
+import { Activity, BarChart3, CalendarClock, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ClipboardPaste, Copy, Flame, Images, Martini, Moon, Pencil, Plus, Share2, Trash2, UserRound, X, Zap } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
 import { diaCorto, fechaLocal, nombreDia, saludo, ultimosDias } from "../lib/fechas.js";
@@ -443,7 +443,7 @@ function TarjetaWhoop({ dia, comidas }) {
 
 // Borra una comida tuya (y sus fotos, salvo que sea grupal: esa foto la siguen usando los demás).
 // Grupo › El día: lo que comió cada uno ese día (con la tira de días para mirar otro).
-export function DiaDeCadaUno({ onCargar, avisar }) {
+export function DiaDeCadaUno({ onCargar, avisar, onVerFotos }) {
   const { usuario, perfiles, comidas, fotos } = useDatos();
   const [fecha, setFecha] = useState(fechaLocal());
   const delDia = useMemo(() => comidas.filter((c) => c.fecha === fecha), [comidas, fecha]);
@@ -454,7 +454,10 @@ export function DiaDeCadaUno({ onCargar, avisar }) {
   return (
     <section className="dia-de-cada-uno">
       <TiraDias fecha={fecha} onElegir={setFecha} conComidas={propias} />
-      <h2 className="titulo-seccion">{fecha === fechaLocal() ? "El día de cada uno" : `El ${nombreDia(fecha).toLowerCase()} de cada uno`}</h2>
+      <div className="dia-de-cada-uno-cabecera">
+        <h2 className="titulo-seccion">{fecha === fechaLocal() ? "El día de cada uno" : `El ${nombreDia(fecha).toLowerCase()} de cada uno`}</h2>
+        {onVerFotos && <button type="button" className="boton-chico" onClick={onVerFotos}><Images size={14} /> Ver todas las fotos</button>}
+      </div>
       <motion.ul className="lista-amigos" initial="oculto" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.05 } } }}>
         {amigos.map(({ perfil, comidas: lista }) => (
           <TarjetaAmigo key={perfil.id} perfil={perfil} comidas={lista} fotos={fotos} propio={perfil.id === usuario.id} avisar={avisar} onCargar={onCargar} />

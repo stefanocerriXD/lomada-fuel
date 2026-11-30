@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 // El día de cada uno está en Grupo, en la solapa El día.
-const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); if (await p.locator(".grupo-barra-fotos").count()) await p.locator(".grupo-barra-fotos .boton-texto").click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
@@ -63,7 +63,7 @@ await p.waitForTimeout(400);
 
 // Los logros ya no aparecen en el chat.
 await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click();
-await p.getByRole("tab", { name: "Chat" }).click();
+if (await p.locator(".grupo-barra-fotos").count()) await p.locator(".grupo-barra-fotos .boton-texto").click(); await p.getByRole("tab", { name: "Chat" }).click();
 await p.locator(".chat-mensajes").waitFor();
 await p.waitForTimeout(600);
 assert.equal(await p.locator(".chat-logro").count(), 0, "sin logros en el chat");

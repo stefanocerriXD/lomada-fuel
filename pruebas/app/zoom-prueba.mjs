@@ -21,7 +21,7 @@ const titulo = () => p.locator(".visor-foto footer p").first().innerText();
 
 await p.goto("http://localhost:5199"); await espera(1500);
 await p.getByRole("button", { name: /^Grupo/ }).locator("visible=true").first().click(); await espera(600);
-await p.getByRole("tab", { name: "Imágenes" }).click(); await espera(600);
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click(); await espera(600);
 await p.locator(".grupo-fotos-cabecera:not([disabled])").first().click(); await espera(800);
 await p.locator(".comida img").first().click(); await espera(800);
 await p.locator(".visor-foto").waitFor();

@@ -60,7 +60,7 @@ assert.equal(await visor.locator(".hdia-medio.plato-cinco").count(), 1, "la hist
 await p.keyboard.press("Escape");
 await visor.waitFor({ state: "detached" });
 await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click();
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(500);
 await p.getByRole("button", { name: /^Almuerzo/ }).click();
 await p.waitForTimeout(800);

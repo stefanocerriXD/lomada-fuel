@@ -84,7 +84,7 @@ await ctx.close();
 
 // 5) Denunciar una comida desde Imágenes.
 ({ ctx, p } = await abrir({ __con070: true }));
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(500);
 await p.getByRole("button", { name: /^Almuerzo/ }).click();
 await p.waitForTimeout(700);

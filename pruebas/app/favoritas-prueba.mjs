@@ -20,7 +20,7 @@ const favoritas = (p) => p.evaluate(() => window.__db.favoritas.filter((f) => f.
 
 // 1) En Imágenes: la comida de otro también se guarda (y se saca).
 let { ctx, p } = await abrir({}, "/?vista=chat");
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(500);
 await p.getByRole("button", { name: /^Almuerzo/ }).click();
 await p.waitForTimeout(700);

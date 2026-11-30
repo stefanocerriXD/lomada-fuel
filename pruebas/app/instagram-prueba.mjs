@@ -26,7 +26,7 @@ const tipo = await p.evaluate(() => {
 await p.waitForTimeout(1500);
 console.log("tipo", tipo);
 await p.getByRole("button", { name: /^Grupo/ }).locator("visible=true").first().click(); await p.waitForTimeout(600);
-await p.getByRole("tab", { name: "Imágenes" }).click(); await p.waitForTimeout(600);
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click(); await p.waitForTimeout(600);
 const nombres = { desayuno: /^Desayuno/, almuerzo: /^Almuerzo/, merienda: /^Merienda/, cena: /^Cena/ };
 await p.locator(".grupo-fotos-cabecera", { hasText: nombres[tipo] || /Colaci/ }).first().click(); await p.waitForTimeout(800);
 const boton = p.getByRole("button", { name: "Instagram" }).first();
@@ -82,7 +82,7 @@ console.log("instagram ok");
   await p.goto("http://localhost:5199");
   await p.waitForTimeout(1500);
   await p.getByRole("button", { name: /^Grupo/ }).locator("visible=true").first().click(); await p.waitForTimeout(600);
-  await p.getByRole("tab", { name: "Imágenes" }).click(); await p.waitForTimeout(600);
+  await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click(); await p.waitForTimeout(600);
   await p.locator(".grupo-fotos-cabecera").first().click(); await p.waitForTimeout(800);
   const ig = p.getByRole("button", { name: "Instagram" }).first();
   await ig.scrollIntoViewIfNeeded();

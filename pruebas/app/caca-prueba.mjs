@@ -74,7 +74,7 @@ assert.equal(await p.getByRole("button", { name: "Stickers" }).count(), 0, "en c
 assert.equal(await p.getByLabel("Mandar foto o GIF").count(), 0);
 assert.ok((await p.locator(".castigo-nota.chat").count()) === 1);
 await p.screenshot({ path: "capturas/bocha-chat.png" });
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(500);
 await p.getByRole("button", { name: /^Almuerzo/ }).click();
 await p.waitForTimeout(700);

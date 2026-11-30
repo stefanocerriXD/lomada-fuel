@@ -42,7 +42,7 @@ await p.getByLabel("Mandar foto o GIF").first().waitFor({ timeout: 8000 });
 assert.ok(await p.getByLabel("Mandar foto o GIF").count() >= 1, "el chat sigue igual");
 assert.equal(await p.locator(".castigo-nota.chat").count(), 0);
 assert.ok((await p.evaluate(() => window.__canalChat().nombre)).endsWith("g2"), "canal del chat propio del grupo");
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(500);
 await p.getByRole("button", { name: /^Almuerzo/ }).click();
 await p.waitForTimeout(600);

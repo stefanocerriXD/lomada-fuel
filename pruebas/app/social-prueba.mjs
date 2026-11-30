@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright-core";
 // El día de cada uno está en Grupo, en la solapa El día.
-const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
+const irAlDia = async (p) => { await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click(); if (await p.locator(".grupo-barra-fotos").count()) await p.locator(".grupo-barra-fotos .boton-texto").click(); await p.getByRole("tab", { name: "El día" }).click(); await p.locator(".lista-amigos").waitFor(); await p.waitForTimeout(300); };
 import { LOGROS } from "../../src/lib/medallas.js";
 
 const fuente = fs.readFileSync("recorrer.mjs", "utf8");
@@ -105,7 +105,7 @@ for (const [etiqueta, viewport, esquema] of [["m", { width: 390, height: 844 }, 
   assert.ok((await p.locator(".burbuja").count()) >= 5);
   assert.ok(await p.locator(".burbuja-bot").first().innerText().then((t) => !/\p{Extended_Pictographic}/u.test(t)), "bot sin emojis");
 
-  await p.getByRole("tab", { name: "Imágenes" }).click();
+  await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
   await r("imagenes");
   await p.getByRole("button", { name: /^Almuerzo/ }).click();
   await r("imagenes-abierta");
@@ -153,7 +153,7 @@ for (const [etiqueta, viewport, esquema] of [["m", { width: 390, height: 844 }, 
   assert.equal(await p.locator(".chat-respondiendo").count(), 0);
   await p.evaluate(() => document.activeElement?.blur());
   await p.waitForTimeout(350);
-  await p.getByRole("tab", { name: "Imágenes" }).click();
+  await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
   await p.waitForTimeout(400);
 
   // Días anteriores
@@ -164,7 +164,7 @@ for (const [etiqueta, viewport, esquema] of [["m", { width: 390, height: 844 }, 
   await p.getByText("Sin fotos este día").waitFor();
 
   // La respuesta aparece en el chat con la foto entera
-  await p.getByRole("tab", { name: "Chat" }).click();
+  if (await p.locator(".grupo-barra-fotos").count()) await p.locator(".grupo-barra-fotos .boton-texto").click(); await p.getByRole("tab", { name: "Chat" }).click();
   await p.waitForTimeout(700);
   await r("chat-cita");
   assert.equal(await p.locator(".burbuja-cita").count(), 1);
@@ -234,7 +234,7 @@ for (const [etiqueta, viewport, esquema] of [["m", { width: 390, height: 844 }, 
 
   // Desde la foto abierta también responde en el chat, sin teclado adentro
   await nav(p, "Grupo");
-  await p.getByRole("tab", { name: "Imágenes" }).click();
+  await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
   await p.waitForTimeout(400);
   await p.getByRole("button", { name: /^Almuerzo/ }).click();
   await p.waitForTimeout(450);

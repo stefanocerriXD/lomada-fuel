@@ -62,7 +62,7 @@ const VISTAS = [
 const VISTAS_VALIDAS = VISTAS.map((v) => v.id);
 const SECCIONES_GRUPO = ["chat", "imagenes", "dia"];
 // Al deslizar se recorren en este orden.
-const PAGINAS = [["resumen"], ["grupo", "chat"], ["grupo", "imagenes"], ["grupo", "dia"], ["perfil"], ["ajustes"]];
+const PAGINAS = [["resumen"], ["grupo", "chat"], ["grupo", "dia"], ["perfil"], ["ajustes"]];
 const paginaDe = (vista, seccion) => PAGINAS.findIndex(([v, s]) => v === vista && (!s || s === seccion));
 const BORDE_PX = 20;
 const DISTANCIA_PX = 70;

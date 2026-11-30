@@ -73,7 +73,7 @@ assert.ok(avisos.some((a) => a.tipo === "invitacion" && a.id === "ig1"), "avisa 
 
 // 3. En Imágenes aparece una sola vez, con los que comieron
 await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click();
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(500);
 await p.getByRole("button", { name: /^Almuerzo/ }).click();
 await p.waitForTimeout(700);

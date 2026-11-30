@@ -11,7 +11,7 @@ await p.goto("http://localhost:5199");
 await p.waitForTimeout(1200);
 await p.getByRole("button", { name: /^Grupo/ }).locator("visible=true").first().click();
 await p.waitForTimeout(500);
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(700);
 
 // Hoy: la fiesta de anoche sigue, primera, sin foto pero con todo.

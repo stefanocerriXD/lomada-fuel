@@ -38,7 +38,7 @@ assert.ok(guardada.foto_path && guardada.fotos_extra.every((r) => r.startsWith("
 // 3) En Imágenes: carrusel con contador, y en el visor, miniaturas.
 await p.getByRole("button", { name: /^Grupo/ }).locator("visible=true").first().click();
 await p.waitForTimeout(500);
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(600);
 await p.getByRole("button", { name: /^Merienda/ }).click();
 await p.waitForTimeout(800);
@@ -50,7 +50,7 @@ assert.match(await tarjeta.innerText(), /Contada en el total del día/);
 await tarjeta.locator(".carrusel-pista").evaluate((el) => el.scrollTo({ left: el.clientWidth, behavior: "instant" }));
 await p.waitForTimeout(400);
 assert.equal((await tarjeta.locator(".carrusel-contador").innerText()).trim(), "2/3");
-assert.equal(await p.getByRole("tab", { name: "Imágenes" }).getAttribute("aria-selected"), "true", "deslizar fotos no cambia de pestaña");
+assert.equal(await p.locator(".grupo-barra-fotos").count(), 1, "deslizar fotos no cambia de pestaña");
 await tarjeta.screenshot({ path: "capturas/varias-fotos-tarjeta.png" });
 
 // 4) Editar: quitar una foto extra.

@@ -69,7 +69,7 @@ await p.keyboard.press("Escape");
 await p.waitForTimeout(300);
 
 // Reacciones nuevas en las fotos.
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(600);
 await p.getByRole("button", { name: /^Almuerzo/ }).click();
 await p.waitForTimeout(700);

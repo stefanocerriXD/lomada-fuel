@@ -33,9 +33,7 @@ await deslizar(320, 90, 620);
 assert.equal(await activa(), "Grupo");
 assert.equal(await pestana(), "Chat");
 await deslizar(320, 90, 300);
-assert.equal(await pestana(), "Imágenes", "pasa de Chat a Imágenes");
-await deslizar(320, 90, 600);
-assert.equal(await pestana(), "El día", "de Imágenes a El día");
+assert.equal(await pestana(), "El día", "pasa de Chat a El día");
 await deslizar(320, 90, 600);
 assert.equal(await activa(), "Perfil");
 await deslizar(320, 90);
@@ -62,10 +60,10 @@ assert.equal(seMueve, true);
 await deslizar(320, 90, caja.y + 20);
 assert.equal(await activa(), "Resumen", "la tira de días no cambia de sección");
 
-// La línea de las pestañas no sale volando al cambiar entre Chat e Imágenes
+// La línea de las pestañas no sale volando al cambiar entre Chat y El día
 await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click();
 await p.waitForTimeout(450);
-for (const [tab, bajar] of [["Imágenes", 0], ["Chat", 500], ["Imágenes", 0], ["Chat", 0]]) {
+for (const [tab, bajar] of [["El día", 0], ["Chat", 500], ["El día", 0], ["Chat", 0]]) {
   if (bajar) await p.evaluate((y) => scrollTo(0, y), bajar);
   const caja2 = await p.locator(".grupo-barra").boundingBox();
   await p.getByRole("tab", { name: tab }).click();
@@ -83,7 +81,7 @@ for (const [tab, bajar] of [["Imágenes", 0], ["Chat", 500], ["Imágenes", 0], [
 assert.equal(await p.locator(".dia-fondo").count() <= 1, true);
 
 // Foto: de costado cambia y hacia abajo cierra
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(500);
 await p.getByRole("button", { name: /^Almuerzo/ }).click();
 await p.waitForTimeout(500);

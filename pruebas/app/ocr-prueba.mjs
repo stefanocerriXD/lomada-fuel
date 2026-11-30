@@ -76,7 +76,7 @@ console.log("guardó:", JSON.stringify({ tipo: guardado?.tipo, kcal: guardado?.c
 console.log("anillo:", (await p.locator(".anillo-centro").innerText()).replace(/\n/g, " "), "| tarjeta:", (await p.locator(".resumen-importado").innerText()).replace(/\n/g, " "));
 // El chat ahora está dentro de Grupo.
 await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click();
-await p.getByRole("tab", { name: "Chat" }).click();
+if (await p.locator(".grupo-barra-fotos").count()) await p.locator(".grupo-barra-fotos .boton-texto").click(); await p.getByRole("tab", { name: "Chat" }).click();
 await p.waitForTimeout(500);
 console.log("no aparece en el chat:", (await p.locator(".comida", { hasText: "Resumen importado" }).count()) === 0);
 
@@ -135,7 +135,7 @@ console.log("publicó:", JSON.stringify(await p.evaluate(() => { const f = windo
 // Chat único
 // El chat ahora está dentro de Grupo.
 await p.getByRole("button", { name: "Grupo", exact: true }).locator("visible=true").first().click();
-await p.getByRole("tab", { name: "Chat" }).click();
+if (await p.locator(".grupo-barra-fotos").count()) await p.locator(".grupo-barra-fotos .boton-texto").click(); await p.getByRole("tab", { name: "Chat" }).click();
 await p.waitForTimeout(900);
 await p.screenshot({ path: "capturas/s-chat.png" });
 console.log("en el chat:", await p.locator(".chat-comida").count(), "comidas,", await p.locator(".burbuja").count(), "mensajes | sin Muro:", (await p.getByRole("button", { name: "Muro" }).count()) === 0);

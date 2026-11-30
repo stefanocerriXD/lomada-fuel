@@ -3323,3 +3323,10 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .perfil-mejores-estrellas svg { color: #e9a800; }
 .perfil-mejores li.plato-cinco .perfil-miniatura { box-shadow: 0 0 0 2px #ffc83a, 0 0 12px 1px rgb(255 200 58 / 55%); }
 .visor-estrellas { display: inline-flex; align-items: center; gap: 5px; margin: 2px 0; color: #ffd45e; font-size: 0.86rem; font-weight: 800; }
+
+/* Grupo › El día: el título con "Ver todas las fotos"; y la vista de fotos con su botón para volver. */
+.dia-de-cada-uno-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dia-de-cada-uno-cabecera .boton-chico { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.grupo-barra-fotos { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.grupo-barra-fotos .boton-texto { justify-self: start; display: inline-flex; align-items: center; gap: 3px; }
+.grupo-barra-fotos .boton-icono { justify-self: end; }

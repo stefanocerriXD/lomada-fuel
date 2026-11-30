@@ -50,12 +50,12 @@ await p.waitForTimeout(150);
 assert.equal(await hay("Después de volver"), 1);
 
 // 4. Las comidas nuevas aparecen sin cerrar la app
-await p.getByRole("tab", { name: "Imágenes" }).click();
+await p.getByRole("tab", { name: "El día" }).click(); await p.getByRole("button", { name: "Ver todas las fotos" }).click();
 await p.waitForTimeout(400);
 assert.ok((await p.getByRole("button", { name: /^Merienda/ }).innerText()).includes("1 foto"), "la foto nueva está");
 
 // 5. Caída del canal con la app abierta: se reconecta sola y recupera
-await p.getByRole("tab", { name: "Chat" }).click();
+if (await p.locator(".grupo-barra-fotos").count()) await p.locator(".grupo-barra-fotos .boton-texto").click(); await p.getByRole("tab", { name: "Chat" }).click();
 const previos = await canales();
 await nuevoMensaje("v4", "Durante la caída", false);
 await p.evaluate(() => window.__canalDatos().estado("CHANNEL_ERROR"));
