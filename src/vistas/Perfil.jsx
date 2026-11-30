@@ -232,13 +232,8 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
                 <button onClick={() => setVisor({ lista: conFoto, inicio: i })} aria-label={`Ver foto: ${c.descripcion || tipoInfo(c.tipo).texto}${c.fijada_en ? " (fijada)" : ""}`}>
                   <img src={fotos[c.foto_path]} alt="" loading="lazy" />
                 </button>
-                {sePuedeFijar ? (
-                  <button type="button" className={c.fijada_en ? "fijar activo" : "fijar"} onClick={() => alternarFijada(c)} aria-pressed={!!c.fijada_en} aria-label={c.fijada_en ? `Soltar la foto ${c.descripcion || tipoInfo(c.tipo).texto}` : `Fijar la foto ${c.descripcion || tipoInfo(c.tipo).texto}`}>
-                    <Pin size={14} fill={c.fijada_en ? "currentColor" : "none"} />
-                  </button>
-                ) : c.fijada_en ? (
-                  <span className="fijar activo" aria-hidden="true"><Pin size={14} fill="currentColor" /></span>
-                ) : null}
+                {/* En la grilla solo la marquita de las fijadas; se fijan y se sueltan abriendo la foto. */}
+                {c.fijada_en && <span className="fijar activo" aria-hidden="true"><Pin size={14} fill="currentColor" /></span>}
               </li>
             ))}
           </ul>
@@ -302,7 +297,16 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
 
       <DetalleLogro abierto={abierto} onCerrar={() => setAbierto(null)} />
       <AnimatePresence>
-        {visor && <Visor lista={visor.lista} inicio={visor.inicio} onCerrar={() => setVisor(null)} />}
+        {visor && (
+          <Visor
+            lista={visor.lista}
+            inicio={visor.inicio}
+            onCerrar={() => setVisor(null)}
+            // Tus fotos se fijan (o se sueltan) desde la foto abierta.
+            onFijar={sePuedeFijar ? (c) => alternarFijada((lista || []).find((x) => x.id === c.id) || c) : undefined}
+            esFijada={(c) => Boolean((lista || []).find((x) => x.id === c.id)?.fijada_en)}
+          />
+        )}
       </AnimatePresence>
     </div>
   );

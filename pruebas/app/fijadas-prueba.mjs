@@ -32,27 +32,39 @@ await p.getByRole("button", { name: "Tu perfil" }).click();
 await p.getByRole("tab", { name: "Fotos" }).click();
 await p.waitForTimeout(500);
 const antes = await fotosDeLaGaleria(p);
+// Se fija o se suelta abriendo la foto (en la grilla no hay botón).
+const fijarDesdeLaFoto = async (nombre) => {
+  await p.getByRole("button", { name: new RegExp(`^Ver foto: ${nombre}`) }).first().click();
+  await p.locator(".visor-fijar").click();
+  await p.waitForTimeout(300);
+  await p.getByRole("button", { name: "Cerrar foto" }).click();
+  await p.waitForTimeout(300);
+};
+assert.equal(await p.locator(".galeria button.fijar").count(), 0, "en la grilla no se fija");
 assert.ok(!/Asado/.test(antes[0]), "el asado no estaba primero");
-await p.getByRole("button", { name: "Fijar la foto Asado con ensalada" }).click();
+await fijarDesdeLaFoto("Asado con ensalada");
 await p.waitForTimeout(500);
 const despues = await fotosDeLaGaleria(p);
 assert.match(despues[0], /Asado con ensalada \(fijada\)/, "queda arriba de todo");
 assert.ok(await p.evaluate(() => window.__db.comidas.find((c) => c.id === "c6").fijada_en), "se guarda");
 await p.locator(".galeria").screenshot({ path: "capturas/fotos-fijadas.png" });
 // Hasta 3: la cuarta avisa.
-await p.getByRole("button", { name: "Fijar la foto Milanesa con puré" }).click();
+await fijarDesdeLaFoto("Milanesa con puré");
 await p.waitForTimeout(300);
-await p.getByRole("button", { name: "Fijar la foto Tostadas con palta y café" }).click();
+await fijarDesdeLaFoto("Tostadas con palta y café");
 await p.waitForTimeout(300);
-const libres = p.locator(".galeria .fijar:not(.activo)");
+const libres = p.locator(".galeria li:not(.fijada) button:first-child");
 if (await libres.count()) {
   await libres.first().click();
+  await p.locator(".visor-fijar").click();
   await p.waitForTimeout(300);
   assert.match(await p.locator(".aviso, [role=status]").last().innerText(), /hasta 3 fotos/);
+  await p.getByRole("button", { name: "Cerrar foto" }).click();
+  await p.waitForTimeout(300);
   assert.equal(await p.evaluate(() => window.__db.comidas.filter((c) => c.usuario_id === "u1" && c.fijada_en).length), 3);
 }
 // Soltar.
-await p.getByRole("button", { name: "Soltar la foto Asado con ensalada" }).click();
+await fijarDesdeLaFoto("Asado con ensalada");
 await p.waitForTimeout(400);
 assert.equal(await p.evaluate(() => window.__db.comidas.find((c) => c.id === "c6").fijada_en), null);
 await ctx.close();

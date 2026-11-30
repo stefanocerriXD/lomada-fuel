@@ -3349,3 +3349,7 @@ html, body { overscroll-behavior-y: none; }
 .hdia-reacciones-zona .boton-reaccionar { width: 34px; height: 34px; background: rgb(255 255 255 / 18%); color: #fff; }
 .hdia-reacciones-zona .boton-reaccionar.activo { background: #fff; color: #111; }
 .hdia-reacciones-zona .selector-reacciones { left: 50%; transform-origin: bottom center; translate: -50% 0; }
+
+/* Foto abierta: fijarla arriba del perfil (o soltarla). */
+.visor-fijar { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 4px 0; padding: 6px 12px; border-radius: 99px; background: rgb(255 255 255 / 16%); color: #fff; font-size: 0.8rem; font-weight: 700; }
+.visor-fijar.activo { background: #fff; color: #111; }

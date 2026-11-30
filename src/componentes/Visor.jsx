@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronLeft, ChevronRight, Lock, Reply, Share2, Star, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, Pin, Reply, Share2, Star, X } from "lucide-react";
 import { promedioTexto, puntajesPorComida } from "../lib/estrellas.js";
 import { useDatos } from "../lib/datos.jsx";
 import { haceCuanto } from "../lib/fechas.js";
@@ -13,7 +13,7 @@ import CompartirInstagram from "./CompartirInstagram.jsx";
 import ImagenZoom from "./ImagenZoom.jsx";
 
 // Foto a pantalla completa, con sus datos y una respuesta que cae en el chat del grupo.
-export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar }) {
+export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar, onFijar, esFijada }) {
   const { perfiles, fotos, abrirPerfil, responder, castigo, usuario, puntajes } = useDatos();
   const estrellasPorComida = useMemo(() => puntajesPorComida(puntajes || []), [puntajes]);
   const [indice, setIndice] = useState(inicio);
@@ -115,6 +115,11 @@ export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar }) {
 
       <footer className="visor-pie">
         <p className="visor-texto">{titulo}</p>
+        {onFijar && comida.foto_path && (
+          <button type="button" className={esFijada?.(comida) ? "visor-fijar activo" : "visor-fijar"} onClick={() => onFijar(comida)} aria-pressed={Boolean(esFijada?.(comida))}>
+            <Pin size={14} fill={esFijada?.(comida) ? "currentColor" : "none"} /> {esFijada?.(comida) ? "Soltar del perfil" : "Fijar arriba de tu perfil"}
+          </button>
+        )}
         {/* Las estrellas del plato (en la grilla del perfil no se muestran; acá sí). */}
         {estrellasPorComida.get(comida.id)?.votos > 0 && (
           <p className="visor-estrellas"><Star size={14} fill="currentColor" aria-hidden="true" /> {promedioTexto(estrellasPorComida.get(comida.id).promedio)} · {estrellasPorComida.get(comida.id).votos} {estrellasPorComida.get(comida.id).votos === 1 ? "voto" : "votos"}</p>
