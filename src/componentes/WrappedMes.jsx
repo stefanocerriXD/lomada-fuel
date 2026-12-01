@@ -1,15 +1,15 @@
 // El resumen del mes tipo Wrapped: se ve como un video (el mismo que se sube a Instagram) con tus números,
 // tus mejores platos y lo que más comiste. Mientras lo mirás se graba; al terminar, se comparte o se guarda.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Download, LoaderCircle, RotateCcw, Share2, Volume2, VolumeX, X } from "lucide-react";
 import { useDatos } from "../lib/datos.jsx";
-import { armarWrapped } from "../lib/wrapped.js";
+import { armarWrapped, nombreMes } from "../lib/wrapped.js";
 import { formatoVideo, imagenWrapped, prepararWrapped, reproducirWrapped } from "../lib/videoWrapped.js";
 import { tocarMusicaWrapped } from "../lib/musicaWrapped.js";
 import { audioMusica, sonidosPrendidos } from "../lib/sonidos.js";
-import { vibrar } from "./Base.jsx";
+import { datosMarco, FORMAS_MARCO, HUECO_MARCO, marcoDe, vibrar } from "./Base.jsx";
 import { EVENTO_WRAPPED } from "./CartelWrapped.jsx";
 
 const ANCHO_VIDEO = 720;
@@ -68,30 +68,50 @@ function rutasDe(w, comidas) {
   return { mejores, mosaico: [...new Set([...mejores.filter(Boolean), ...delMes])].slice(0, 6) };
 }
 
-function Presentacion({ mes, onCerrar }) {
-  const { usuario, comidasLogros, puntajes, extras, aguaLogros, registrosLogros, fotos, firmarRutas } = useDatos();
-  const w = useMemo(() => {
-    if (!comidasLogros) return null;
-    return { ...armarWrapped({ mes, usuarioId: usuario.id, comidas: comidasLogros, puntajes: puntajes || [], medallas: extras.medallas || [], agua: aguaLogros, registros: registrosLogros }), usuarioId: usuario.id };
-  }, [mes, usuario.id, comidasLogros, puntajes, extras.medallas, aguaLogros, registrosLogros]);
+function Presentacion({ mes, onCerrar: alCerrar }) {
+  // Al cerrar, el fondo de la app vuelve en el acto (si no, mientras se va el Wrapped la app se ve oscura un instante).
+  const onCerrar = useCallback(() => {
+    document.documentElement.classList.remove("wrapped-abierto");
+    alCerrar();
+  }, [alCerrar]);
+  const { usuario, perfiles, comidasLogros, puntajes, extras, aguaLogros, registrosLogros, fotos, firmarRutas } = useDatos();
+  // Se arma una sola vez, cuando ya está toda tu historia y las estrellas (si después llega algo, no se rearma a la mitad).
+  // Las estrellas se esperan un rato; si no llegan, se arma sin ellas.
+  const [w, setW] = useState(null);
+  const [sinEstrellas, setSinEstrellas] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSinEstrellas(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    if (w || !comidasLogros || (puntajes === null && !sinEstrellas)) return;
+    setW({ ...armarWrapped({ mes, usuarioId: usuario.id, comidas: comidasLogros, puntajes: puntajes || [], medallas: extras.medallas || [], agua: aguaLogros, registros: registrosLogros }), usuarioId: usuario.id });
+  }, [w, mes, usuario.id, comidasLogros, puntajes, sinEstrellas, extras.medallas, aguaLogros, registrosLogros]);
   const rutas = useMemo(() => (w && !w.vacio ? rutasDe(w, comidasLogros) : null), [w]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Primero se firman las fotos (las del mes pasado pueden estar fuera de la ventana), después se arma el video.
-  const [firmado, setFirmado] = useState(false);
+  // Primero se firman las fotos (las del mes pasado pueden estar fuera de la ventana) y con esos links se arma el video.
+  const fotosAhora = useRef(fotos);
+  fotosAhora.current = fotos;
+  const yo = perfiles[usuario.id];
+  const [armado, setArmado] = useState(null);
   useEffect(() => {
     if (!rutas) return undefined;
     let vivo = true;
-    firmarRutas([...rutas.mejores, ...rutas.mosaico]).catch(() => {}).finally(() => vivo && setFirmado(true));
+    (async () => {
+      const firmados = (await firmarRutas([...rutas.mejores, ...rutas.mosaico, yo?.foto_path]).catch(() => null)) || {};
+      const url = (r) => (r ? firmados[r] || fotosAhora.current[r] || null : null);
+      const marco = marcoDe(yo?.nivel);
+      const perfil = yo ? {
+        nombre: yo.nombre, color: yo.color, nivel: yo.nivel || 0, marco,
+        forma: marco ? FORMAS_MARCO[marco] || null : null, hueco: marco ? HUECO_MARCO[marco] ?? 8.5 : 0,
+        nombreMarco: marco ? datosMarco(marco)?.[2] : null,
+        foto: yo.foto || url(yo.foto_path),
+      } : null;
+      const listo = await prepararWrapped(w, { mejores: rutas.mejores.map(url), mosaico: rutas.mosaico.map(url), perfil });
+      if (vivo) setArmado(listo);
+    })();
     return () => { vivo = false; };
-  }, [rutas, firmarRutas]);
-
-  const [armado, setArmado] = useState(null);
-  const preparando = useRef(false);
-  useEffect(() => {
-    if (!firmado || !w || preparando.current) return;
-    preparando.current = true;
-    prepararWrapped(w, { mejores: rutas.mejores.map((r) => (r ? fotos[r] : null)), mosaico: rutas.mosaico.map((r) => fotos[r]) }).then(setArmado);
-  }, [firmado, fotos, w, rutas]);
+  }, [rutas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Se reproduce (y se graba si el celu puede). "Ver de nuevo" lo vuelve a pasar.
   const lienzo = useRef(null);
@@ -181,7 +201,7 @@ function Presentacion({ mes, onCerrar }) {
     };
   }, [onCerrar]);
 
-  const nombre = w?.nombre || "";
+  const nombre = nombreMes(mes);
   return (
     <motion.div
       className="wrapped"
@@ -190,7 +210,7 @@ function Presentacion({ mes, onCerrar }) {
       aria-label={`Tu resumen de ${nombre}`}
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 30 }}
+      exit={{ opacity: 0, y: 30, transition: { duration: 0.18 } }}
       transition={{ type: "spring", stiffness: 260, damping: 28 }}
     >
       <header className="wrapped-cabecera">

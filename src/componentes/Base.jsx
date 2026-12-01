@@ -83,6 +83,8 @@ const FORMAS = {
 // Cuánto lugar deja el marco alrededor de la cara (en % del tamaño).
 const HUECO = { esmeralda: 9, rubi: 10, fuego: 17, hielo: 17, rayo: 16, magma: 16, mitico: 16, inmortal: 13, lomada: 20, galaxia: 10, neon: 11,
   eclipse: 10, fenix: 18, titan: 10, supernova: 14, nebulosa: 11, olimpo: 11 };
+export const FORMAS_MARCO = FORMAS;
+export const HUECO_MARCO = HUECO;
 
 export function Avatar({ perfil, tam = 40 }) {
   const marco = marcoDe(perfil?.nivel);

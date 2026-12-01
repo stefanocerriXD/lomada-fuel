@@ -45,7 +45,10 @@ export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
   maestro.gain.exponentialRampToValueAtTime(0.8, t0 + 0.8);
   maestro.gain.setValueAtTime(0.8, Math.max(t0 + 0.9, fin - 1.6));
   maestro.gain.linearRampToValueAtTime(0.0001, fin);
-  salidas.forEach((s) => maestro.connect(s));
+  // Para pausar sin el "click": baja en un instante y recién ahí se frena.
+  const suave = ctx.createGain();
+  maestro.connect(suave);
+  salidas.forEach((s) => suave.connect(s));
 
   const compresor = ctx.createDynamicsCompressor();
   compresor.threshold.value = -16;
@@ -254,12 +257,31 @@ export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
   osc("sine", hz(FINAL.bajo + 12), tFinal, fin + 0.1).connect(bajoFinal);
 
   let parado = false;
+  let frenar = null;
+  const llevar = (valor, segundos) => {
+    const ahora = ctx.currentTime;
+    suave.gain.cancelScheduledValues(ahora);
+    suave.gain.setValueAtTime(Math.max(0.0001, suave.gain.value), ahora);
+    suave.gain.linearRampToValueAtTime(valor, ahora + segundos);
+  };
   return {
-    pausar() { if (ctx.state === "running") ctx.suspend().catch(() => {}); },
-    seguir() { if (ctx.state === "suspended") ctx.resume().catch(() => {}); },
+    pausar() {
+      if (ctx.state !== "running" || parado) return;
+      llevar(0.0001, 0.06);
+      clearTimeout(frenar);
+      frenar = setTimeout(() => ctx.state === "running" && ctx.suspend().catch(() => {}), 90);
+    },
+    seguir() {
+      clearTimeout(frenar);
+      if (parado) return;
+      const subir = () => llevar(1, 0.1);
+      if (ctx.state === "suspended") ctx.resume().then(subir).catch(() => {});
+      else subir();
+    },
     parar() {
       if (parado) return;
       parado = true;
+      clearTimeout(frenar);
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
       const ahora = ctx.currentTime;
       maestro.gain.cancelScheduledValues(ahora);

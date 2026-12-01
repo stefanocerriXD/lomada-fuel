@@ -46,6 +46,7 @@ assert.equal(w.noches, 1);
 assert.equal(w.vasos, 2);
 assert.equal(w.litros, 3.5);
 assert.equal(w.diasGym, 2);
+assert.deepEqual(w.macrosDia, { p: 30, c: 60, g: 20 }, "promedio de macros por día");
 
 // En la app: el 1 de diciembre aparece el cartel con noviembre; se ve, se graba y se comparte.
 const b = await chromium.launch({ channel: "chrome", headless: true });
@@ -118,7 +119,10 @@ assert.ok(/mp4a|Opus|A_OPUS/.test(bytes), "el video tiene sonido");
 const [imagen] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), dialogo.getByRole("button", { name: "Imagen" }).click()]);
 assert.equal(imagen.suggestedFilename(), "lomada-noviembre-2026.jpg");
 await p.screenshot({ path: "capturas/wrapped.png" });
+assert.equal(await p.evaluate(() => document.documentElement.classList.contains("wrapped-abierto")), true, "abierto: fondo oscuro detrás");
 await dialogo.getByRole("button", { name: "Cerrar el resumen del mes" }).click();
+// Al cerrar, la app vuelve a su fondo en el acto (no queda oscura mientras se va).
+assert.equal(await p.evaluate(() => document.documentElement.classList.contains("wrapped-abierto")), false);
 await dialogo.waitFor({ state: "detached" });
 // Cerrar el cartel lo saca hasta el mes que viene.
 await p.getByRole("button", { name: "Cerrar el cartel del resumen del mes" }).click();

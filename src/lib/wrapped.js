@@ -40,8 +40,10 @@ export function armarWrapped({ mes, usuarioId, comidas = [], puntajes = [], meda
   }
 
   // Calorías por día (con lo que haya: platos y el total importado).
-  const porDia = fechas.map((f) => ({ fecha: f, kcal: Math.round(sumarComidas(delMes.filter((c) => c.fecha === f)).kcal) })).filter((d) => d.kcal > 0);
-  const promedio = porDia.length ? Math.round(porDia.reduce((t, d) => t + d.kcal, 0) / porDia.length) : 0;
+  const porDia = fechas.map((f) => ({ fecha: f, ...sumarComidas(delMes.filter((c) => c.fecha === f)) })).map((d) => ({ ...d, kcal: Math.round(d.kcal) })).filter((d) => d.kcal > 0);
+  const promedioDe = (k) => (porDia.length ? Math.round(porDia.reduce((t, d) => t + (Number(d[k]) || 0), 0) / porDia.length) : 0);
+  const promedio = promedioDe("kcal");
+  const macrosDia = { p: promedioDe("p"), c: promedioDe("c"), g: promedioDe("g") };
   const diaPesado = porDia.reduce((m, d) => (!m || d.kcal > m.kcal ? d : m), null);
 
   // Fotos: las de cada comida (más las extra y el postre).
@@ -84,6 +86,7 @@ export function armarWrapped({ mes, usuarioId, comidas = [], puntajes = [], meda
     dias: fechas.length,
     racha,
     promedio,
+    macrosDia,
     diaPesado,
     masComido,
     mejores: puntuados.slice(0, 3),
