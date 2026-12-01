@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, Fragment } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Activity, BarChart3, CalendarClock, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ClipboardPaste, Copy, Flame, Images, Martini, Moon, Pencil, Plus, Share2, Trash2, UserRound, X, Zap } from "lucide-react";
+import { Activity, BarChart3, CakeSlice, CalendarClock, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ClipboardPaste, Copy, Flame, Images, Martini, Moon, Pencil, Plus, Share2, Trash2, UserRound, X, Zap } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
 import { diaCorto, fechaLocal, nombreDia, saludo, ultimosDias } from "../lib/fechas.js";
 import { calcularPlan } from "../lib/cuerpo.js";
-import { calcularRacha, sumarComidas, TIPOS, tipoInfo } from "../lib/macros.js";
+import { calcularRacha, postreDe, sumarComidas, TIPOS, tipoInfo } from "../lib/macros.js";
 import { Indicador, Anillo, Avatar, BarraMacros, Numero, vibrar } from "../componentes/Base.jsx";
 import InvitacionesComida from "../componentes/InvitacionesComida.jsx";
 import { abrirInforme, CartelInforme } from "../componentes/CartelInforme.jsx";
@@ -498,7 +498,8 @@ function TarjetaAmigo({ perfil, comidas, fotos, propio, avisar, onCargar }) {
   const porComida = orden
     .map((tipo) => ({ tipo, lista: visibles.filter((c) => c.tipo === tipo) }))
     .filter((g) => g.lista.length);
-  const fotosDelDia = porComida.flatMap((g) => g.lista).filter((c) => fotos[c.foto_path]);
+  const fotosDelDia = porComida.flatMap((g) => g.lista).filter((c) => fotos[c.foto_path] || fotos[c.postre_foto]);
+  const verFoto = (c, postre = false) => setVisor({ inicio: Math.max(0, fotosDelDia.findIndex((x) => x.id === c.id)), foto: postre ? [c.foto_path, ...(c.fotos_extra || []), c.postre_foto].filter(Boolean).length - 1 : 0 });
   const [visor, setVisor] = useState(null);
   const avance = Math.min(total.kcal / perfil.meta_calorias, 1);
   const conFoto = comidas.filter((c) => fotos[c.foto_path]).slice(0, 3);
@@ -538,10 +539,18 @@ function TarjetaAmigo({ perfil, comidas, fotos, propio, avisar, onCargar }) {
                 {porComida.map((g) => (
                   <li key={g.tipo}>
                     <span className="dia-por-comida-tipo"><IconoComida tipo={g.tipo} size={15} /> {tipoInfo(g.tipo).plural && g.lista.length > 1 ? tipoInfo(g.tipo).plural : tipoInfo(g.tipo).texto}</span>
-                    {g.lista.map((c) => (
-                      <div key={c.id} className="dia-por-comida-fila">
+                    {g.lista.map((c) => {
+                      const postre = postreDe(c);
+                      // Si el postre tiene sus alimentos, la comida muestra lo suyo sin él (el postre va abajo).
+                      const sinPostre = postre?.macros && postre.macros.kcal <= (c.calorias || 0);
+                      const m = sinPostre
+                        ? { kcal: (c.calorias || 0) - postre.macros.kcal, p: (c.proteinas || 0) - postre.macros.p, c: (c.carbohidratos || 0) - postre.macros.c, g: (c.grasas || 0) - postre.macros.g }
+                        : { kcal: c.calorias || 0, p: c.proteinas || 0, c: c.carbohidratos || 0, g: c.grasas || 0 };
+                      return (
+                      <Fragment key={c.id}>
+                      <div className="dia-por-comida-fila">
                         {fotos[c.foto_path] ? (
-                          <button type="button" className={platosCinco?.has(c.id) ? "dia-por-comida-foto plato-cinco" : "dia-por-comida-foto"} onClick={() => setVisor(Math.max(0, fotosDelDia.findIndex((x) => x.id === c.id)))} aria-label={`Ver foto: ${c.descripcion || tipoInfo(c.tipo).texto}`}>
+                          <button type="button" className={platosCinco?.has(c.id) ? "dia-por-comida-foto plato-cinco" : "dia-por-comida-foto"} onClick={() => verFoto(c)} aria-label={`Ver foto: ${c.descripcion || tipoInfo(c.tipo).texto}`}>
                             <img src={fotos[c.foto_path]} alt="" loading="lazy" />
                           </button>
                         ) : (
@@ -549,7 +558,7 @@ function TarjetaAmigo({ perfil, comidas, fotos, propio, avisar, onCargar }) {
                         )}
                         <span className="dia-por-comida-datos">
                           <strong>{c.descripcion || tipoInfo(c.tipo).texto}</strong>
-                          <small>{c.planeada ? "Planeada · " : ""}{Math.round(c.calorias || 0).toLocaleString("es-AR")} kcal · P {Math.round(c.proteinas || 0)} · C {Math.round(c.carbohidratos || 0)} · G {Math.round(c.grasas || 0)}</small>
+                          <small>{c.planeada ? "Planeada · " : ""}{Math.round(m.kcal).toLocaleString("es-AR")} kcal · P {Math.round(Math.max(0, m.p))} · C {Math.round(Math.max(0, m.c))} · G {Math.round(Math.max(0, m.g))}</small>
                         </span>
                         {/* Las tuyas se copian para pegarlas en otro día. */}
                         {/* Las tuyas se editan desde acá (cantidades, tipo, foto o borrarla). */}
@@ -574,12 +583,31 @@ function TarjetaAmigo({ perfil, comidas, fotos, propio, avisar, onCargar }) {
                           </button>
                         )}
                       </div>
-                    ))}
+                      {postre && (
+                        <div className="dia-por-comida-fila es-postre">
+                          {fotos[postre.foto] ? (
+                            <button type="button" className="dia-por-comida-foto" onClick={() => verFoto(c, true)} aria-label={`Ver foto del postre${postre.nombre ? `: ${postre.nombre}` : ""}`}>
+                              <img src={fotos[postre.foto]} alt="" loading="lazy" />
+                            </button>
+                          ) : (
+                            <span className="dia-por-comida-foto sin-foto"><CakeSlice size={20} /></span>
+                          )}
+                          <span className="dia-por-comida-datos">
+                            <strong><span className="chip-postre">Postre</span>{postre.nombre && <span className="postre-nombre"> {postre.nombre}</span>}</strong>
+                            <small>{postre.macros
+                              ? `${Math.round(postre.macros.kcal).toLocaleString("es-AR")} kcal · P ${Math.round(postre.macros.p)} · C ${Math.round(postre.macros.c)} · G ${Math.round(postre.macros.g)}`
+                              : `Con ${tipoInfo(c.tipo).texto.toLowerCase()}`}</small>
+                          </span>
+                        </div>
+                      )}
+                      </Fragment>
+                      );
+                    })}
                   </li>
                 ))}
               </ul>
               <button className="boton-texto" onClick={() => abrirPerfil(perfil.id)}><UserRound size={15} /> Ver perfil</button>
-              {visor !== null && createPortal(<Visor lista={fotosDelDia} inicio={visor} onCerrar={() => setVisor(null)} />, document.body)}
+              {visor !== null && createPortal(<Visor lista={fotosDelDia} inicio={visor.inicio} inicioFoto={visor.foto} onCerrar={() => setVisor(null)} />, document.body)}
               {noche && <CompartirInstagram abierta onCerrar={() => setNoche(null)} fiesta={fiestaParaInstagram(noche, fotos)} />}
             </div>
           </motion.div>

@@ -3414,3 +3414,8 @@ html, body { overscroll-behavior-y: none; }
 .lugar-2 .podio-escalon { height: 32px; background: linear-gradient(#e4e7eb, #c4c9cf); }
 .lugar-3 .podio-escalon { height: 24px; background: linear-gradient(#e6b088, #c98a5a); }
 .podio-nada { margin: 0 0 10px; font-size: 0.82rem; opacity: 0.7; }
+
+/* El postre en el día de cada uno: una fila más, colgada de su comida y marcada. */
+.dia-por-comida-fila.es-postre { position: relative; margin-left: 18px; padding-left: 12px; border-left: 2px dashed var(--borde, rgb(0 0 0 / 12%)); }
+.chip-postre { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 99px; background: var(--acento-suave); color: var(--sobre-acento-suave, var(--acento)); font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; vertical-align: 2px; }
+.dia-por-comida-fila.es-postre .postre-nombre { font-weight: 700; }

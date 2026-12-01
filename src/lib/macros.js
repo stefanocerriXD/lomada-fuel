@@ -63,6 +63,14 @@ export function macrosDeItem(item) {
   return { kcal: item.por100.kcal * f, p: item.por100.p * f, c: item.por100.c * f, g: item.por100.g * f };
 }
 
+// El postre de una comida (se carga dentro de la cena, el almuerzo...): si tiene, su nombre y sus macros.
+export function postreDe(c) {
+  const items = (Array.isArray(c?.alimentos) ? c.alimentos : []).filter((a) => a.postre);
+  if (!c?.postre_foto && !c?.postre_nombre && !items.length) return null;
+  const nombre = c.postre_nombre || items.map((a) => a.nombre).filter(Boolean).join(", ") || "";
+  return { nombre, macros: items.length ? sumarItems(items) : null, foto: c.postre_foto || null };
+}
+
 export function sumarItems(items) {
   return items.map(macrosDeItem).reduce((t, m) => ({ kcal: t.kcal + m.kcal, p: t.p + m.p, c: t.c + m.c, g: t.g + m.g }), VACIO);
 }
