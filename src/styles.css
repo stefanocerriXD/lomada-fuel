@@ -3430,3 +3430,31 @@ html.wrapped-abierto, html.wrapped-abierto body { background: #0b0604; }
 .wrapped-acciones { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 460px; }
 .wrapped-acciones .wrapped-botones .hp-boton { min-height: 48px; }
 .wrapped-acciones .wrapped-botones:first-child .hp-boton { flex: 1 1 auto; }
+
+/* Wrapped en iPhone: el video entra siempre en su lugar (antes se salía y tapaba la barra y los botones). */
+.wrapped-pantalla { position: relative; display: block; flex: 1 1 0; min-height: 0; width: 100%; }
+.wrapped-pantalla canvas { position: absolute; inset: 0; margin: auto; width: auto; height: auto; max-width: 100%; max-height: 100%; aspect-ratio: auto; }
+.wrapped-acciones .hp-boton.claro { background: rgb(255 255 255 / 13%); color: #fff; }
+.wrapped-acciones .hp-boton:disabled { opacity: 0.38; }
+/* El cartel del mes: Ver y Compartir abajo. */
+.cartel-wrapped .cartel-informe { position: relative; z-index: 1; }
+.cartel-wrapped-acciones { display: flex; gap: 8px; margin-top: -14px; padding: 22px 10px 10px; border-radius: 0 0 22px 22px; background: #3a1a0c; }
+.cartel-wrapped-acciones button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border-radius: 14px; background: rgb(255 255 255 / 14%); color: #fff; font-weight: 800; font-size: 0.9rem; }
+.cartel-wrapped-acciones button:last-child { background: #e8582a; }
+.wrapped-opciones { display: flex; flex-direction: column; gap: 10px; }
+
+/* Wrapped solo para mirar: sin botones abajo, el video ocupa todo. */
+.wrapped .wrapped-nota { margin-bottom: 2px; }
+.wrapped-progreso { height: 6px; border-radius: 6px; background: var(--pista, rgb(0 0 0 / 10%)); overflow: hidden; }
+.wrapped-progreso i { display: block; height: 100%; background: #e8582a; transform-origin: left; transition: transform 0.2s linear; }
+
+/* Wrapped a pantalla completa, como una historia de Instagram: el video de borde a borde y los controles encima.
+   (.wrapped se estira 80px por debajo de la pantalla para tapar la franja del iPhone; la pantalla termina antes.) */
+.wrapped { padding: 0; gap: 0; justify-content: center; }
+.wrapped-pantalla { position: absolute; top: 0; left: 0; right: 0; bottom: 80px; flex: none; width: auto; }
+.wrapped-pantalla canvas { border-radius: 0; box-shadow: none; }
+.wrapped-cabecera { position: absolute; top: 0; left: 0; right: 0; z-index: 2; max-width: none; padding: calc(env(safe-area-inset-top) + 18px) 10px 28px 16px; background: linear-gradient(rgb(0 0 0 / 55%), rgb(0 0 0 / 0%)); pointer-events: none; }
+.wrapped-cabecera button { pointer-events: auto; }
+.wrapped-avance { position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 12px; right: 12px; z-index: 3; max-width: none; width: auto; height: 3px; background: rgb(255 255 255 / 30%); }
+.wrapped-avance i { background: #fff; }
+.wrapped .wrapped-nota { position: absolute; left: 16px; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom) + 12px); z-index: 2; margin: 0; text-shadow: 0 1px 6px rgb(0 0 0 / 70%); pointer-events: none; }

@@ -4,7 +4,14 @@ const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 await ctx.route(/\/api\//, (r) => r.fulfill({ json: { disponible: false, conectado: false, resultados: [] } }));
-await ctx.addInitScript(() => localStorage.setItem("comidas-bienvenida", "vista"));
+await ctx.addInitScript(() => {
+  localStorage.setItem("comidas-bienvenida", "vista");
+  // Los primeros días del mes el video del Wrapped se arma solo y hace sus pedidos: acá se cuentan los pedidos, así que va cerrado.
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 1);
+  localStorage.setItem("lomada-wrapped-cerrado", `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+});
 const p = await ctx.newPage();
 p.on("pageerror", (e) => errores.push(e.message));
 const cdp = await ctx.newCDPSession(p);

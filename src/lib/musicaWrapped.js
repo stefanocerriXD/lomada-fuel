@@ -35,20 +35,21 @@ function sala(ctx, segundos = 2.4) {
   return buffer;
 }
 
-// Toca el tema desde ya y lo termina a los `duracion` segundos. `salidas`: a dónde va (parlante, grabación).
-export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
-  const t0 = ctx.currentTime + 0.06;
+// Toca el tema y lo termina a los `duracion` segundos. `salidas`: a dónde va (parlante, grabación).
+// `desde`: en qué segundo del tema arranca (al seguir después de frenar el video, la música sigue en su lugar).
+export function tocarMusicaWrapped(ctx, { duracion, salidas, desde = 0 }) {
+  const ahora = ctx.currentTime + 0.06;
+  const t0 = ahora - desde;
   const fin = t0 + duracion;
+  // Lo que ya pasó no se toca (si no, sonaría todo junto de golpe).
+  const yaPaso = (t) => t < ahora - 0.005;
 
   const maestro = ctx.createGain();
-  maestro.gain.setValueAtTime(0.0001, t0);
-  maestro.gain.exponentialRampToValueAtTime(0.8, t0 + 0.8);
-  maestro.gain.setValueAtTime(0.8, Math.max(t0 + 0.9, fin - 1.6));
-  maestro.gain.linearRampToValueAtTime(0.0001, fin);
-  // Para pausar sin el "click": baja en un instante y recién ahí se frena.
-  const suave = ctx.createGain();
-  maestro.connect(suave);
-  salidas.forEach((s) => suave.connect(s));
+  maestro.gain.setValueAtTime(0.0001, ahora);
+  maestro.gain.exponentialRampToValueAtTime(0.8, ahora + (desde > 0 ? 0.15 : 0.8));
+  maestro.gain.setValueAtTime(0.8, Math.max(ahora + 0.2, fin - 1.6));
+  maestro.gain.linearRampToValueAtTime(0.0001, Math.max(ahora + 0.25, fin));
+  salidas.forEach((s) => maestro.connect(s));
 
   const compresor = ctx.createDynamicsCompressor();
   compresor.threshold.value = -16;
@@ -112,6 +113,12 @@ export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
 
   // Acordes: dos sierras desafinadas por nota, con filtro.
   function acordes(desde, dura, notas, intro) {
+    if (desde + dura <= ahora) return;
+    if (desde < ahora) {
+      dura = desde + dura - ahora;
+      desde = ahora;
+      intro = false;
+    }
     const filtro = ctx.createBiquadFilter();
     filtro.type = "lowpass";
     filtro.Q.value = 0.8;
@@ -143,6 +150,7 @@ export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
   function bajo(desde, raiz) {
     BAJO.forEach((salto, i) => {
       const t = desde + i * (NEGRA / 2);
+      if (yaPaso(t)) return;
       const g = envolvente(t, 0.01, 0.34, 0.24, bomba);
       const filtro = ctx.createBiquadFilter();
       filtro.type = "lowpass";
@@ -158,6 +166,7 @@ export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
   function arpegio(desde, notas, volumen = 0.085) {
     ARPEGIO.forEach((indice, i) => {
       const t = desde + i * (NEGRA / 2);
+      if (yaPaso(t)) return;
       const g = envolvente(t, 0.006, volumen, 0.2, compresor);
       g.connect(eco);
       osc("triangle", hz(notas[indice % notas.length] + 12), t, t + 0.25).connect(g);
@@ -165,12 +174,14 @@ export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
   }
 
   function bombo(t) {
+    if (yaPaso(t)) return;
     const o = osc("sine", 160, t, t + 0.4);
     o.frequency.exponentialRampToValueAtTime(46, t + 0.11);
     o.connect(envolvente(t, 0.003, 0.95, 0.34, compresor));
   }
 
   function aplauso(t) {
+    if (yaPaso(t)) return;
     const filtro = ctx.createBiquadFilter();
     filtro.type = "bandpass";
     filtro.frequency.value = 1400;
@@ -191,6 +202,7 @@ export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
   }
 
   function platillo(t, volumen, dura) {
+    if (yaPaso(t)) return;
     const filtro = ctx.createBiquadFilter();
     filtro.type = "highpass";
     filtro.frequency.value = 7500;
@@ -199,6 +211,7 @@ export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
 
   // Un barrido de ruido que sube antes de que entre la batería.
   function barrido(desde, dura) {
+    if (yaPaso(desde)) return;
     const filtro = ctx.createBiquadFilter();
     filtro.type = "bandpass";
     filtro.Q.value = 1.4;
@@ -213,15 +226,22 @@ export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
 
   // Compases completos y, al final, el acorde abierto que suena hasta que termina el video.
   const compases = Math.max(2, Math.floor((duracion - 1.8) / COMPAS));
+  // El bombeo, solo de acá en adelante.
+  const bombear = (valor, t, rampa = false) => {
+    if (yaPaso(t)) return;
+    if (rampa) bomba.gain.linearRampToValueAtTime(valor, t);
+    else bomba.gain.setValueAtTime(valor, t);
+  };
   for (let b = 0; b < compases; b++) {
     const tb = t0 + b * COMPAS;
+    if (tb + COMPAS + 0.4 < ahora) continue;
     const acorde = ACORDES[b % ACORDES.length];
     const intro = b === 0;
     acordes(tb, COMPAS, acorde.notas, intro);
     arpegio(tb, acorde.notas, intro ? 0.05 : 0.085);
     if (intro) {
       barrido(tb + COMPAS / 2, COMPAS / 2);
-      bomba.gain.setValueAtTime(1, tb);
+      bombear(1, tb);
       continue;
     }
     bajo(tb, acorde.bajo);
@@ -229,8 +249,10 @@ export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
     for (let negra = 0; negra < 4; negra++) {
       const t = tb + negra * NEGRA;
       bombo(t);
-      bomba.gain.setValueAtTime(0.42, t);
-      bomba.gain.linearRampToValueAtTime(1, t + NEGRA * 0.55);
+      if (!yaPaso(t)) {
+        bombear(0.42, t);
+        bombear(1, t + NEGRA * 0.55, true);
+      }
       if (negra % 2 === 1) aplauso(t);
     }
     for (let semi = 0; semi < 16; semi++) {
@@ -241,51 +263,33 @@ export function tocarMusicaWrapped(ctx, { duracion, salidas }) {
     if (b === compases - 1) for (let r = 0; r < 4; r++) aplauso(tb + 3 * NEGRA + r * (NEGRA / 4));
   }
   const tFinal = t0 + compases * COMPAS;
-  bomba.gain.setValueAtTime(1, tFinal);
+  bombear(1, Math.max(tFinal, ahora));
   bombo(tFinal);
   platillo(tFinal, 0.18, 1.8);
   acordes(tFinal, Math.max(0.6, fin - tFinal), FINAL.notas, false);
   const notasFinal = FINAL.notas;
   notasFinal.forEach((n, i) => {
     const t = tFinal + i * (NEGRA / 2);
-    if (t >= fin - 0.2) return;
+    if (t >= fin - 0.2 || yaPaso(t)) return;
     const g = envolvente(t, 0.006, 0.08, 0.6, compresor);
     g.connect(eco);
     osc("triangle", hz(n + 12), t, t + 0.7).connect(g);
   });
-  const bajoFinal = envolvente(tFinal, 0.01, 0.32, Math.max(0.6, fin - tFinal), compresor);
-  osc("sine", hz(FINAL.bajo + 12), tFinal, fin + 0.1).connect(bajoFinal);
+  const inicioBajo = Math.max(tFinal, ahora);
+  if (fin - inicioBajo > 0.2) {
+    const bajoFinal = envolvente(inicioBajo, 0.01, 0.32, fin - inicioBajo, compresor);
+    osc("sine", hz(FINAL.bajo + 12), inicioBajo, fin + 0.1).connect(bajoFinal);
+  }
 
   let parado = false;
-  let frenar = null;
-  const llevar = (valor, segundos) => {
-    const ahora = ctx.currentTime;
-    suave.gain.cancelScheduledValues(ahora);
-    suave.gain.setValueAtTime(Math.max(0.0001, suave.gain.value), ahora);
-    suave.gain.linearRampToValueAtTime(valor, ahora + segundos);
-  };
   return {
-    pausar() {
-      if (ctx.state !== "running" || parado) return;
-      llevar(0.0001, 0.06);
-      clearTimeout(frenar);
-      frenar = setTimeout(() => ctx.state === "running" && ctx.suspend().catch(() => {}), 90);
-    },
-    seguir() {
-      clearTimeout(frenar);
-      if (parado) return;
-      const subir = () => llevar(1, 0.1);
-      if (ctx.state === "suspended") ctx.resume().then(subir).catch(() => {});
-      else subir();
-    },
     parar() {
       if (parado) return;
       parado = true;
-      clearTimeout(frenar);
-      if (ctx.state === "suspended") ctx.resume().catch(() => {});
-      const ahora = ctx.currentTime;
-      maestro.gain.cancelScheduledValues(ahora);
-      maestro.gain.setTargetAtTime(0.0001, ahora, 0.08);
+      // Baja en un instante (sin "click") y después se apagan todas las notas que quedaban.
+      const ya = ctx.currentTime;
+      maestro.gain.cancelScheduledValues(ya);
+      maestro.gain.setTargetAtTime(0.0001, ya, 0.03);
       setTimeout(() => {
         fuentes.forEach((f) => { try { f.stop(); } catch { /* ya terminó */ } });
         maestro.disconnect();

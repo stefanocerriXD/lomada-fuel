@@ -556,7 +556,7 @@ function Principal({ recuperando, onRecuperado }) {
       <Fiesta abierta={fiesta} onCerrar={() => setFiesta(false)} avisar={avisar} />
       <HojaFestejo />
       <InformeSemanal abiertoAlInicio={pedida === "informe"} />
-      <WrappedMes />
+      <WrappedMes abiertoAlInicio={pedida === "wrapped"} />
       <Importar
         pedido={importar}
         onCerrar={() => setImportar(null)}

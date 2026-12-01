@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Megaphone, SendHorizontal } from "lucide-react";
 import { mandarAnuncio } from "../lib/api.js";
 import { vibrar } from "./Base.jsx";
+import { mesDelWrapped } from "./CartelWrapped.jsx";
+import { nombreMes } from "../lib/wrapped.js";
 
 // Panel del dueño: una notificación a todos (los que tienen los avisos prendidos y no apagaron "Anuncios de la app").
 export const ANUNCIO_MEJORAS = {
@@ -15,13 +17,21 @@ export const ANUNCIO_HISTORIAS = {
   cuerpo: "Mirá lo que comió cada uno, comida por comida, como en Instagram. Puntuá los platos de 1 a 5 y peleá por ser el chef de la semana. Hay logros nuevos.",
   vista: "resumen",
 };
-const PLANTILLAS = [["Historias y estrellas", ANUNCIO_HISTORIAS], ["Mejoras", ANUNCIO_MEJORAS]];
-const DESTINOS = [["mejoras", "Ajustes › Mejoras"], ["resumen", "Resumen"], ["chat", "Chat del grupo"]];
+// El resumen del mes: al tocarla abre el Wrapped de cada uno (SQL 076).
+export const anuncioWrapped = () => ({
+  titulo: `Ya está tu Wrapped de ${nombreMes(mesDelWrapped())}`,
+  cuerpo: "Tus números, tus mejores platos y lo que más comiste, en un video listo para la historia de Instagram. Tocá para verlo.",
+  vista: "wrapped",
+});
+const PLANTILLAS = [["Wrapped del mes", anuncioWrapped()], ["Historias y estrellas", ANUNCIO_HISTORIAS], ["Mejoras", ANUNCIO_MEJORAS]];
+const DESTINOS = [["wrapped", "Wrapped del mes"], ["mejoras", "Ajustes › Mejoras"], ["resumen", "Resumen"], ["chat", "Chat del grupo"]];
+// La plantilla que viene elegida: la novedad del momento.
+const INICIAL = PLANTILLAS[0][1];
 
 export default function AvisoATodos() {
-  const [titulo, setTitulo] = useState(ANUNCIO_HISTORIAS.titulo);
-  const [cuerpo, setCuerpo] = useState(ANUNCIO_HISTORIAS.cuerpo);
-  const [vista, setVista] = useState(ANUNCIO_HISTORIAS.vista);
+  const [titulo, setTitulo] = useState(INICIAL.titulo);
+  const [cuerpo, setCuerpo] = useState(INICIAL.cuerpo);
+  const [vista, setVista] = useState(INICIAL.vista);
   function usar(plantilla) {
     setTitulo(plantilla.titulo);
     setCuerpo(plantilla.cuerpo);
