@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { Download, LoaderCircle, RotateCcw, Share2, Volume2, VolumeX, X } from "lucide-react";
+import { Download, Image as ImageIcon, LoaderCircle, RotateCcw, Share2, Volume2, VolumeX, X } from "lucide-react";
 import { useDatos } from "../lib/datos.jsx";
 import { armarWrapped, nombreMes } from "../lib/wrapped.js";
 import { formatoVideo, imagenWrapped, prepararWrapped, reproducirWrapped } from "../lib/videoWrapped.js";
@@ -45,6 +45,13 @@ function descargar(archivo) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+// Guardar: en iPhone el menú del celu (trae "Guardar video" / "Guardar imagen" para que vaya a Fotos); en el resto se baja.
+const esIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function guardar(archivo) {
+  if (esIphone() && puedeCompartir(archivo)) return compartir(archivo);
+  descargar(archivo);
 }
 
 async function compartir(archivo) {
@@ -107,7 +114,15 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
         nombreMarco: marco ? datosMarco(marco)?.[2] : null,
         foto: yo.foto || url(yo.foto_path),
       } : null;
-      const listo = await prepararWrapped(w, { mejores: rutas.mejores.map(url), mosaico: rutas.mosaico.map(url), perfil });
+      let listo = await prepararWrapped(w, { mejores: rutas.mejores.map(url), mosaico: rutas.mosaico.map(url), perfil });
+      // Si alguna foto no bajó: link nuevo para esas y otra vuelta.
+      const rutaDe = new Map([...rutas.mejores, ...rutas.mosaico].filter(Boolean).map((r) => [url(r), r]));
+      const fallaron = [...new Set(listo.faltan.map((u) => rutaDe.get(u)).filter(Boolean))];
+      if (vivo && fallaron.length) {
+        const nuevos = (await firmarRutas(fallaron, { forzar: true }).catch(() => null)) || {};
+        const url2 = (r) => (r ? nuevos[r] || url(r) : null);
+        listo = await prepararWrapped(w, { mejores: rutas.mejores.map(url2), mosaico: rutas.mosaico.map(url2), perfil });
+      }
       if (vivo) setArmado(listo);
     })();
     return () => { vivo = false; };
@@ -134,9 +149,12 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
     clearTimeout(sostener.current);
     sostener.current = setTimeout(() => { pausa.current = true; setEnPausa(true); }, 180);
   };
+  const musicaActual = useRef(null);
   const soltar = () => {
     clearTimeout(sostener.current);
     if (!pausa.current) return;
+    // En iPhone el audio se reactiva solo dentro del toque: acá mismo, no un instante después.
+    musicaActual.current?.seguir();
     pausa.current = false;
     setEnPausa(false);
   };
@@ -178,6 +196,7 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
         parlante.current = salida;
         destino = grabar ? audio.createMediaStreamDestination() : null;
         musica = tocarMusicaWrapped(audio, { duracion: armado.duracion + 0.5, salidas: [salida, destino].filter(Boolean) });
+        musicaActual.current = musica;
         corte.signal.addEventListener("abort", () => setTimeout(() => salida.disconnect(), 700));
       }
       reproducirWrapped(w, armado, lienzoActual, { grabar, audio: destino?.stream || null, musica, pausa, alAvanzar: setAvance, cancelar: corte.signal, velocidad })
@@ -236,15 +255,20 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
           </div>
           <div className="wrapped-avance" aria-hidden="true"><i style={{ transform: `scaleX(${avance})` }} /></div>
           {termino ? (
-            <div className="wrapped-botones">
-              {video && <button className="hp-boton wrapped-principal" onClick={() => compartir(video)} aria-label="Compartir video"><Share2 size={18} /> Compartir</button>}
-              {imagen && <button className={video ? "hp-boton claro" : "hp-boton wrapped-principal"} onClick={() => compartir(imagen)}>{video ? <Download size={18} /> : <Share2 size={18} />} {video ? "Imagen" : "Compartir imagen"}</button>}
-              <button className="hp-boton claro" onClick={() => setVuelta((v) => v + 1)} aria-label="Ver de nuevo"><RotateCcw size={18} /></button>
+            <div className="wrapped-acciones">
+              <div className="wrapped-botones">
+                <button className="hp-boton wrapped-principal" onClick={() => compartir(video || imagen)} disabled={!video && !imagen}><Share2 size={18} /> Compartir en Instagram</button>
+              </div>
+              <div className="wrapped-botones">
+                {video && <button className="hp-boton claro" onClick={() => guardar(video)}><Download size={18} /> Guardar video</button>}
+                {imagen && <button className="hp-boton claro" onClick={() => (video ? guardar(imagen) : compartir(imagen))}><ImageIcon size={18} /> Imagen</button>}
+                <button className="hp-boton claro" onClick={() => setVuelta((v) => v + 1)} aria-label="Ver de nuevo"><RotateCcw size={18} /></button>
+              </div>
             </div>
           ) : (
             <p className="wrapped-nota">{armado ? `${formatoVideo() ? "Grabando tu video mientras lo mirás" : "Mirá tu mes"} · mantené apretado para frenar` : " "}</p>
           )}
-          {termino && <p className="wrapped-nota">En Instagram elegí Historia; la música la sumás desde ahí.</p>}
+          {termino && <p className="wrapped-nota">En el menú elegí Instagram y después Historia. El video ya trae la música.</p>}
         </>
       )}
     </motion.div>

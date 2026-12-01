@@ -3426,3 +3426,7 @@ html.wrapped-abierto, html.wrapped-abierto body { background: #0b0604; }
 .wrapped-cabecera { gap: 4px; }
 .wrapped-cabecera > span { flex: 1; }
 .wrapped-pausa { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; padding: 8px 16px; border-radius: 99px; background: rgb(0 0 0 / 55%); color: #fff; font-weight: 800; font-size: 0.9rem; pointer-events: none; }
+
+.wrapped-acciones { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 460px; }
+.wrapped-acciones .wrapped-botones .hp-boton { min-height: 48px; }
+.wrapped-acciones .wrapped-botones:first-child .hp-boton { flex: 1 1 auto; }

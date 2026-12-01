@@ -100,7 +100,7 @@ await p.waitForTimeout(400);
 assert.equal(await dialogo.getByText("En pausa").count(), 0);
 assert.ok((await avance()) > frenado, "al soltar sigue");
 // Mientras graba, el lienzo se dibuja a cada cuadro: se espera mirando cada medio segundo.
-for (let n = 0; n < 60 && !(await dialogo.getByRole("button", { name: "Compartir video" }).count()); n++) await p.waitForTimeout(500);
+for (let n = 0; n < 60 && !(await dialogo.getByRole("button", { name: "Compartir en Instagram" }).count()); n++) await p.waitForTimeout(500);
 const datos = await p.evaluate(() => {
   const c = document.querySelector(".wrapped canvas");
   const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
@@ -111,11 +111,14 @@ const datos = await p.evaluate(() => {
 assert.ok(datos.claros > 20, "el lienzo tiene algo dibujado");
 // El video sale como archivo; compartir sin menú del celu lo descarga.
 await p.evaluate(() => { navigator.canShare = () => false; });
-const [bajada] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), dialogo.getByRole("button", { name: "Compartir video" }).click()]);
+const [bajada] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), dialogo.getByRole("button", { name: "Compartir en Instagram" }).click()]);
 assert.match(bajada.suggestedFilename(), /^lomada-noviembre-2026\.(mp4|webm)$/);
 // El video trae la música (pista de audio AAC u Opus adentro del archivo).
 const bytes = fs.readFileSync(await bajada.path()).toString("latin1");
 assert.ok(/mp4a|Opus|A_OPUS/.test(bytes), "el video tiene sonido");
+// Guardar video lo baja (en iPhone abre el menú, que trae "Guardar video").
+const [guardado] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), dialogo.getByRole("button", { name: "Guardar video" }).click()]);
+assert.match(guardado.suggestedFilename(), /^lomada-noviembre-2026\.(mp4|webm)$/);
 const [imagen] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), dialogo.getByRole("button", { name: "Imagen" }).click()]);
 assert.equal(imagen.suggestedFilename(), "lomada-noviembre-2026.jpg");
 await p.screenshot({ path: "capturas/wrapped.png" });

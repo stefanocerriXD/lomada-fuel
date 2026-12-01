@@ -139,6 +139,64 @@ function avatarConMarco(ctx, perfil, cx, cy, d) {
   ctx.restore();
 }
 
+// Porcentajes enteros que suman 100 (al que más le falta redondear se le suma lo que sobra).
+function repartirCien(valores) {
+  const total = valores.reduce((t, v) => t + v, 0);
+  if (!total) return valores.map(() => 0);
+  const exactos = valores.map((v) => (v / total) * 100);
+  const base = exactos.map(Math.floor);
+  let resto = 100 - base.reduce((t, v) => t + v, 0);
+  exactos.map((v, i) => [v - Math.floor(v), i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (resto > 0) { base[i] += 1; resto -= 1; } });
+  return base;
+}
+
+// La torta de los macros: se dibuja girando (`avance` de 0 a 1) y los porcentajes aparecen adentro.
+function tortaMacros(ctx, macros, porcentajes, cx, cy, r, avance, alfaTextos) {
+  if (avance <= 0) return;
+  const total = porcentajes.reduce((t, v) => t + v, 0) || 1;
+  const fin = -Math.PI / 2 + Math.PI * 2 * avance;
+  let angulo = -Math.PI / 2;
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 40;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,0.06)";
+  ctx.fill();
+  ctx.restore();
+  const centros = [];
+  macros.forEach(([, , color], i) => {
+    const barrido = (porcentajes[i] / total) * Math.PI * 2;
+    const desdeAng = angulo;
+    const hastaAng = Math.min(angulo + barrido, fin);
+    if (hastaAng > desdeAng) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, desdeAng, hastaAng);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      // Separación entre porciones, del color del fondo.
+      ctx.strokeStyle = "#120a06";
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+    centros.push([desdeAng + barrido / 2, porcentajes[i]]);
+    angulo += barrido;
+  });
+  if (alfaTextos <= 0) return;
+  centros.forEach(([medio, porcentaje]) => {
+    if (porcentaje < 4) return;
+    const x = cx + Math.cos(medio) * r * 0.62;
+    const y = cy + Math.sin(medio) * r * 0.62;
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.4)";
+    ctx.shadowBlur = 12;
+    texto(ctx, `${porcentaje}%`, x, y + 22, { tam: porcentaje < 12 ? 44 : 62, peso: 800, alinear: "center", alfa: alfaTextos });
+    ctx.restore();
+  });
+}
+
 function estrella(ctx, cx, cy, r, relleno) {
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -323,36 +381,31 @@ function armarEscenas(w, imgs) {
 
   if (w.promedio) {
     const macros = [["Proteínas", w.macrosDia?.p || 0, "#5b93ec", 4], ["Carbos", w.macrosDia?.c || 0, "#e0a72a", 4], ["Grasas", w.macrosDia?.g || 0, "#dc6bb6", 9]];
-    const mayor = Math.max(...macros.map((m) => m[1]), 1);
-    const kcalMacros = macros.reduce((t, m) => t + m[1] * m[3], 0) || 1;
+    const porcentajes = repartirCien(macros.map((m) => m[1] * m[3]));
     escenas.push({
       dura: 4.8,
       dibujar(ctx, t) {
         fondo(ctx, t + 11);
-        texto(ctx, "MI PROMEDIO POR DÍA", 110, 420, { tam: 44, peso: 800, color: ACENTO, alfa: desde(t, 0.05) });
+        texto(ctx, "MI PROMEDIO POR DÍA", W / 2, 330, { tam: 44, peso: 800, color: ACENTO, alinear: "center", alfa: desde(t, 0.05) });
         const a = desde(t, 0.25);
-        texto(ctx, miles(w.promedio * desde(t, 0.25, 1.2)), 104, 650, { tam: 190, peso: 800, color: DORADO, alfa: a, sube: 40 });
-        texto(ctx, "kcal por día", 112, 730, { tam: 44, peso: 600, color: CREMA, alfa: a, sube: 40 });
-        macros.forEach(([nombre, gramos, color, kcalPorGramo], i) => {
-          const inicio = 0.9 + i * 0.35;
-          const b = desde(t, inicio);
-          const y = 920 + i * 240;
-          texto(ctx, nombre, 110, y, { tam: 46, peso: 700, alfa: b, sube: 30 });
-          texto(ctx, `${miles(gramos * desde(t, inicio, 1))} g`, W - 110, y, { tam: 64, peso: 800, alinear: "right", alfa: b, sube: 30 });
+        texto(ctx, miles(w.promedio * desde(t, 0.25, 1.2)), W / 2, 520, { tam: 170, peso: 800, color: DORADO, alinear: "center", alfa: a, sube: 40 });
+        texto(ctx, "kcal por día", W / 2, 590, { tam: 42, peso: 600, color: CREMA, alinear: "center", alfa: a, sube: 40 });
+        tortaMacros(ctx, macros, porcentajes, W / 2, 1000, 300, desde(t, 0.8, 1.3), desde(t, 1.6));
+        // Abajo: cada macro con sus gramos por día.
+        macros.forEach(([nombre, gramos, color], i) => {
+          const b = desde(t, 1.8 + i * 0.2);
+          const x = 200 + i * 340;
           ctx.save();
           ctx.globalAlpha = b;
-          ctx.fillStyle = "rgba(255,255,255,0.12)";
-          redondeado(ctx, 110, y + 36, W - 220, 26, 13);
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(x - 70, 1418, 13, 0, Math.PI * 2);
           ctx.fill();
-          const largo = (W - 220) * (gramos / mayor) * desde(t, inicio + 0.1, 1);
-          if (largo > 26) {
-            ctx.fillStyle = color;
-            redondeado(ctx, 110, y + 36, largo, 26, 13);
-            ctx.fill();
-          }
           ctx.restore();
-          texto(ctx, `${Math.round(((gramos * kcalPorGramo) / kcalMacros) * 100)}% de las kcal`, 112, y + 112, { tam: 32, peso: 600, color: "rgba(255,255,255,0.65)", alfa: desde(t, inicio + 0.3) });
+          texto(ctx, nombre, x - 46, 1430, { tam: 36, peso: 700, alfa: b });
+          texto(ctx, `${miles(gramos)} g`, x - 82, 1510, { tam: 62, peso: 800, alfa: b, sube: 20 });
         });
+        texto(ctx, "por día", W / 2, 1600, { tam: 34, peso: 600, color: "rgba(255,255,255,0.6)", alinear: "center", alfa: desde(t, 2.4) });
         pie(ctx, desde(t, 0.6));
       },
     });
@@ -468,11 +521,28 @@ function armarEscenas(w, imgs) {
   return escenas;
 }
 
+function imagenConPermiso(url) {
+  return new Promise((ok) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    const corte = setTimeout(() => ok(null), 10000);
+    img.onload = () => { clearTimeout(corte); ok(img); };
+    img.onerror = () => { clearTimeout(corte); ok(null); };
+    img.src = url;
+  });
+}
+
 // Junta las escenas en una línea de tiempo: cada una entra con un fundido corto sobre la anterior.
 export async function prepararWrapped(w, urls) {
   await Promise.all(["600", "700", "800"].map((p) => document.fonts?.load?.(`${p} 40px Poppins`)).filter(Boolean)).catch(() => {});
-  // Si una foto no baja, se intenta una vez más.
-  const una = async (u) => (u ? (await cargarFoto(u)) || cargarFoto(u) : null);
+  // Si una foto no baja como archivo, se carga como imagen (con permiso para dibujarla); las que fallan se avisan.
+  const faltan = [];
+  const una = async (u) => {
+    if (!u) return null;
+    const img = (await cargarFoto(u)) || (await imagenConPermiso(u));
+    if (!img) faltan.push(u);
+    return img;
+  };
   const cargar = (lista) => Promise.all(lista.map(una));
   const [mejores, mosaico, fotoPerfil] = await Promise.all([cargar(urls.mejores || []), cargar(urls.mosaico || []), una(urls.perfil?.foto)]);
   const imgs = { mejores, mosaico: mosaico.filter(Boolean), perfil: urls.perfil ? { ...urls.perfil, img: fotoPerfil } : null };
@@ -499,7 +569,7 @@ export async function prepararWrapped(w, urls) {
       inicio += e.dura;
     }
   }
-  return { duracion, dibujar, escenas: escenas.length };
+  return { duracion, dibujar, escenas: escenas.length, faltan };
 }
 
 // El formato de video que graba este celu: mp4 primero (Instagram lo toma siempre), si no webm.

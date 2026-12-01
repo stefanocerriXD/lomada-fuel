@@ -85,13 +85,14 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     return mapa;
   }, []);
 
-  const firmarRutas = useCallback(async (todas) => {
+  const firmarRutas = useCallback(async (todas, { forzar = false } = {}) => {
     // Solo se firma lo nuevo o lo vencido: firmar de nuevo cambia el link y la foto parpadea.
+    // Con `forzar` (una foto que no bajó) se pide un link nuevo sí o sí.
     const ahora = Date.now();
-    const rutas = [...new Set(todas.filter(Boolean))].filter((r) => !(ahora - firmas.current[r] < RENOVAR_FOTOS_MS));
+    const rutas = [...new Set(todas.filter(Boolean))].filter((r) => forzar || !(ahora - firmas.current[r] < RENOVAR_FOTOS_MS));
     if (!rutas.length) return {};
     // Las que ya están guardadas en el celu abren al instante y no se piden de nuevo.
-    const locales = await fotosGuardadas(rutas);
+    const locales = forzar ? {} : await fotosGuardadas(rutas);
     Object.keys(locales).forEach((r) => { firmas.current[r] = Infinity; });
     const faltan = rutas.filter((r) => !locales[r]);
     const { data } = faltan.length ? await supabase.storage.from("fotos").createSignedUrls(faltan, 3600) : { data: [] };
