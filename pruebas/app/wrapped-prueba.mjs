@@ -51,7 +51,7 @@ assert.deepEqual(w.macrosDia, { p: 30, c: 60, g: 20 }, "promedio de macros por d
 // En la app: el 1 de diciembre aparece el cartel con noviembre; se ve, se graba y se comparte.
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
-async function abrir(fecha, flags = {}) {
+async function abrir(fecha, flags = {}, ruta = "/") {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, timezoneId: "America/Argentina/Buenos_Aires" });
   await ctx.route(/\/api\//, (r) => r.fulfill({ json: { disponible: false, conectado: false, resultados: [] } }));
   await ctx.addInitScript(({ destino, flags }) => {
@@ -68,7 +68,7 @@ async function abrir(fecha, flags = {}) {
   }, { destino: fecha, flags });
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errores.push(e.message));
-  await p.goto("http://localhost:5199/");
+  await p.goto(`http://localhost:5199${ruta}`);
   await p.waitForTimeout(1500);
   return { ctx, p };
 }
@@ -96,11 +96,15 @@ const frenado = await avance();
 await p.waitForTimeout(700);
 assert.equal(await avance(), frenado, "en pausa no avanza");
 await p.mouse.up();
-await p.waitForTimeout(400);
+for (let n = 0; n < 30 && (await avance()) <= frenado; n++) await p.waitForTimeout(100);
 assert.equal(await dialogo.getByText("En pausa").count(), 0);
 assert.ok((await avance()) > frenado, "al soltar sigue");
 // Mientras graba, el lienzo se dibuja a cada cuadro: se espera mirando cada medio segundo.
-for (let n = 0; n < 60 && !(await dialogo.getByRole("button", { name: "Compartir en Instagram" }).count()); n++) await p.waitForTimeout(500);
+// La barra de compartir está desde el principio: mientras graba, el botón dice "Preparando el video" y no se puede tocar.
+const compartirIg = dialogo.getByRole("button", { name: "Compartir en Instagram" });
+assert.equal(await compartirIg.count(), 1);
+for (let n = 0; n < 60 && !(await compartirIg.isEnabled()); n++) await p.waitForTimeout(500);
+assert.equal(await dialogo.getByRole("button", { name: "Guardar video" }).isEnabled(), true);
 const datos = await p.evaluate(() => {
   const c = document.querySelector(".wrapped canvas");
   const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
@@ -141,6 +145,11 @@ assert.equal(await p.getByRole("button", { name: /Ver tu resumen de/ }).count(),
 await p.getByRole("button", { name: "Perfil", exact: true }).first().click();
 await p.getByRole("button", { name: "Tu mes" }).click();
 await p.getByRole("dialog", { name: "Tu resumen de diciembre" }).waitFor({ timeout: 8000 });
+await ctx.close();
+
+// Desde el aviso del mes (?vista=wrapped) se abre solo, con el mes anterior.
+({ ctx, p } = await abrir("2026-12-02T10:00:00-03:00", { __wrappedVelocidad: 8 }, "/?vista=wrapped"));
+await p.getByRole("dialog", { name: "Tu resumen de noviembre" }).waitFor({ timeout: 8000 });
 await ctx.close();
 
 await b.close();

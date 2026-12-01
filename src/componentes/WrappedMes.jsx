@@ -10,13 +10,14 @@ import { formatoVideo, imagenWrapped, prepararWrapped, reproducirWrapped } from 
 import { tocarMusicaWrapped } from "../lib/musicaWrapped.js";
 import { audioMusica, sonidosPrendidos } from "../lib/sonidos.js";
 import { datosMarco, FORMAS_MARCO, HUECO_MARCO, marcoDe, vibrar } from "./Base.jsx";
-import { EVENTO_WRAPPED } from "./CartelWrapped.jsx";
+import { EVENTO_WRAPPED, mesDelWrapped } from "./CartelWrapped.jsx";
 
 const ANCHO_VIDEO = 720;
 const ALTO_VIDEO = 1280;
 
-export default function WrappedMes() {
-  const [mes, setMes] = useState(null);
+export default function WrappedMes({ abiertoAlInicio = false }) {
+  // Desde el aviso del mes (?vista=wrapped) se abre solo.
+  const [mes, setMes] = useState(() => (abiertoAlInicio ? mesDelWrapped() : null));
   useEffect(() => {
     const abrir = (e) => setMes(e.detail?.mes || null);
     window.addEventListener(EVENTO_WRAPPED, abrir);
@@ -221,6 +222,7 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
   }, [onCerrar]);
 
   const nombre = nombreMes(mes);
+  const grabaVideo = Boolean(formatoVideo());
   return (
     <motion.div
       className="wrapped"
@@ -254,21 +256,20 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
             {enPausa && <p className="wrapped-pausa" aria-live="polite">En pausa</p>}
           </div>
           <div className="wrapped-avance" aria-hidden="true"><i style={{ transform: `scaleX(${avance})` }} /></div>
-          {termino ? (
-            <div className="wrapped-acciones">
-              <div className="wrapped-botones">
-                <button className="hp-boton wrapped-principal" onClick={() => compartir(video || imagen)} disabled={!video && !imagen}><Share2 size={18} /> Compartir en Instagram</button>
-              </div>
-              <div className="wrapped-botones">
-                {video && <button className="hp-boton claro" onClick={() => guardar(video)}><Download size={18} /> Guardar video</button>}
-                {imagen && <button className="hp-boton claro" onClick={() => (video ? guardar(imagen) : compartir(imagen))}><ImageIcon size={18} /> Imagen</button>}
-                <button className="hp-boton claro" onClick={() => setVuelta((v) => v + 1)} aria-label="Ver de nuevo"><RotateCcw size={18} /></button>
-              </div>
+          {/* Siempre a mano: mientras se graba dice "Preparando el video" y la imagen ya se puede compartir. */}
+          <div className="wrapped-acciones">
+            <div className="wrapped-botones">
+              <button className="hp-boton wrapped-principal" aria-label="Compartir en Instagram" onClick={() => compartir(video || imagen)} disabled={!(video || ((termino || !grabaVideo) && imagen))}>
+                {video || termino || !grabaVideo ? <><Share2 size={18} /> Compartir en Instagram</> : <><LoaderCircle size={18} className="girando" /> Preparando el video…</>}
+              </button>
             </div>
-          ) : (
-            <p className="wrapped-nota">{armado ? `${formatoVideo() ? "Grabando tu video mientras lo mirás" : "Mirá tu mes"} · mantené apretado para frenar` : " "}</p>
-          )}
-          {termino && <p className="wrapped-nota">En el menú elegí Instagram y después Historia. El video ya trae la música.</p>}
+            <div className="wrapped-botones">
+              <button className="hp-boton claro" onClick={() => guardar(video)} disabled={!video}><Download size={18} /> Guardar video</button>
+              <button className="hp-boton claro" onClick={() => (video ? guardar(imagen) : compartir(imagen))} disabled={!imagen}><ImageIcon size={18} /> Imagen</button>
+              <button className="hp-boton claro" onClick={() => setVuelta((v) => v + 1)} disabled={!termino} aria-label="Ver de nuevo"><RotateCcw size={18} /></button>
+            </div>
+          </div>
+          <p className="wrapped-nota">{termino ? "En el menú elegí Instagram y después Historia. El video ya trae la música." : armado ? "Mantené apretado para frenar · el video queda listo al terminar" : " "}</p>
         </>
       )}
     </motion.div>

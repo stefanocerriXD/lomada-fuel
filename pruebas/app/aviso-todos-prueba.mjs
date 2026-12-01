@@ -36,8 +36,9 @@ if (await p.getByRole("button", { name: "Volver a ajustes" }).count()) await p.g
 await p.locator(".menu-ajustes button", { hasText: "Panel del dueño" }).click();
 const aviso = p.locator(".aviso-todos");
 await aviso.waitFor();
-// Viene elegida la novedad del momento; la de mejoras queda como plantilla.
-assert.match(await aviso.locator(".noti-previa").innerText(), /Lomada Fuel[\s\S]*historias del día[\s\S]*chef de la semana/i);
+// Viene elegida la novedad del momento (el Wrapped del mes, que abre el Wrapped); las otras quedan como plantillas.
+assert.match(await aviso.locator(".noti-previa").innerText(), /Lomada Fuel[\s\S]*Ya está tu Wrapped de [a-z]+[\s\S]*historia de Instagram/i);
+assert.equal(await aviso.locator("select").inputValue(), "wrapped");
 await aviso.getByRole("button", { name: "Mejoras", exact: true }).click();
 assert.match(await aviso.locator(".noti-previa").innerText(), /¿Qué le mejorarías a Lomada Fuel\?[\s\S]*equipo de IT/i);
 await aviso.getByRole("button", { name: "Historias y estrellas" }).click();
@@ -47,7 +48,7 @@ assert.equal(pedidos.filter((x) => x.cuerpo.tipo === "anuncio").length, 0, "el p
 await aviso.getByRole("button", { name: /Tocá de nuevo/ }).click();
 await aviso.locator(".aviso-todos-ok").waitFor();
 const anuncio = pedidos.find((x) => x.cuerpo.tipo === "anuncio").cuerpo;
-assert.equal(anuncio.vista, "resumen", "viene elegida la novedad del momento");
+assert.equal(anuncio.vista, "resumen", "la plantilla elegida manda su destino");
 assert.match(anuncio.titulo, /historias del día/);
 assert.match(await aviso.locator(".aviso-todos-ok").innerText(), /Mandado a 7 celulares/);
 await ctx.close();

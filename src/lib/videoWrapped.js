@@ -579,7 +579,11 @@ export function reproducirWrapped(w, armado, lienzo, { grabar = true, audio = nu
     ctx.setTransform(escala, 0, 0, escala, 0, 0);
     armado.dibujar(ctx, t);
   };
-  return new Promise((ok, mal) => {
+  return new Promise((resolver, rechazar) => {
+    // Una sola respuesta (el control de abajo puede llegar antes que el grabador).
+    let respondida = false;
+    const ok = (v) => { if (!respondida) { respondida = true; resolver(v); } };
+    const mal = (e) => { if (!respondida) { respondida = true; rechazar(e); } };
     let grabador = null;
     let tipo = null;
     const partes = [];
@@ -648,8 +652,11 @@ export function reproducirWrapped(w, armado, lienzo, { grabar = true, audio = nu
       alAvanzar?.(Math.min(1, t / total));
       if (t >= total) {
         terminarMusica();
-        if (grabador) setTimeout(() => grabador.state !== "inactive" && grabador.stop(), 120);
-        else ok(null);
+        if (grabador) {
+          setTimeout(() => grabador.state !== "inactive" && grabador.stop(), 120);
+          // Si el celu no termina de armar el video, se sigue sin él (queda la imagen).
+          setTimeout(() => ok(null), 6000);
+        } else ok(null);
         return;
       }
       cuadro = requestAnimationFrame(paso);

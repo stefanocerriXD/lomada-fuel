@@ -1783,3 +1783,20 @@ console.log("backup: pruebas pasadas");
   await db.query("delete from comidas where id = any($1)", [[conFoto, otra]]);
   console.log("075: pruebas pasadas");
 }
+
+// ===== 076: el aviso a todos puede abrir el Wrapped =====
+{
+  // El aviso a todos (058) no estaba en la cadena: va antes.
+  await db.exec(fs.readFileSync(raiz + "058_avisos_a_todos.sql", "utf8"));
+  const s076 = fs.readFileSync(raiz + "076_aviso_abre_el_wrapped.sql", "utf8");
+  assert.ok(/^[\x01-\x7f]*$/.test(s076), "076 en ASCII");
+  console.log((await db.exec(s076)).at(-1).rows[0].resultado);
+  await db.exec(s076);
+  await db.query("delete from anuncios");
+  const aviso = (await rol(U[0], () => uno("select public.aviso_anuncio('Ya esta tu Wrapped', 'Tus numeros del mes', 'wrapped') a"))).a;
+  assert.equal(aviso.vista, "wrapped");
+  await db.query("delete from anuncios");
+  await assert.rejects(rol(U[0], () => db.query("select public.aviso_anuncio('Titulo', 'Cuerpo', 'cualquiera')")), /texto_invalido/);
+  await assert.rejects(rol(U[1], () => db.query("select public.aviso_anuncio('Titulo', 'Cuerpo', 'wrapped')")), /no_sos_dueno/);
+  console.log("076: pruebas pasadas");
+}
