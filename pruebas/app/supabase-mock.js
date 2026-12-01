@@ -66,6 +66,8 @@ db.comidas.find((x) => x.id === "c3").alimentos = [
   { nombre: "Cerveza", fuente: "importado", medida: "1 lata", kcal: 170, p: 6, c: 20, g: 5, estimado: true },
 ];
 db.mensajes.push({ id: "bot1", usuario_id: null, bot_semana: hoy(9), creado_en: ts(0, 9), texto: "🏆 Premios de la semana (26/10 al 01/11)\n\n🍽️ Más comió: Tobi, 18.400 kcal\n💪 Más proteína: Nahuel, 820 g\n📅 Más constante: Juan, 7 de 7 días\n📸 Más comidas subidas: Steve, 21" });
+// El resumen de la semana con podios (SQL 075).
+if (window.__podio) db.mensajes.push({ id: "bot2", usuario_id: null, bot_semana: hoy(14), creado_en: ts(0, 11), texto: "Resumen de la semana (23/11 al 29/11)\nEntre todos: 34 comidas y 20 fotos\n\nMejores puntuados\n1. Juan, 4,8 (6 votos)\n2. Steve, 4,5 (4 votos)\n3. Nahuel, 3,9 (1 voto)\n\nProteína\n1. Nahuel, 820 g\n2. Steve, 700 g\n3. Juan, 512 g\n\nMás comió\n1. Tobi, 18.400 kcal\n2. Nahuel, 16.100 kcal" });
 db.favoritas = [{ id: "fav1", usuario_id: "u1", nombre: "Tostadas con palta", creado_en: ts(3, 9), alimentos: [{ nombre: "Palta", fuente: "tipico", gramos: 100, por100: { kcal: 160, p: 2, c: 8.5, g: 15 } }] }];
 db.comentarios = [{ id: "k1", comida_id: "c3", usuario_id: "u3", texto: "Esa pizza no se comparte", creado_en: ts(0, 13) }];
 db.agua = [{ usuario_id: "u1", fecha: hoy(0), ml: 1250 }, { usuario_id: "u3", fecha: hoy(0), ml: 2000 }];

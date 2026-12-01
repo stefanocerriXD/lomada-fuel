@@ -400,14 +400,20 @@ function Principal({ recuperando, onRecuperado }) {
       salida = setTimeout(() => {
         delete raiz.dataset.teclado;
         medir();
+        // El teclado tarda en irse del todo: se mide de nuevo cuando terminó.
+        setTimeout(medir, 400);
+        setTimeout(medir, 1000);
       }, 200);
     };
+    const alVolver = () => document.visibilityState === "visible" && setTimeout(medir, 300);
     medir();
     visor?.addEventListener("resize", medir);
     visor?.addEventListener("scroll", medir);
     document.addEventListener("focusin", alEnfocar);
     document.addEventListener("focusout", alSalir);
+    document.addEventListener("visibilitychange", alVolver);
     return () => {
+      document.removeEventListener("visibilitychange", alVolver);
       clearTimeout(salida);
       visor?.removeEventListener("resize", medir);
       visor?.removeEventListener("scroll", medir);

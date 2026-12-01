@@ -535,7 +535,8 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
 .contenido-chat { padding-bottom: 0; }
 .contenido { overflow-x: clip; }
 .grupo, .grupo-contenido { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
-.grupo-chat { gap: 8px; height: calc(var(--alto-visible, 100dvh) - 78px - env(safe-area-inset-top)); padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+/* Sin teclado, el alto de la pantalla: el alto visible que informa el celu a veces queda viejo (más chico) al cerrar el teclado y dejaba un hueco abajo. */
+.grupo-chat { gap: 8px; height: calc(100dvh - 78px - env(safe-area-inset-top)); padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
 :root[data-teclado="si"] .grupo-chat { padding-bottom: 10px; }
 .grupo-chat .grupo-contenido { flex: 1; min-height: 0; }
 .chat { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; }
@@ -3388,3 +3389,28 @@ html, body { overscroll-behavior-y: none; }
 .registro-agua.angosta .registro-texto small { white-space: nowrap; }
 .registro-agua.angosta .registro-agua-botones { gap: 4px; }
 .registro-agua.angosta .registro-agua-botones .boton-icono { width: 30px; height: 30px; min-height: 30px; }
+
+/* ---------- Podios de la semana (el resumen del bot en el chat) ---------- */
+.podio-semana { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 440px; align-self: center; margin: 10px 0; padding: 14px; border-radius: 22px; background: linear-gradient(160deg, var(--acento-suave), var(--superficie) 70%); color: var(--tinta); box-shadow: 0 6px 22px rgb(0 0 0 / 8%); }
+.podio-cabeza { display: flex; align-items: center; gap: 10px; }
+.podio-cabeza > span:nth-child(2) { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; }
+.podio-cabeza small { font-size: 0.72rem; font-weight: 700; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.05em; }
+.podio-cabeza strong { font-family: var(--titulo); font-size: 1.12rem; font-weight: 800; }
+.podio-trofeo { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 12px; background: #e9b949; color: #3b2a08; }
+.podio-fechas { flex: none; padding: 4px 10px; border-radius: 99px; background: var(--superficie); font-size: 0.75rem; font-weight: 700; }
+.podio-grupo { margin: 0; font-size: 0.85rem; opacity: 0.8; }
+.podio-seccion { padding: 10px 10px 0; border-radius: 16px; background: var(--superficie); overflow: hidden; }
+.podio-seccion h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 0.86rem; font-weight: 800; }
+.podio-escalones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.podio-lugar { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; text-align: center; }
+.podio-corona { color: #d9a520; margin-bottom: -2px; }
+.podio-nombre { max-width: 100%; margin-top: 3px; overflow: hidden; font-size: 0.8rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.podio-lugar.yo .podio-nombre { color: var(--acento); }
+.podio-valor { display: inline-flex; align-items: center; gap: 3px; font-size: 0.76rem; font-weight: 700; white-space: nowrap; }
+.podio-valor svg { color: #d9a520; }
+.podio-detalle { font-size: 0.68rem; opacity: 0.65; white-space: nowrap; }
+.podio-escalon { display: grid; place-items: center; width: 100%; margin-top: 5px; border-radius: 10px 10px 0 0; font-family: var(--titulo); font-weight: 800; color: #241a12; }
+.lugar-1 .podio-escalon { height: 46px; background: linear-gradient(#f3cd62, #e0a930); font-size: 1.2rem; }
+.lugar-2 .podio-escalon { height: 32px; background: linear-gradient(#e4e7eb, #c4c9cf); }
+.lugar-3 .podio-escalon { height: 24px; background: linear-gradient(#e6b088, #c98a5a); }
+.podio-nada { margin: 0 0 10px; font-size: 0.82rem; opacity: 0.7; }
