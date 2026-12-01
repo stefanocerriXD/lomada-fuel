@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { Download, LoaderCircle, RotateCcw, Share2, X } from "lucide-react";
+import { Download, LoaderCircle, RotateCcw, Share2, Volume2, VolumeX, X } from "lucide-react";
 import { useDatos } from "../lib/datos.jsx";
 import { armarWrapped } from "../lib/wrapped.js";
-import { formatoVideo, grabarWrapped, imagenWrapped, prepararWrapped } from "../lib/videoWrapped.js";
-import { musiquita } from "../lib/sonidos.js";
+import { formatoVideo, imagenWrapped, prepararWrapped, reproducirWrapped } from "../lib/videoWrapped.js";
+import { tocarMusicaWrapped } from "../lib/musicaWrapped.js";
+import { audioMusica, sonidosPrendidos } from "../lib/sonidos.js";
 import { vibrar } from "./Base.jsx";
 import { EVENTO_WRAPPED } from "./CartelWrapped.jsx";
 
@@ -104,33 +105,59 @@ function Presentacion({ mes, onCerrar }) {
     imagenWrapped(w, armado).then(setImagen).catch(() => {});
   }, [armado]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Manteniendo el dedo se frena (el video, la grabación y la música).
+  const pausa = useRef(false);
+  const [enPausa, setEnPausa] = useState(false);
+  const sostener = useRef(null);
+  const apretar = () => {
+    if (termino || !armado) return;
+    clearTimeout(sostener.current);
+    sostener.current = setTimeout(() => { pausa.current = true; setEnPausa(true); }, 180);
+  };
+  const soltar = () => {
+    clearTimeout(sostener.current);
+    if (!pausa.current) return;
+    pausa.current = false;
+    setEnPausa(false);
+  };
+
+  // La música: siempre va al video; por el parlante, si el sonido está prendido (se cambia con el botón de arriba).
+  const [conSonido, setConSonido] = useState(sonidosPrendidos);
+  const conSonidoRef = useRef(conSonido);
+  conSonidoRef.current = conSonido;
+  const parlante = useRef(null);
+  function alternarSonido() {
+    const nuevo = !conSonido;
+    setConSonido(nuevo);
+    vibrar(6);
+    const p = parlante.current;
+    if (p) p.gain.setTargetAtTime(nuevo ? 1 : 0, p.context.currentTime, 0.05);
+  }
+
   useEffect(() => {
     if (!armado || !lienzo.current) return undefined;
-    musiquita();
     setTermino(false);
     setAvance(0);
+    pausa.current = false;
+    setEnPausa(false);
     const corte = new AbortController();
     const velocidad = window.__wrappedVelocidad || 1;
-    if (formatoVideo()) {
-      grabarWrapped(w, armado, lienzo.current, { alAvanzar: setAvance, cancelar: corte.signal, velocidad })
-        .then((archivo) => { setVideo(archivo); setTermino(true); vibrar(12); })
-        .catch((e) => { if (e?.name !== "AbortError") setTermino(true); });
-    } else {
-      // Sin video: se ve igual la animación y se comparte la imagen.
-      const ctx = lienzo.current.getContext("2d");
-      ctx.setTransform(ANCHO_VIDEO / 1080, 0, 0, ANCHO_VIDEO / 1080, 0, 0);
-      const inicio = performance.now();
-      let cuadro;
-      const paso = (ahora) => {
-        const t = ((ahora - inicio) / 1000) * velocidad;
-        armado.dibujar(ctx, Math.min(t, armado.duracion));
-        setAvance(Math.min(1, t / armado.duracion));
-        if (t >= armado.duracion) return setTermino(true);
-        cuadro = requestAnimationFrame(paso);
-      };
-      cuadro = requestAnimationFrame(paso);
-      corte.signal.addEventListener("abort", () => cancelAnimationFrame(cuadro));
+    const grabar = Boolean(formatoVideo());
+    const audio = audioMusica();
+    let musica = null;
+    let destino = null;
+    if (audio?.state === "running") {
+      const salida = audio.createGain();
+      salida.gain.value = conSonidoRef.current ? 1 : 0;
+      salida.connect(audio.destination);
+      parlante.current = salida;
+      destino = grabar ? audio.createMediaStreamDestination() : null;
+      musica = tocarMusicaWrapped(audio, { duracion: armado.duracion + 0.5, salidas: [salida, destino].filter(Boolean) });
+      corte.signal.addEventListener("abort", () => setTimeout(() => salida.disconnect(), 700));
     }
+    reproducirWrapped(w, armado, lienzo.current, { grabar, audio: destino?.stream || null, musica, pausa, alAvanzar: setAvance, cancelar: corte.signal, velocidad })
+      .then((archivo) => { if (archivo) setVideo(archivo); setTermino(true); vibrar(12); })
+      .catch((e) => { if (e?.name !== "AbortError") setTermino(true); });
     return () => corte.abort();
   }, [armado, vuelta]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -139,7 +166,13 @@ function Presentacion({ mes, onCerrar }) {
     window.addEventListener("keydown", tecla);
     const antes = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", tecla); document.body.style.overflow = antes; };
+    // Fondo oscuro también detrás: que no asome nada claro abajo (la barra del iPhone).
+    document.documentElement.classList.add("wrapped-abierto");
+    return () => {
+      window.removeEventListener("keydown", tecla);
+      document.body.style.overflow = antes;
+      document.documentElement.classList.remove("wrapped-abierto");
+    };
   }, [onCerrar]);
 
   const nombre = w?.nombre || "";
@@ -149,13 +182,14 @@ function Presentacion({ mes, onCerrar }) {
       role="dialog"
       aria-modal="true"
       aria-label={`Tu resumen de ${nombre}`}
-      initial={{ opacity: 0, scale: 0.94 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.95 }}
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 30 }}
       transition={{ type: "spring", stiffness: 260, damping: 28 }}
     >
       <header className="wrapped-cabecera">
         <span><small>Resumen del mes</small><strong>Tu {nombre}</strong></span>
+        <button className="historia-cerrar" onClick={alternarSonido} aria-label={conSonido ? "Silenciar la música" : "Escuchar la música"} aria-pressed={!conSonido}>{conSonido ? <Volume2 size={21} /> : <VolumeX size={21} />}</button>
         <button className="historia-cerrar" onClick={onCerrar} aria-label="Cerrar el resumen del mes"><X size={22} /></button>
       </header>
 
@@ -169,9 +203,10 @@ function Presentacion({ mes, onCerrar }) {
         </div>
       ) : (
         <>
-          <div className="wrapped-pantalla">
+          <div className="wrapped-pantalla" onPointerDown={apretar} onPointerUp={soltar} onPointerCancel={soltar} onPointerLeave={soltar} onContextMenu={(e) => e.preventDefault()}>
             <canvas ref={lienzo} width={ANCHO_VIDEO} height={ALTO_VIDEO} className={armado ? "" : "esperando"} aria-label={`Video de tu ${nombre}`} />
             {!armado && <p className="wrapped-cargando sobre"><LoaderCircle size={22} className="girando" /> Juntando tus fotos…</p>}
+            {enPausa && <p className="wrapped-pausa" aria-live="polite">En pausa</p>}
           </div>
           <div className="wrapped-avance" aria-hidden="true"><i style={{ transform: `scaleX(${avance})` }} /></div>
           {termino ? (
@@ -181,7 +216,7 @@ function Presentacion({ mes, onCerrar }) {
               <button className="hp-boton claro" onClick={() => setVuelta((v) => v + 1)} aria-label="Ver de nuevo"><RotateCcw size={18} /></button>
             </div>
           ) : (
-            <p className="wrapped-nota">{armado ? (formatoVideo() ? "Grabando tu video mientras lo mirás…" : "Mirá tu mes…") : " "}</p>
+            <p className="wrapped-nota">{armado ? `${formatoVideo() ? "Grabando tu video mientras lo mirás" : "Mirá tu mes"} · mantené apretado para frenar` : " "}</p>
           )}
           {termino && <p className="wrapped-nota">En Instagram elegí Historia; la música la sumás desde ahí.</p>}
         </>

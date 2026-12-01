@@ -3419,3 +3419,10 @@ html, body { overscroll-behavior-y: none; }
 .dia-por-comida-fila.es-postre { position: relative; margin-left: 18px; padding-left: 12px; border-left: 2px dashed var(--borde, rgb(0 0 0 / 12%)); }
 .chip-postre { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 99px; background: var(--acento-suave); color: var(--sobre-acento-suave, var(--acento)); font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; vertical-align: 2px; }
 .dia-por-comida-fila.es-postre .postre-nombre { font-weight: 700; }
+
+/* Wrapped: con el dedo apretado se frena; el fondo oscuro tapa todo (también la franja de abajo del iPhone). */
+html.wrapped-abierto, html.wrapped-abierto body { background: #0b0604; }
+.wrapped { bottom: -80px; padding-bottom: calc(94px + env(safe-area-inset-bottom)); -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.wrapped-cabecera { gap: 4px; }
+.wrapped-cabecera > span { flex: 1; }
+.wrapped-pausa { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; padding: 8px 16px; border-radius: 99px; background: rgb(0 0 0 / 55%); color: #fff; font-weight: 800; font-size: 0.9rem; pointer-events: none; }

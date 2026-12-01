@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { chromium } from "playwright-core";
 
 // Las cuentas del mes (sin navegador).
@@ -78,6 +79,25 @@ await cartel.waitFor({ timeout: 8000 });
 await cartel.click();
 const dialogo = p.getByRole("dialog", { name: "Tu resumen de noviembre" });
 await dialogo.waitFor({ timeout: 8000 });
+// La música se silencia y se vuelve a prender con el parlante de arriba.
+await dialogo.getByRole("button", { name: "Silenciar la música" }).click();
+assert.equal(await dialogo.getByRole("button", { name: "Escuchar la música" }).getAttribute("aria-pressed"), "true");
+await dialogo.getByRole("button", { name: "Escuchar la música" }).click();
+// Manteniendo el dedo se frena: dice "En pausa" y la barra no avanza; al soltar sigue.
+const avance = () => p.evaluate(() => Number((document.querySelector(".wrapped-avance i")?.style.transform.match(/scaleX\(([\d.e-]+)\)/) || [0, 0])[1]));
+for (let n = 0; n < 40 && (await avance()) < 0.05; n++) await p.waitForTimeout(100);
+const caja = await dialogo.locator(".wrapped-pantalla canvas").boundingBox();
+await p.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
+await p.mouse.down();
+await p.waitForTimeout(500);
+assert.equal(await dialogo.getByText("En pausa").count(), 1);
+const frenado = await avance();
+await p.waitForTimeout(700);
+assert.equal(await avance(), frenado, "en pausa no avanza");
+await p.mouse.up();
+await p.waitForTimeout(400);
+assert.equal(await dialogo.getByText("En pausa").count(), 0);
+assert.ok((await avance()) > frenado, "al soltar sigue");
 // Mientras graba, el lienzo se dibuja a cada cuadro: se espera mirando cada medio segundo.
 for (let n = 0; n < 60 && !(await dialogo.getByRole("button", { name: "Compartir video" }).count()); n++) await p.waitForTimeout(500);
 const datos = await p.evaluate(() => {
@@ -92,6 +112,9 @@ assert.ok(datos.claros > 20, "el lienzo tiene algo dibujado");
 await p.evaluate(() => { navigator.canShare = () => false; });
 const [bajada] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), dialogo.getByRole("button", { name: "Compartir video" }).click()]);
 assert.match(bajada.suggestedFilename(), /^lomada-noviembre-2026\.(mp4|webm)$/);
+// El video trae la música (pista de audio AAC u Opus adentro del archivo).
+const bytes = fs.readFileSync(await bajada.path()).toString("latin1");
+assert.ok(/mp4a|Opus|A_OPUS/.test(bytes), "el video tiene sonido");
 const [imagen] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), dialogo.getByRole("button", { name: "Imagen" }).click()]);
 assert.equal(imagen.suggestedFilename(), "lomada-noviembre-2026.jpg");
 await p.screenshot({ path: "capturas/wrapped.png" });

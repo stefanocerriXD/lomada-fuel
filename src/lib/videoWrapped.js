@@ -91,23 +91,6 @@ function pie(ctx, alfa = 1) {
   ctx.restore();
 }
 
-function etiqueta(ctx, str, x, y, alfa = 1, color = ACENTO) {
-  if (alfa <= 0) return;
-  ctx.save();
-  ctx.globalAlpha *= alfa;
-  ctx.font = "800 26px Poppins, sans-serif";
-  const ancho = ctx.measureText(str).width + 52;
-  const x0 = x - ancho / 2;
-  ctx.fillStyle = color;
-  redondeado(ctx, x0, y, ancho, 56, 28);
-  ctx.fill();
-  ctx.fillStyle = "#fff";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(str, x, y + 29);
-  ctx.restore();
-}
-
 function fotoRedonda(ctx, img, x, y, w, h, r, zoom = 1) {
   ctx.save();
   redondeado(ctx, x, y, w, h, r);
@@ -172,35 +155,12 @@ function armarEscenas(w, imgs) {
     },
   });
 
-  const mejor = w.mejores[0];
-  if (mejor) {
-    escenas.push({
-      dura: 3.6,
-      dibujar(ctx, t) {
-        ctx.fillStyle = "#000";
-        ctx.fillRect(0, 0, W, H);
-        fotoRedonda(ctx, imgs.mejores[0], 0, 0, W, H, 0, 1.02 + t * 0.035);
-        const g = ctx.createLinearGradient(0, H * 0.35, 0, H);
-        g.addColorStop(0, "rgba(0,0,0,0)");
-        g.addColorStop(1, "rgba(0,0,0,0.88)");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-        etiqueta(ctx, "MI MEJOR PLATO DEL MES", W / 2, 200, desde(t, 0.2));
-        ctx.font = "800 76px Poppins, sans-serif";
-        const lineas = renglones(ctx, nombrePlato(mejor.comida), W - 180, 2);
-        lineas.forEach((l, i) => texto(ctx, l, W / 2, 1420 + i * 88, { tam: 76, peso: 800, alinear: "center", alfa: desde(t, 0.5), sube: 40 }));
-        estrellas(ctx, mejor.promedio * desde(t, 0.8, 1), W / 2, 1420 + lineas.length * 88 + 30, 44, desde(t, 0.7));
-        texto(ctx, `${decimal(mejor.promedio)} de promedio · ${mejor.votos} ${mejor.votos === 1 ? "voto" : "votos"}`, W / 2, 1420 + lineas.length * 88 + 150, { tam: 38, peso: 600, color: CREMA, alinear: "center", alfa: desde(t, 1.1) });
-      },
-    });
-  }
-
-  if (w.mejores.length > 1) {
+  if (w.mejores.length) {
     escenas.push({
       dura: 3.2,
       dibujar(ctx, t) {
         fondo(ctx, t + 6);
-        texto(ctx, "MI TOP DEL MES", W / 2, 300, { tam: 64, peso: 800, alinear: "center", alfa: desde(t, 0.05), sube: 30 });
+        texto(ctx, w.mejores.length > 1 ? "MIS MEJORES PLATOS" : "MI MEJOR PLATO", W / 2, 300, { tam: 64, peso: 800, alinear: "center", alfa: desde(t, 0.05), sube: 30 });
         w.mejores.forEach((p, i) => {
           const a = desde(t, 0.3 + i * 0.3, 0.7);
           const y = 400 + i * 440;
@@ -365,9 +325,16 @@ export async function prepararWrapped(w, urls) {
 }
 
 // El formato de video que graba este celu: mp4 primero (Instagram lo toma siempre), si no webm.
-export function formatoVideo() {
+// Con sonido, primero los que dicen que graban el audio.
+export function formatoVideo(conAudio = false) {
   if (typeof MediaRecorder === "undefined" || typeof HTMLCanvasElement === "undefined" || !HTMLCanvasElement.prototype.captureStream) return null;
-  for (const tipo of ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]) {
+  const tipos = [
+    ...(conAudio ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2"] : ["video/mp4;codecs=avc1.42E01E"]),
+    "video/mp4",
+    ...(conAudio ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus"] : ["video/webm;codecs=vp9", "video/webm;codecs=vp8"]),
+    "video/webm",
+  ];
+  for (const tipo of tipos) {
     try {
       if (MediaRecorder.isTypeSupported(tipo)) return tipo;
     } catch {
@@ -389,49 +356,87 @@ export async function imagenWrapped(w, armado) {
   return new File([blob], nombreArchivo(w, "jpg"), { type: "image/jpeg" });
 }
 
-// Graba el video en tiempo real sobre el lienzo que se ve en pantalla (720 x 1280).
-// `alAvanzar` recibe de 0 a 1; `cancelar` es una señal (AbortSignal) para cortar.
-export function grabarWrapped(w, armado, lienzo, { alAvanzar, cancelar, velocidad = 1 } = {}) {
-  const tipo = formatoVideo();
-  if (!tipo) return Promise.reject(new Error("sin video"));
+// Pasa el Wrapped en el lienzo que se ve en pantalla (720 x 1280) y, si el celu puede, lo graba (con la música).
+// `pausa.current` en true lo frena (y frena la grabación y la música); `cancelar` es un AbortSignal.
+// Termina con el archivo del video, o null si no se grabó.
+export function reproducirWrapped(w, armado, lienzo, { grabar = true, audio = null, musica = null, pausa = null, alAvanzar, cancelar, velocidad = 1 } = {}) {
   const ctx = lienzo.getContext("2d");
   const escala = lienzo.width / W;
+  const pintar = (t) => {
+    ctx.setTransform(escala, 0, 0, escala, 0, 0);
+    armado.dibujar(ctx, t);
+  };
   return new Promise((ok, mal) => {
-    const stream = lienzo.captureStream(30);
-    const grabador = new MediaRecorder(stream, { mimeType: tipo, videoBitsPerSecond: 5_000_000 });
+    let grabador = null;
+    let tipo = null;
     const partes = [];
+    if (grabar) {
+      const conAudio = Boolean(audio?.getAudioTracks().length);
+      const video = lienzo.captureStream(30);
+      // Si con el sonido no se puede, se graba sin sonido.
+      for (const intento of conAudio ? [true, false] : [false]) {
+        tipo = formatoVideo(intento);
+        if (!tipo) continue;
+        try {
+          const pistas = [...video.getVideoTracks(), ...(intento ? audio.getAudioTracks() : [])];
+          grabador = new MediaRecorder(new MediaStream(pistas), { mimeType: tipo, videoBitsPerSecond: 5_000_000 });
+          break;
+        } catch {
+          grabador = null;
+        }
+      }
+      if (!grabador) video.getTracks().forEach((p) => p.stop());
+    }
     let cuadro;
     let cortado = false;
-    grabador.ondataavailable = (e) => e.data?.size && partes.push(e.data);
-    grabador.onerror = () => mal(new Error("grabador"));
-    grabador.onstop = () => {
-      stream.getTracks().forEach((p) => p.stop());
-      if (cortado) return mal(new DOMException("cortado", "AbortError"));
-      const base = tipo.split(";")[0];
-      const blob = new Blob(partes, { type: base });
-      if (!blob.size) return mal(new Error("vacío"));
-      ok(new File([blob], nombreArchivo(w, base === "video/mp4" ? "mp4" : "webm"), { type: base }));
-    };
+    const terminarMusica = () => musica?.parar();
+    if (grabador) {
+      grabador.ondataavailable = (e) => e.data?.size && partes.push(e.data);
+      grabador.onerror = () => mal(new Error("grabador"));
+      grabador.onstop = () => {
+        grabador.stream.getTracks().forEach((p) => { if (p.kind === "video") p.stop(); });
+        if (cortado) return mal(new DOMException("cortado", "AbortError"));
+        const base = tipo.split(";")[0];
+        const blob = new Blob(partes, { type: base });
+        if (!blob.size) return mal(new Error("vacío"));
+        ok(new File([blob], nombreArchivo(w, base === "video/mp4" ? "mp4" : "webm"), { type: base }));
+      };
+    }
     cancelar?.addEventListener("abort", () => {
       cortado = true;
       cancelAnimationFrame(cuadro);
-      if (grabador.state !== "inactive") grabador.stop();
+      terminarMusica();
+      if (grabador && grabador.state !== "inactive") grabador.stop();
+      else if (!grabador) mal(new DOMException("cortado", "AbortError"));
     });
-    const pintar = (t) => {
-      ctx.setTransform(escala, 0, 0, escala, 0, 0);
-      armado.dibujar(ctx, t);
-    };
     pintar(0);
-    grabador.start(250);
-    const inicio = performance.now();
+    grabador?.start(250);
     // Medio segundo quieto en el final para que no corte de golpe.
     const total = armado.duracion + 0.5;
+    let t = 0;
+    let previo = null;
+    let pausado = false;
     const paso = (ahora) => {
-      const t = ((ahora - inicio) / 1000) * velocidad;
+      if (cortado) return;
+      const quiere = Boolean(pausa?.current);
+      if (quiere !== pausado) {
+        pausado = quiere;
+        if (pausado) {
+          if (grabador?.state === "recording" && grabador.pause) grabador.pause();
+          musica?.pausar();
+        } else {
+          if (grabador?.state === "paused" && grabador.resume) grabador.resume();
+          musica?.seguir();
+        }
+      }
+      if (previo !== null && !pausado) t += ((ahora - previo) / 1000) * velocidad;
+      previo = ahora;
       pintar(Math.min(t, armado.duracion));
       alAvanzar?.(Math.min(1, t / total));
       if (t >= total) {
-        setTimeout(() => grabador.state !== "inactive" && grabador.stop(), 120);
+        terminarMusica();
+        if (grabador) setTimeout(() => grabador.state !== "inactive" && grabador.stop(), 120);
+        else ok(null);
         return;
       }
       cuadro = requestAnimationFrame(paso);
