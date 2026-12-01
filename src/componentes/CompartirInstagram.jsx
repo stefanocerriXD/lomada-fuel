@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { Download, LoaderCircle, Share2 } from "lucide-react";
 import { armarImagenDia, armarImagenFiesta, armarImagenInstagram, FORMATOS, PLANTILLAS_DIA } from "../lib/imagenInstagram.js";
 import { Hoja, vibrar } from "./Base.jsx";
+import { useDatos } from "../lib/datos.jsx";
+import { postreDe } from "../lib/macros.js";
 
 // La plantilla del día que eligió la última vez (en este celu).
 const CLAVE_PLANTILLA = "lomada-plantilla-dia";
@@ -48,6 +50,11 @@ export default function CompartirInstagram({ abierta, onCerrar, comida, foto, di
   const [archivo, setArchivo] = useState(null);
   const [vista, setVista] = useState(null);
   const [error, setError] = useState("");
+  const { fotos } = useDatos();
+  // El postre de la comida: va en la imagen (su foto chica y su nombre). Si la foto elegida es la del postre, el título es el postre.
+  const datosPostre = comida ? postreDe(comida) : null;
+  const postre = datosPostre ? { nombre: datosPostre.nombre, macros: datosPostre.macros, foto: datosPostre.foto ? fotos[datosPostre.foto] || null : null } : null;
+  const esPostre = Boolean(postre?.foto && foto && postre.foto === foto);
 
   useEffect(() => {
     if (!abierta) return undefined;
@@ -56,7 +63,7 @@ export default function CompartirInstagram({ abierta, onCerrar, comida, foto, di
     setError("");
     (fiesta
       ? armarImagenFiesta({ ...fiesta, formato, modo: fotosNoche.length > 1 ? modo : "una", indice, conVasos })
-      : dia ? armarImagenDia({ ...dia, formato, plantilla }) : armarImagenInstagram({ comida, foto, formato }))
+      : dia ? armarImagenDia({ ...dia, formato, plantilla }) : armarImagenInstagram({ comida, foto, formato, postre, esPostre }))
       .then((f) => activo && setArchivo(f))
       .catch(() => activo && setError("No pudimos armar la imagen. Probá de nuevo."));
     return () => { activo = false; };

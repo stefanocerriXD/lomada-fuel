@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { IconoCorona, IconoGol, IconoResaca, IconoTrago } from "../componentes/IconosFiesta.jsx";
 import { abrirFestejo } from "../lib/fiestaEstado.js";
 import { AnimatePresence } from "motion/react";
-import { Award, Camera, Flag, Pencil, Pin, Star, UtensilsCrossed } from "lucide-react";
+import { Award, Camera, Flag, Pencil, Pin, Sparkles, Star, UtensilsCrossed } from "lucide-react";
+import { abrirWrapped } from "../componentes/CartelWrapped.jsx";
 import { BotonBloquear, denunciar } from "../componentes/Denunciar.jsx";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
@@ -133,7 +134,12 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
             {/* La etapa (SQL 073): sale del objetivo del plan. */}
             {ETAPAS[perfil.etapa] && <small className="perfil-etapa">{ETAPAS[perfil.etapa]}</small>}
           </span>
-          {propio && <button className="boton-chico perfil-editar" onClick={onEditar}><Pencil size={14} /> Editar perfil</button>}
+          {propio && (
+            <span className="perfil-ig-acciones">
+              <button className="boton-chico perfil-mes" onClick={() => { vibrar(8); abrirWrapped(); }}><Sparkles size={14} /> Tu mes</button>
+              <button className="boton-chico perfil-editar" onClick={onEditar}><Pencil size={14} /> Editar perfil</button>
+            </span>
+          )}
         </div>
         <div className="perfil-ig-fila">
           {perfil.foto || propio ? (
@@ -232,13 +238,8 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
                 <button onClick={() => setVisor({ lista: conFoto, inicio: i })} aria-label={`Ver foto: ${c.descripcion || tipoInfo(c.tipo).texto}${c.fijada_en ? " (fijada)" : ""}`}>
                   <img src={fotos[c.foto_path]} alt="" loading="lazy" />
                 </button>
-                {sePuedeFijar ? (
-                  <button type="button" className={c.fijada_en ? "fijar activo" : "fijar"} onClick={() => alternarFijada(c)} aria-pressed={!!c.fijada_en} aria-label={c.fijada_en ? `Soltar la foto ${c.descripcion || tipoInfo(c.tipo).texto}` : `Fijar la foto ${c.descripcion || tipoInfo(c.tipo).texto}`}>
-                    <Pin size={14} fill={c.fijada_en ? "currentColor" : "none"} />
-                  </button>
-                ) : c.fijada_en ? (
-                  <span className="fijar activo" aria-hidden="true"><Pin size={14} fill="currentColor" /></span>
-                ) : null}
+                {/* En la grilla solo la marquita de las fijadas; se fijan y se sueltan abriendo la foto. */}
+                {c.fijada_en && <span className="fijar activo" aria-hidden="true"><Pin size={14} fill="currentColor" /></span>}
               </li>
             ))}
           </ul>
@@ -302,7 +303,16 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
 
       <DetalleLogro abierto={abierto} onCerrar={() => setAbierto(null)} />
       <AnimatePresence>
-        {visor && <Visor lista={visor.lista} inicio={visor.inicio} onCerrar={() => setVisor(null)} />}
+        {visor && (
+          <Visor
+            lista={visor.lista}
+            inicio={visor.inicio}
+            onCerrar={() => setVisor(null)}
+            // Tus fotos se fijan (o se sueltan) desde la foto abierta.
+            onFijar={sePuedeFijar ? (c) => alternarFijada((lista || []).find((x) => x.id === c.id) || c) : undefined}
+            esFijada={(c) => Boolean((lista || []).find((x) => x.id === c.id)?.fijada_en)}
+          />
+        )}
       </AnimatePresence>
     </div>
   );

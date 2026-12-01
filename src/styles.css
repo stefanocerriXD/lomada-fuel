@@ -535,7 +535,8 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
 .contenido-chat { padding-bottom: 0; }
 .contenido { overflow-x: clip; }
 .grupo, .grupo-contenido { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
-.grupo-chat { gap: 8px; height: calc(var(--alto-visible, 100dvh) - 78px - env(safe-area-inset-top)); padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+/* Sin teclado, el alto de la pantalla: el alto visible que informa el celu a veces queda viejo (más chico) al cerrar el teclado y dejaba un hueco abajo. */
+.grupo-chat { gap: 8px; height: calc(100dvh - 78px - env(safe-area-inset-top)); padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
 :root[data-teclado="si"] .grupo-chat { padding-bottom: 10px; }
 .grupo-chat .grupo-contenido { flex: 1; min-height: 0; }
 .chat { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; }
@@ -3349,3 +3350,83 @@ html, body { overscroll-behavior-y: none; }
 .hdia-reacciones-zona .boton-reaccionar { width: 34px; height: 34px; background: rgb(255 255 255 / 18%); color: #fff; }
 .hdia-reacciones-zona .boton-reaccionar.activo { background: #fff; color: #111; }
 .hdia-reacciones-zona .selector-reacciones { left: 50%; transform-origin: bottom center; translate: -50% 0; }
+
+/* Foto abierta: fijarla arriba del perfil (o soltarla). */
+.visor-fijar { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 4px 0; padding: 6px 12px; border-radius: 99px; background: rgb(255 255 255 / 16%); color: #fff; font-size: 0.8rem; font-weight: 700; }
+.visor-fijar.activo { background: #fff; color: #111; }
+
+/* ---------- Resumen del mes (Wrapped) ---------- */
+.cartel-wrapped .cartel-informe { background: linear-gradient(135deg, #2a140a, #6e2810 55%, #e8582a); }
+.perfil-ig-acciones { display: flex; gap: 6px; flex-shrink: 0; }
+.perfil-mes { background: linear-gradient(135deg, #e8582a, #dc6bb6); color: #fff; border-color: transparent; }
+.wrapped { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); background: #0b0604; color: #fff; overflow: hidden; touch-action: manipulation; }
+.wrapped-cabecera { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 460px; }
+.wrapped-cabecera span { display: flex; flex-direction: column; line-height: 1.15; }
+.wrapped-cabecera small { font-size: 0.75rem; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.wrapped-cabecera strong { font-size: 1.15rem; font-weight: 800; text-transform: capitalize; }
+.wrapped-pantalla { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; width: 100%; }
+.wrapped-pantalla canvas { height: 100%; max-height: 100%; max-width: 100%; aspect-ratio: 9 / 16; object-fit: contain; border-radius: 22px; background: #120a06; box-shadow: 0 18px 50px rgb(0 0 0 / 55%); }
+.wrapped-pantalla canvas.esperando { opacity: 0.35; }
+.wrapped-cargando { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; margin: auto; }
+.wrapped-cargando.sobre { position: absolute; inset: 0; margin: 0; }
+.wrapped-avance { width: 100%; max-width: 360px; height: 4px; border-radius: 4px; background: rgb(255 255 255 / 16%); overflow: hidden; }
+.wrapped-avance i { display: block; height: 100%; background: #e8582a; transform-origin: left; }
+.wrapped-botones { display: flex; gap: 8px; width: 100%; max-width: 460px; }
+.wrapped-botones .hp-boton { flex: 1; padding: 0 14px; white-space: nowrap; }
+.wrapped-botones .wrapped-principal { background: #e8582a; }
+.wrapped-botones .hp-boton:last-child { flex: 0 0 52px; }
+.wrapped-botones .hp-boton.claro { color: #2a140a; }
+.wrapped-nota { min-height: 1.2em; margin: 0; font-size: 0.82rem; opacity: 0.7; text-align: center; }
+.wrapped-vacio { margin: auto; max-width: 360px; text-align: center; display: flex; flex-direction: column; gap: 12px; }
+.wrapped-vacio h2 { font-size: 1.4rem; font-weight: 800; }
+.wrapped .girando { animation: girar-marco 0.9s linear infinite; }
+
+/* Hoy: de a dos. Con tildables impares el agua entra al lado del último, más angosta (sin el ícono). */
+.registros-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.registro.entera { grid-column: span 2; }
+.registro-agua.angosta { grid-column: span 1; gap: 6px; padding: 6px 8px 6px 12px; }
+.registro-agua.angosta .registro-check { display: none; }
+.registro-agua.angosta .registro-texto small { white-space: nowrap; }
+.registro-agua.angosta .registro-agua-botones { gap: 4px; }
+.registro-agua.angosta .registro-agua-botones .boton-icono { width: 30px; height: 30px; min-height: 30px; }
+
+/* ---------- Podios de la semana (el resumen del bot en el chat) ---------- */
+.podio-semana { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 440px; align-self: center; margin: 10px 0; padding: 14px; border-radius: 22px; background: linear-gradient(160deg, var(--acento-suave), var(--superficie) 70%); color: var(--tinta); box-shadow: 0 6px 22px rgb(0 0 0 / 8%); }
+.podio-cabeza { display: flex; align-items: center; gap: 10px; }
+.podio-cabeza > span:nth-child(2) { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; }
+.podio-cabeza small { font-size: 0.72rem; font-weight: 700; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.05em; }
+.podio-cabeza strong { font-family: var(--titulo); font-size: 1.12rem; font-weight: 800; }
+.podio-trofeo { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 12px; background: #e9b949; color: #3b2a08; }
+.podio-fechas { flex: none; padding: 4px 10px; border-radius: 99px; background: var(--superficie); font-size: 0.75rem; font-weight: 700; }
+.podio-grupo { margin: 0; font-size: 0.85rem; opacity: 0.8; }
+.podio-seccion { padding: 10px 10px 0; border-radius: 16px; background: var(--superficie); overflow: hidden; }
+.podio-seccion h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 0.86rem; font-weight: 800; }
+.podio-escalones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.podio-lugar { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; text-align: center; }
+.podio-corona { color: #d9a520; margin-bottom: -2px; }
+.podio-nombre { max-width: 100%; margin-top: 3px; overflow: hidden; font-size: 0.8rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.podio-lugar.yo .podio-nombre { color: var(--acento); }
+.podio-valor { display: inline-flex; align-items: center; gap: 3px; font-size: 0.76rem; font-weight: 700; white-space: nowrap; }
+.podio-valor svg { color: #d9a520; }
+.podio-detalle { font-size: 0.68rem; opacity: 0.65; white-space: nowrap; }
+.podio-escalon { display: grid; place-items: center; width: 100%; margin-top: 5px; border-radius: 10px 10px 0 0; font-family: var(--titulo); font-weight: 800; color: #241a12; }
+.lugar-1 .podio-escalon { height: 46px; background: linear-gradient(#f3cd62, #e0a930); font-size: 1.2rem; }
+.lugar-2 .podio-escalon { height: 32px; background: linear-gradient(#e4e7eb, #c4c9cf); }
+.lugar-3 .podio-escalon { height: 24px; background: linear-gradient(#e6b088, #c98a5a); }
+.podio-nada { margin: 0 0 10px; font-size: 0.82rem; opacity: 0.7; }
+
+/* El postre en el día de cada uno: una fila más, colgada de su comida y marcada. */
+.dia-por-comida-fila.es-postre { position: relative; margin-left: 18px; padding-left: 12px; border-left: 2px dashed var(--borde, rgb(0 0 0 / 12%)); }
+.chip-postre { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 99px; background: var(--acento-suave); color: var(--sobre-acento-suave, var(--acento)); font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; vertical-align: 2px; }
+.dia-por-comida-fila.es-postre .postre-nombre { font-weight: 700; }
+
+/* Wrapped: con el dedo apretado se frena; el fondo oscuro tapa todo (también la franja de abajo del iPhone). */
+html.wrapped-abierto, html.wrapped-abierto body { background: #0b0604; }
+.wrapped { bottom: -80px; padding-bottom: calc(94px + env(safe-area-inset-bottom)); -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.wrapped-cabecera { gap: 4px; }
+.wrapped-cabecera > span { flex: 1; }
+.wrapped-pausa { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; padding: 8px 16px; border-radius: 99px; background: rgb(0 0 0 / 55%); color: #fff; font-weight: 800; font-size: 0.9rem; pointer-events: none; }
+
+.wrapped-acciones { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 460px; }
+.wrapped-acciones .wrapped-botones .hp-boton { min-height: 48px; }
+.wrapped-acciones .wrapped-botones:first-child .hp-boton { flex: 1 1 auto; }

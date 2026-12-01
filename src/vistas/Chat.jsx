@@ -47,6 +47,7 @@ const COLORES_NOMBRES = 8;
 const colorDeNombre = (perfiles, id) => `var(--nombre-${(Object.keys(perfiles).sort().indexOf(id) % COLORES_NOMBRES) + 1})`;
 
 import { EnVivo, listaDeNombres } from "../componentes/EnVivo.jsx";
+import PodioSemana, { leerResumen } from "../componentes/PodioSemana.jsx";
 
 // El texto de un mensaje: los links se tocan (abren aparte) y las @menciones van resaltadas.
 function ConMenciones({ texto }) {
@@ -830,6 +831,9 @@ export default function Chat({ avisar }) {
             );
           }
           if (!m.usuario_id) {
+            // El resumen de la semana sale como podios; los demás avisos del bot, como texto.
+            const resumen = leerResumen(m.texto);
+            if (resumen) return conCorte(<div className="chat-grupo">{separador}<PodioSemana resumen={resumen} id={`m-${m.id}`} /></div>);
             return conCorte(
               <div className="chat-grupo">
                 {separador}

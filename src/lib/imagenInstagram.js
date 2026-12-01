@@ -1,7 +1,7 @@
 // La imagen para subir a Instagram: la foto de la comida, el título, las calorías, los macros y el logo de Lomada.
 // Se dibuja en el celu (canvas), sin servicios de afuera.
 import { LOGO } from "../componentes/Logo.jsx";
-import { tipoInfo } from "./macros.js";
+import { postreDe, tipoInfo } from "./macros.js";
 
 export const FORMATOS = {
   historia: { ancho: 1080, alto: 1920, nombre: "Historia" },
@@ -16,7 +16,7 @@ const MACROS = [
   ["grasas", "G", "Grasas", "#dc6bb6"],
 ];
 
-function cargarImagen(src) {
+export function cargarImagen(src) {
   return new Promise((ok, mal) => {
     const img = new Image();
     img.onload = () => ok(img);
@@ -26,7 +26,7 @@ function cargarImagen(src) {
 }
 
 // La foto viene firmada desde otro dominio: se baja como blob para que el canvas se pueda exportar.
-async function cargarFoto(url) {
+export async function cargarFoto(url) {
   if (!url) return null;
   try {
     const res = await fetch(url);
@@ -42,7 +42,7 @@ async function cargarFoto(url) {
   }
 }
 
-function redondeado(ctx, x, y, w, h, r) {
+export function redondeado(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -53,7 +53,7 @@ function redondeado(ctx, x, y, w, h, r) {
 }
 
 // Corta el título en renglones; el último lleva "…" si no entra.
-function renglones(ctx, texto, ancho, maximo) {
+export function renglones(ctx, texto, ancho, maximo) {
   const palabras = texto.split(/\s+/).filter(Boolean);
   const lineas = [];
   let actual = "";
@@ -74,7 +74,7 @@ function renglones(ctx, texto, ancho, maximo) {
   return cortadas;
 }
 
-function dibujarCubriendo(ctx, img, x, y, w, h) {
+export function dibujarCubriendo(ctx, img, x, y, w, h) {
   const escala = Math.max(w / img.width, h / img.height);
   const iw = img.width * escala;
   const ih = img.height * escala;
@@ -89,7 +89,7 @@ const fechaLinda = (fecha) => {
 
 // El logo de la app ("Disco de lomada", mismas medidas que Logo.jsx), con los cubiertos blancos porque va sobre la foto.
 // Se arma en un lienzo aparte: el aro que separa los cubiertos del disco se recorta sin tocar la foto.
-function logoApp(ctx, x, y, tam, cubiertos = "#fff") {
+export function logoApp(ctx, x, y, tam, cubiertos = "#fff") {
   const lado = Math.ceil(tam);
   const lienzo = document.createElement("canvas");
   lienzo.width = lado;
@@ -118,12 +118,13 @@ function logoApp(ctx, x, y, tam, cubiertos = "#fff") {
   ctx.drawImage(lienzo, x, y, tam, tam);
 }
 
-export async function armarImagenInstagram({ comida, foto, formato = "historia" }) {
+// postre: { foto (url), nombre } de la comida; esPostre: la foto que se comparte es la del postre.
+export async function armarImagenInstagram({ comida, foto, formato = "historia", postre = null, esPostre = false }) {
   const { ancho: W, alto: H } = FORMATOS[formato];
   const historia = formato === "historia";
   const margen = 64;
   await Promise.all(["600", "700", "800"].map((p) => document.fonts?.load?.(`${p} 40px Poppins`)).filter(Boolean)).catch(() => {});
-  const img = await cargarFoto(foto);
+  const [img, imgPostre] = await Promise.all([cargarFoto(foto), !esPostre && postre?.foto && postre.foto !== foto ? cargarFoto(postre.foto) : null]);
 
   const lienzo = document.createElement("canvas");
   lienzo.width = W;
@@ -167,6 +168,37 @@ export async function armarImagenInstagram({ comida, foto, formato = "historia" 
   ctx.font = "800 34px Poppins, sans-serif";
   ctx.fillText("LOMADA FUEL", margen + tamLogo + 18, arriba + tamLogo / 2 + 2);
 
+  // El postre, en una foto chica arriba a la derecha (como las historias con dos fotos).
+  if (imgPostre) {
+    const lado = historia ? 300 : 230;
+    const px = W - margen - lado;
+    const py = arriba - 8;
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.45)";
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = "#fff";
+    redondeado(ctx, px - 8, py - 8, lado + 16, lado + 16, 34);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    redondeado(ctx, px, py, lado, lado, 28);
+    ctx.clip();
+    dibujarCubriendo(ctx, imgPostre, px, py, lado, lado);
+    ctx.restore();
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.font = "800 22px Poppins, sans-serif";
+    const texto = "+ POSTRE";
+    const ancho = ctx.measureText(texto).width + 32;
+    ctx.fillStyle = ACENTO;
+    redondeado(ctx, px + (lado - ancho) / 2, py + lado - 24, ancho, 42, 21);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.textBaseline = "middle";
+    ctx.fillText(texto, px + (lado - ancho) / 2 + 16, py + lado - 2);
+    ctx.restore();
+  }
+
   // Abajo hacia arriba: pie, macros, calorías, título y la etiqueta de la comida.
   ctx.textBaseline = "alphabetic";
   let y = H - (historia ? 230 : 60);
@@ -174,14 +206,18 @@ export async function armarImagenInstagram({ comida, foto, formato = "historia" 
   ctx.fillStyle = "rgba(255,255,255,0.72)";
   ctx.fillText("Registrado en la app Lomada Fuel", margen, y);
 
-  const hayMacros = MACROS.some(([c]) => Number(comida[c]) > 0);
+  // La foto del postre muestra lo del postre (si se cargaron sus alimentos); si no, sin números.
+  const fuente = esPostre
+    ? (postre?.macros ? { calorias: postre.macros.kcal, proteinas: postre.macros.p, carbohidratos: postre.macros.c, grasas: postre.macros.g } : {})
+    : comida;
+  const hayMacros = MACROS.some(([c]) => Number(fuente[c]) > 0);
   if (hayMacros) {
     const alto = 56;
     y -= 36 + alto;
     let x = margen;
     ctx.font = "700 26px Poppins, sans-serif";
     MACROS.forEach(([campo, letra, , color]) => {
-      const texto = `${letra} ${Math.round(Number(comida[campo]) || 0)} g`;
+      const texto = `${letra} ${Math.round(Number(fuente[campo]) || 0)} g`;
       const ancho = ctx.measureText(texto).width + 72;
       ctx.shadowBlur = 0;
       ctx.fillStyle = "rgba(255,255,255,0.16)";
@@ -200,7 +236,7 @@ export async function armarImagenInstagram({ comida, foto, formato = "historia" 
     ctx.shadowBlur = 12;
   }
 
-  const kcal = Math.round(Number(comida.calorias) || 0);
+  const kcal = Math.round(Number(fuente.calorias) || 0);
   if (kcal > 0) {
     y -= 26;
     ctx.font = "800 96px Poppins, sans-serif";
@@ -215,7 +251,16 @@ export async function armarImagenInstagram({ comida, foto, formato = "historia" 
   }
 
   const tipo = tipoInfo(comida.tipo).texto;
-  const titulo = (comida.descripcion || tipo).trim();
+  // Con postre, abajo del título: "+ Postre: flan con dulce de leche" (si la foto es la del postre, el título es el postre).
+  const conPostre = postre && !esPostre;
+  if (conPostre) {
+    y -= 30;
+    ctx.font = "700 32px Poppins, sans-serif";
+    ctx.fillStyle = "#ffd2bf";
+    ctx.fillText(textoCortado(ctx, `+ Postre${postre.nombre ? `: ${postre.nombre}` : ""}`, W - margen * 2), margen, y);
+    y -= 12;
+  }
+  const titulo = (esPostre ? postre?.nombre || "Postre" : comida.descripcion || tipo).trim();
   ctx.font = "800 50px Poppins, sans-serif";
   const lineas = renglones(ctx, titulo, W - margen * 2, 2);
   const altoLinea = 60;
@@ -224,8 +269,8 @@ export async function armarImagenInstagram({ comida, foto, formato = "historia" 
   lineas.slice().reverse().forEach((l, i) => ctx.fillText(l, margen, y - i * altoLinea));
   y -= (lineas.length - 1) * altoLinea + 50;
 
-  // La etiqueta: "CENA · LUN 16 NOV".
-  const etiqueta = [tipo, fechaLinda(comida.fecha)].filter(Boolean).join(" · ").toUpperCase();
+  // La etiqueta: "CENA · LUN 16 NOV" (o "POSTRE DE LA CENA · ...").
+  const etiqueta = [esPostre ? `Postre · ${tipo}` : tipo, fechaLinda(comida.fecha)].filter(Boolean).join(" · ").toUpperCase();
   ctx.shadowBlur = 0;
   ctx.font = "700 22px Poppins, sans-serif";
   const anchoEtiqueta = ctx.measureText(etiqueta).width + 40;
@@ -333,11 +378,39 @@ function totalGrande(ctx, total, meta, x, y, tam) {
   ctx.fillText(meta ? `/ ${numeroAr(meta)} kcal` : "kcal", x + ancho + 16, y);
 }
 
+// En la imagen del día el postre va aparte: un ítem "Postre" con su foto y sus kcal (si se cargaron sus alimentos).
+export function separarPostres(comidas) {
+  return comidas.flatMap((c) => {
+    const p = postreDe(c);
+    if (!p) return [c];
+    const m = p.macros;
+    const resta = m && m.kcal <= (Number(c.calorias) || 0);
+    const plato = {
+      ...c,
+      postre_foto: null,
+      ...(resta ? { calorias: c.calorias - m.kcal, proteinas: Math.max(0, (c.proteinas || 0) - m.p), carbohidratos: Math.max(0, (c.carbohidratos || 0) - m.c), grasas: Math.max(0, (c.grasas || 0) - m.g) } : {}),
+    };
+    const postre = {
+      id: `${c.id}:postre`, tipo: c.tipo, fecha: c.fecha, creado_en: c.creado_en, esPostre: true,
+      descripcion: p.nombre || "Postre", foto_path: p.foto, fotos_extra: [], alimentos: [],
+      calorias: resta ? m.kcal : null,
+    };
+    return [plato, postre];
+  });
+}
+const nombreTipo = (c) => (c.esPostre ? "Postre" : tipoInfo(c.tipo).texto);
+const kcalTexto = (c) => (c.calorias === null || c.calorias === undefined ? "" : `${numeroAr(c.calorias)} kcal`);
+
 const etiquetaFoto = (foto) => {
   if (!foto.primera) return "";
   const kcal = Math.round(Number(foto.comida.calorias) || 0);
+  if (foto.comida.esPostre) return ["Postre", kcal > 0 ? `${numeroAr(kcal)} kcal` : foto.comida.descripcion !== "Postre" && foto.comida.descripcion].filter(Boolean).join(" · ");
   return [tipoInfo(foto.comida.tipo).texto, kcal > 0 && `${numeroAr(kcal)} kcal`].filter(Boolean).join(" · ");
 };
+
+// El postre que no tiene foto: un renglón "+ Postre: ..." (en la grilla y el collage solo van fotos).
+const postresSinFoto = (d) => d.ordenadas.filter((c) => c.esPostre && !d.imagenes.some((f) => f.comida.id === c.id));
+const textoPostre = (c) => `+ Postre${c.descripcion && c.descripcion !== "Postre" ? `: ${c.descripcion}` : ""}${kcalTexto(c) ? ` · ${kcalTexto(c)}` : ""}`;
 
 // Una foto de la grilla, con la comida y sus kcal abajo (si lleva etiqueta).
 function mosaico(ctx, img, x, y, w, h, { radio, etiqueta, extra }) {
@@ -399,10 +472,10 @@ function listaComidas(ctx, comidas, x, y, w, maxY) {
     ctx.fillRect(x, y, w, 2);
     ctx.font = "700 24px Poppins, sans-serif";
     ctx.fillStyle = "#ff8a5c";
-    ctx.fillText(tipoInfo(c.tipo).texto.toUpperCase(), x, y + 44);
+    ctx.fillText(nombreTipo(c).toUpperCase(), x, y + 44);
     ctx.font = "700 32px Poppins, sans-serif";
     ctx.fillStyle = "#fff";
-    const kcal = `${numeroAr(c.calorias || 0)} kcal`;
+    const kcal = kcalTexto(c);
     ctx.fillText(kcal, x + w - ctx.measureText(kcal).width, y + 44);
     ctx.font = "600 30px Poppins, sans-serif";
     const [linea] = renglones(ctx, (c.descripcion || tipoInfo(c.tipo).texto).trim(), w, 1);
@@ -411,7 +484,11 @@ function listaComidas(ctx, comidas, x, y, w, maxY) {
   }
 }
 
-const pieTexto = (n) => `${n} ${n === 1 ? "comida" : "comidas"} · Registrado en la app Lomada Fuel`;
+const pieTexto = (lista) => {
+  const postres = lista.filter((c) => c.esPostre).length;
+  const n = lista.length - postres;
+  return `${n} ${n === 1 ? "comida" : "comidas"}${postres ? ` y ${postres === 1 ? "un postre" : `${postres} postres`}` : ""} · Registrado en la app Lomada Fuel`;
+};
 
 // Grilla: encabezado compacto y las fotos grandes con su comida.
 function plantillaGrilla(ctx, d) {
@@ -425,6 +502,14 @@ function plantillaGrilla(ctx, d) {
   totalGrande(ctx, total, meta, margen, y, historia ? 112 : 92);
   y += 30;
   y += chipsMacros(ctx, { proteinas: total.p, carbohidratos: total.c, grasas: total.g }, margen, y);
+  if (imagenes.length) {
+    for (const c of postresSinFoto(d)) {
+      y += 46;
+      ctx.font = "700 28px Poppins, sans-serif";
+      ctx.fillStyle = "#ffd2bf";
+      ctx.fillText(textoCortado(ctx, textoPostre(c), W - margen * 2), margen, y);
+    }
+  }
   const pie = historia ? 200 : 52;
   const zona = { x: margen, y: y + 32, w: W - margen * 2 };
   zona.h = H - pie - 48 - zona.y;
@@ -432,7 +517,7 @@ function plantillaGrilla(ctx, d) {
   else listaComidas(ctx, ordenadas, zona.x, zona.y, zona.w, zona.y + zona.h);
   ctx.font = "600 24px Poppins, sans-serif";
   ctx.fillStyle = "rgba(255,255,255,0.72)";
-  ctx.fillText(pieTexto(ordenadas.length), margen, H - pie);
+  ctx.fillText(pieTexto(ordenadas), margen, H - pie);
 }
 
 // Collage: las fotos ocupan toda la imagen y los números van encima, abajo.
@@ -464,7 +549,15 @@ function plantillaCollage(ctx, d) {
   let y = H - (historia ? 230 : 60);
   ctx.font = "600 24px Poppins, sans-serif";
   ctx.fillStyle = "rgba(255,255,255,0.75)";
-  ctx.fillText(pieTexto(ordenadas.length), margen, y);
+  ctx.fillText(pieTexto(ordenadas), margen, y);
+  if (imagenes.length) {
+    for (const c of postresSinFoto(d)) {
+      y -= 44;
+      ctx.font = "700 28px Poppins, sans-serif";
+      ctx.fillStyle = "#ffd2bf";
+      ctx.fillText(textoCortado(ctx, textoPostre(c), W - margen * 2), margen, y);
+    }
+  }
   ctx.shadowBlur = 0;
   y -= 36 + 56;
   chipsMacros(ctx, { proteinas: total.p, carbohidratos: total.c, grasas: total.g }, margen, y);
@@ -590,13 +683,13 @@ function plantillaTicket(ctx, d) {
       ctx.font = `800 ${Math.round(lado * 0.42)}px Poppins, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(tipoInfo(c.tipo).texto[0], x + lado / 2, fy + lado / 2 + 2);
+      ctx.fillText(nombreTipo(c)[0], x + lado / 2, fy + lado / 2 + 2);
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
     }
     ctx.restore();
     const tx = x + lado + 24;
-    const kcal = `${numeroAr(c.calorias || 0)} kcal`;
+    const kcal = kcalTexto(c);
     ctx.font = `700 ${historia ? 32 : 28}px Poppins, sans-serif`;
     const anchoKcal = ctx.measureText(kcal).width;
     ctx.fillStyle = TINTA;
@@ -604,7 +697,7 @@ function plantillaTicket(ctx, d) {
     const medio = y + alto / 2;
     ctx.font = "700 21px Poppins, sans-serif";
     ctx.fillStyle = "#b8461c";
-    ctx.fillText(tipoInfo(c.tipo).texto.toUpperCase(), tx, medio - 8);
+    ctx.fillText(nombreTipo(c).toUpperCase(), tx, medio - 8);
     ctx.font = `600 ${historia ? 28 : 25}px Poppins, sans-serif`;
     ctx.fillStyle = TINTA;
     ctx.fillText(textoCortado(ctx, (c.descripcion || tipoInfo(c.tipo).texto).trim(), ancho - lado - 24 - anchoKcal - 20), tx, medio + 28);
@@ -656,7 +749,7 @@ export async function armarImagenDia({ comidas, fotos, fecha, total, meta, forma
   const historia = formato === "historia";
   await Promise.all(["600", "700", "800"].map((p) => document.fonts?.load?.(`${p} 40px Poppins`)).filter(Boolean)).catch(() => {});
 
-  const ordenadas = [...comidas].sort((a, b) => ORDEN_DIA.indexOf(a.tipo) - ORDEN_DIA.indexOf(b.tipo) || String(a.creado_en || "").localeCompare(String(b.creado_en || "")));
+  const ordenadas = separarPostres([...comidas].sort((a, b) => ORDEN_DIA.indexOf(a.tipo) - ORDEN_DIA.indexOf(b.tipo) || String(a.creado_en || "").localeCompare(String(b.creado_en || ""))));
   // En el ticket va una foto por comida; en las otras, todas (las extra de una comida también entran).
   const ticket = plantilla === "ticket";
   const conFoto = ordenadas.flatMap((c) => [c.foto_path, ...(ticket ? [] : c.fotos_extra || [])].filter((r) => r && fotos[r]).map((r, n) => ({ comida: c, url: fotos[r], primera: n === 0 })));

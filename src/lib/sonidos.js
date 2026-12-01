@@ -34,6 +34,14 @@ function audio() {
   return contexto;
 }
 
+// Para la música del Wrapped: el audio ya destrabado por un toque, esten o no prendidos los sonidos
+// (la música va igual al video; por el parlante, solo si se quiere).
+export function audioMusica() {
+  const ctx = audio();
+  if (ctx?.state === "suspended") ctx.resume().catch(() => {});
+  return ctx && typeof ctx.createMediaStreamDestination === "function" ? ctx : null;
+}
+
 // Listo para sonar: prendido, con audio y ya destrabado por un toque.
 function listo() {
   if (!sonidosPrendidos()) return null;

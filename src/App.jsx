@@ -41,6 +41,7 @@ const Bienvenida = perezosa(() => import("./vistas/Bienvenida.jsx"));
 const Importar = perezosa(() => import("./vistas/Importar.jsx"));
 const Fiesta = perezosa(() => import("./componentes/Fiesta.jsx"));
 const InformeSemanal = perezosa(() => import("./componentes/InformeSemanal.jsx"));
+const WrappedMes = perezosa(() => import("./componentes/WrappedMes.jsx"));
 import { EVENTO_ACTUALIZACIONES, hayNovedades } from "./data/actualizaciones.js";
 import TirarParaActualizar from "./componentes/TirarParaActualizar.jsx";
 import Logo, { LogoCarga } from "./componentes/Logo.jsx";
@@ -77,7 +78,7 @@ function seMueveDeCostado(elemento) {
     // Fotos ampliadas y hojas abiertas: el gesto es de ellas (pasar de foto, agrandar, cerrar).
     if (el.matches(".visor-foto, .imagen-zoom, .lupa, .receta-foto-grande, .capa")) return true;
     // Con las historias abiertas, deslizar pasa de comida (desayuno, almuerzo...), no de solapa.
-    if (el.matches(".hdia-visor, .historia")) return true;
+    if (el.matches(".hdia-visor, .historia, .wrapped")) return true;
     if (el.scrollWidth > el.clientWidth + 2 && ["auto", "scroll"].includes(getComputedStyle(el).overflowX)) return true;
   }
   return false;
@@ -284,7 +285,7 @@ function Principal({ recuperando, onRecuperado }) {
     const t = e.touches[0];
     const enElBorde = t.clientX < BORDE_PX || t.clientX > innerWidth - BORDE_PX;
     // Con las historias (o el informe) abiertos, el gesto es de ellos: no cambia de solapa.
-    const historiaAbierta = Boolean(document.querySelector(".hdia-visor, .historia"));
+    const historiaAbierta = Boolean(document.querySelector(".hdia-visor, .historia, .wrapped"));
     toque.current = e.touches.length > 1 || enElBorde || historiaAbierta || seMueveDeCostado(e.target) ? null : { x: t.clientX, y: t.clientY, cuando: Date.now() };
   }
 
@@ -399,14 +400,20 @@ function Principal({ recuperando, onRecuperado }) {
       salida = setTimeout(() => {
         delete raiz.dataset.teclado;
         medir();
+        // El teclado tarda en irse del todo: se mide de nuevo cuando terminó.
+        setTimeout(medir, 400);
+        setTimeout(medir, 1000);
       }, 200);
     };
+    const alVolver = () => document.visibilityState === "visible" && setTimeout(medir, 300);
     medir();
     visor?.addEventListener("resize", medir);
     visor?.addEventListener("scroll", medir);
     document.addEventListener("focusin", alEnfocar);
     document.addEventListener("focusout", alSalir);
+    document.addEventListener("visibilitychange", alVolver);
     return () => {
+      document.removeEventListener("visibilitychange", alVolver);
       clearTimeout(salida);
       visor?.removeEventListener("resize", medir);
       visor?.removeEventListener("scroll", medir);
@@ -549,6 +556,7 @@ function Principal({ recuperando, onRecuperado }) {
       <Fiesta abierta={fiesta} onCerrar={() => setFiesta(false)} avisar={avisar} />
       <HojaFestejo />
       <InformeSemanal abiertoAlInicio={pedida === "informe"} />
+      <WrappedMes />
       <Importar
         pedido={importar}
         onCerrar={() => setImportar(null)}

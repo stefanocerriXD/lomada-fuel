@@ -234,6 +234,8 @@ export default function RegistrosDiarios({ fecha }) {
     );
   }
 
+  const conAgua = activos.some((r) => r.agua);
+  const impares = activos.filter((r) => !r.agua).length % 2 === 1;
   return (
     <>
       <article className="tarjeta registros-dia" aria-label="Registros del día">
@@ -241,16 +243,19 @@ export default function RegistrosDiarios({ fecha }) {
           <span className="habito-titulo"><ListChecks size={16} /> {fecha === hoy ? "Hoy" : "Ese día"}</span>
           <button type="button" className="boton-icono chico" onClick={() => setAjustes(true)} aria-label="Elegir registros"><Pencil size={15} /></button>
         </header>
+        {/* De a dos por fila. Si los tildables son impares, el agua entra al lado del último (más angosta);
+            si no hay agua, el último ocupa la fila entera. */}
         <div className="registros-lista">
-          {activos.map((r) => {
+          {activos.map((r, n) => {
             const hecho = marcas.has(`${fecha}|${r.codigo}`);
             const racha = rachaDe(marcas, r.codigo, hoy);
-            if (r.agua) return <FichaAgua key={r.codigo} fecha={fecha} hecho={hecho} racha={racha} alternar={alternar} disponible={extras.disponible} />;
+            if (r.agua) return <FichaAgua key={r.codigo} fecha={fecha} hecho={hecho} racha={racha} alternar={alternar} disponible={extras.disponible} angosta={impares} />;
+            const solo = impares && !conAgua && n === activos.length - 1;
             return (
               <motion.button
                 key={r.codigo}
                 type="button"
-                className={hecho ? "registro hecho" : "registro"}
+                className={`registro${hecho ? " hecho" : ""}${solo ? " entera" : ""}`}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => tocar(r.codigo)}
                 aria-pressed={hecho}
@@ -279,7 +284,7 @@ export default function RegistrosDiarios({ fecha }) {
 }
 
 // El agua en los hábitos: se suma de a vaso; al llegar a la meta se tilda sola (y se destilda si se resta).
-function FichaAgua({ fecha, hecho, racha, alternar, disponible }) {
+function FichaAgua({ fecha, hecho, racha, alternar, disponible, angosta }) {
   const { usuario, extras, salud, cambiarAgua } = useDatos();
   const ml = (extras.agua || []).find((a) => a.usuario_id === usuario.id && a.fecha === fecha)?.ml || 0;
   const meta = useMemo(() => {
@@ -293,11 +298,11 @@ function FichaAgua({ fecha, hecho, racha, alternar, disponible }) {
     if ((valor >= meta) !== hecho) alternar(fecha, "agua");
   }
   return (
-    <div className={hecho ? "registro registro-agua hecho" : "registro registro-agua"}>
+    <div className={`registro registro-agua${hecho ? " hecho" : ""}${angosta ? " angosta" : ""}`}>
       <span className="registro-check" aria-hidden="true">{hecho ? <Check size={17} strokeWidth={3} /> : <Droplets size={17} />}</span>
       <span className="registro-texto">
         <strong>Agua</strong>
-        <small>{litros(ml)} de {litros(meta)} L{racha >= 2 ? ` · ${racha} días` : ""}</small>
+        <small>{angosta ? `${litros(ml)}/${litros(meta)} L` : `${litros(ml)} de ${litros(meta)} L${racha >= 2 ? ` · ${racha} días` : ""}`}</small>
         <span className="registro-agua-barra" aria-hidden="true"><i style={{ width: `${Math.min(ml / meta, 1) * 100}%` }} /></span>
       </span>
       <span className="registro-agua-botones">

@@ -85,13 +85,14 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     return mapa;
   }, []);
 
-  const firmarRutas = useCallback(async (todas) => {
+  const firmarRutas = useCallback(async (todas, { forzar = false } = {}) => {
     // Solo se firma lo nuevo o lo vencido: firmar de nuevo cambia el link y la foto parpadea.
+    // Con `forzar` (una foto que no bajó) se pide un link nuevo sí o sí.
     const ahora = Date.now();
-    const rutas = [...new Set(todas.filter(Boolean))].filter((r) => !(ahora - firmas.current[r] < RENOVAR_FOTOS_MS));
-    if (!rutas.length) return;
+    const rutas = [...new Set(todas.filter(Boolean))].filter((r) => forzar || !(ahora - firmas.current[r] < RENOVAR_FOTOS_MS));
+    if (!rutas.length) return {};
     // Las que ya están guardadas en el celu abren al instante y no se piden de nuevo.
-    const locales = await fotosGuardadas(rutas);
+    const locales = forzar ? {} : await fotosGuardadas(rutas);
     Object.keys(locales).forEach((r) => { firmas.current[r] = Infinity; });
     const faltan = rutas.filter((r) => !locales[r]);
     const { data } = faltan.length ? await supabase.storage.from("fotos").createSignedUrls(faltan, 3600) : { data: [] };
@@ -101,6 +102,8 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     setFotos((prev) => ({ ...prev, ...locales, ...Object.fromEntries(nuevas.map((u) => [u.path, u.signedUrl])) }));
     // Se guardan en el celu recién cuando se ven (antes se bajaban todas las del grupo, aunque nadie las mirara).
     recordarLinks(nuevas.map((u) => ({ ruta: u.path, url: u.signedUrl })));
+    // Los links nuevos, para quien los necesita ya (sin esperar a que se actualice la pantalla).
+    return { ...locales, ...Object.fromEntries(nuevas.map((u) => [u.path, u.signedUrl])) };
   }, []);
 
   const firmarFotos = useCallback((lista) => firmarRutas(lista.flatMap((c) => [c.foto_path, ...(c.fotos_extra || []), c.postre_foto])), [firmarRutas]);

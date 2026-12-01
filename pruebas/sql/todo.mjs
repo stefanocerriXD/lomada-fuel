@@ -1755,3 +1755,31 @@ console.log("backup: pruebas pasadas");
   await db.query("delete from comidas where id = any($1)", [[conFoto, sinFoto]]);
   console.log("074: pruebas pasadas");
 }
+
+// ===== 075: el resumen de la semana con los mejores puntuados =====
+{
+  const s075 = fs.readFileSync(raiz + "075_podio_mejores_puntuados.sql", "utf8");
+  assert.ok(/^[\x01-\x7f]*$/.test(s075), "075 en ASCII");
+  console.log((await db.exec(s075)).at(-1).rows[0].resultado);
+  await db.exec(s075);
+  const yo = U[0];
+  const { grupo_id: g } = await uno("select grupo_id from miembros_grupo where usuario_id = $1 limit 1", [yo]);
+  const companero = (await uno("select usuario_id id from miembros_grupo where grupo_id = $1 and usuario_id <> $2 limit 1", [g, yo])).id;
+  const { inicio, lunes9 } = await uno("select (date_trunc('week', now() at time zone 'America/Argentina/Buenos_Aires')::date - 7)::text inicio, extract(isodow from now() at time zone 'America/Argentina/Buenos_Aires') = 1 and extract(hour from now() at time zone 'America/Argentina/Buenos_Aires') < 9 lunes9");
+  await db.query("delete from mensajes where grupo_id = $1 and bot_semana = $2", [g, inicio]);
+  const nueva = (u, foto) => uno("insert into comidas (usuario_id, tipo, fecha, descripcion, calorias, proteinas, foto_path, grupos) values ($1, 'almuerzo', $2::date + 2, 'Plato', 700, 40, $3, array[$4::uuid]) returning id", [u, inicio, foto, g]);
+  const conFoto = (await nueva(companero, "x/podio.jpg")).id;
+  const otra = (await nueva(yo, "x/podio2.jpg")).id;
+  await db.query("insert into puntajes_comida (comida_id, usuario_id, estrellas) values ($1, $2, 5), ($3, $4, 3)", [conFoto, yo, otra, companero]);
+  const texto = (await uno("select public.armar_resumen_semanal($1) t", [g])).t;
+  if (!lunes9) {
+    const nombre = (u) => uno("select nombre from perfiles where id = $1", [u]).then((r) => r.nombre);
+    assert.ok(texto.includes(`Mejores puntuados\n1. ${await nombre(companero)}, 5,0 (1 voto)\n2. ${await nombre(yo)}, 3,0 (1 voto)`), texto);
+    assert.ok(!/Constancia/.test(texto));
+    assert.match(texto, /Proteína\n1\. /);
+  }
+  await db.query("delete from mensajes where grupo_id = $1 and bot_semana = $2", [g, inicio]);
+  await db.query("delete from puntajes_comida where comida_id = any($1)", [[conFoto, otra]]);
+  await db.query("delete from comidas where id = any($1)", [[conFoto, otra]]);
+  console.log("075: pruebas pasadas");
+}
