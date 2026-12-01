@@ -74,6 +74,31 @@ await p.getByRole("button", { name: "Compartir mi día" }).click();
 await img.waitFor({ timeout: 8000 });
 await p.waitForTimeout(500);
 await bajar("ig-dia-con-postre.jpg");
+// Las otras dos plantillas: en el ticket el postre va en su renglón (con su foto).
+const cambiaImagen = async (antes) => { for (let n = 0; n < 40 && (await img.getAttribute("src")) === antes; n++) await p.waitForTimeout(150); await p.waitForTimeout(300); };
+for (const [plantilla, archivo] of [["Ticket", "ig-dia-postre-ticket.jpg"], ["Collage", "ig-dia-postre-collage.jpg"], ["Grilla", null]]) {
+  const antes = await img.getAttribute("src");
+  await p.getByRole("radio", { name: plantilla }).click();
+  await cambiaImagen(antes);
+  if (archivo) await bajar(archivo);
+}
+// Un postre sin foto: igual aparece ("+ Postre: ..." en la grilla y el collage, su renglón en el ticket).
+await p.keyboard.press("Escape");
+await p.waitForTimeout(500);
+await p.evaluate(() => {
+  const c = window.__db.comidas.find((x) => x.id === "c2");
+  c.postre_foto = null;
+  window.__canalDatos().emitir("comidas", { eventType: "UPDATE", new: c });
+});
+await p.waitForTimeout(800);
+await p.getByRole("button", { name: "Compartir mi día" }).click();
+await img.waitFor({ timeout: 8000 });
+await p.waitForTimeout(700);
+await bajar("ig-dia-postre-sin-foto.jpg");
+const antes = await img.getAttribute("src");
+await p.getByRole("radio", { name: "Ticket" }).click();
+await cambiaImagen(antes);
+await bajar("ig-dia-postre-sin-foto-ticket.jpg");
 
 await b.close();
 assert.deepEqual(errores, []);
