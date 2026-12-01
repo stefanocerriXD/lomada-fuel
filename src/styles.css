@@ -3379,3 +3379,12 @@ html, body { overscroll-behavior-y: none; }
 .wrapped-vacio { margin: auto; max-width: 360px; text-align: center; display: flex; flex-direction: column; gap: 12px; }
 .wrapped-vacio h2 { font-size: 1.4rem; font-weight: 800; }
 .wrapped .girando { animation: girar-marco 0.9s linear infinite; }
+
+/* Hoy: de a dos. Con tildables impares el agua entra al lado del último, más angosta (sin el ícono). */
+.registros-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.registro.entera { grid-column: span 2; }
+.registro-agua.angosta { grid-column: span 1; gap: 6px; padding: 6px 8px 6px 12px; }
+.registro-agua.angosta .registro-check { display: none; }
+.registro-agua.angosta .registro-texto small { white-space: nowrap; }
+.registro-agua.angosta .registro-agua-botones { gap: 4px; }
+.registro-agua.angosta .registro-agua-botones .boton-icono { width: 30px; height: 30px; min-height: 30px; }
