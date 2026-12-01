@@ -102,3 +102,26 @@ export function armarWrapped({ mes, usuarioId, comidas = [], puntajes = [], meda
     vacio: platos.length === 0,
   };
 }
+
+// Tu puesto en las estrellas del grupo en el mes: por persona, el promedio de las estrellas que recibieron
+// sus platos con foto (como el ranking de la semana). `comidas`: las del grupo en el mes; `miembros`: ids del grupo.
+export function puestoEstrellasMes({ mes, usuarioId, comidas = [], puntajes = [], miembros = [] }) {
+  const porComida = puntajesPorComida(puntajes);
+  const delGrupo = new Set(miembros);
+  const porPersona = new Map();
+  for (const c of comidas) {
+    if (!delGrupo.has(c.usuario_id) || !String(c.fecha).startsWith(mes) || !votable(c)) continue;
+    const d = porComida.get(c.id);
+    if (!d?.votos) continue;
+    const p = porPersona.get(c.usuario_id) || { usuarioId: c.usuario_id, votos: 0, suma: 0 };
+    p.votos += d.votos;
+    p.suma += d.suma;
+    porPersona.set(c.usuario_id, p);
+  }
+  const ranking = [...porPersona.values()]
+    .map((p) => ({ ...p, promedio: p.suma / p.votos }))
+    .sort((a, b) => b.promedio - a.promedio || b.votos - a.votos);
+  const indice = ranking.findIndex((p) => p.usuarioId === usuarioId);
+  if (indice < 0 || ranking.length < 2) return null;
+  return { puesto: indice + 1, total: ranking.length, promedio: ranking[indice].promedio, votos: ranking[indice].votos };
+}

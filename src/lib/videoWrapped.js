@@ -430,8 +430,9 @@ function armarEscenas(w, imgs) {
       const tam = Math.min(140, 1300 / Math.max(5, mes.length));
       const altoMosaico = mosaico.length ? filasMosaico * (lado + espacio) + 100 : 0;
       const comi = w.masComido[0] ? ajustar(ctx, `Lo que más comí: ${w.masComido[0].nombre}`, W - 180, [36, 32], 2, 600) : null;
+      const altoRanking = w.ranking ? 120 : 0;
       // Todo el bloque centrado entre arriba y el logo de abajo.
-      const contenido = altoPerfil + altoMosaico + tam + 100 + (comi ? 200 + (comi.lineas.length - 1) * comi.tam * 1.2 + 12 : 120);
+      const contenido = altoPerfil + altoMosaico + tam + 100 + altoRanking + (comi ? 200 + (comi.lineas.length - 1) * comi.tam * 1.2 + 12 : 120);
       const arriba = Math.max(100, 100 + (H - 290 - contenido) / 2);
 
       if (perfil) {
@@ -476,8 +477,33 @@ function armarEscenas(w, imgs) {
         texto(ctx, valor, x, yDatos + 60, { tam: 62, peso: 800, alinear: "center", alfa: a, sube: 20 });
         texto(ctx, rotulo, x, yDatos + 108, { tam: 30, peso: 600, color: "rgba(255,255,255,0.7)", alinear: "center", alfa: a, sube: 20 });
       });
+      // Tu puesto en las estrellas del grupo en el mes, en una pastilla dorada.
+      if (w.ranking) {
+        const a = desde(t, 1.2);
+        const r = w.ranking;
+        const textoPuesto = r.puesto === 1 ? `#1 en estrellas del grupo` : `#${r.puesto} de ${r.total} en estrellas del grupo`;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.font = "800 38px Poppins, sans-serif";
+        const ancho = ctx.measureText(textoPuesto).width + 150 + ctx.measureText(decimal(r.promedio)).width;
+        const x0 = (W - ancho) / 2;
+        const y0 = yDatos + 168 + (1 - a) * 20;
+        ctx.fillStyle = r.puesto === 1 ? "rgba(255,201,77,0.22)" : "rgba(255,255,255,0.1)";
+        redondeado(ctx, x0, y0, ancho, 84, 42);
+        ctx.fill();
+        ctx.strokeStyle = DORADO;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        estrella(ctx, x0 + 50, y0 + 42, 22, DORADO);
+        ctx.fillStyle = "#fff";
+        ctx.textBaseline = "middle";
+        ctx.fillText(textoPuesto, x0 + 88, y0 + 44);
+        ctx.fillStyle = DORADO;
+        ctx.fillText(decimal(r.promedio), x0 + 88 + ctx.measureText(textoPuesto).width + 26, y0 + 44);
+        ctx.restore();
+      }
       if (comi) {
-        comi.lineas.forEach((l, n) => texto(ctx, l, W / 2, yDatos + 200 + n * comi.tam * 1.2, { tam: comi.tam, peso: 600, color: CREMA, alinear: "center", alfa: desde(t, 1.3) }));
+        comi.lineas.forEach((l, n) => texto(ctx, l, W / 2, yDatos + 200 + altoRanking + n * comi.tam * 1.2, { tam: comi.tam, peso: 600, color: CREMA, alinear: "center", alfa: desde(t, 1.3) }));
       }
       pie(ctx, desde(t, 1.1));
     },

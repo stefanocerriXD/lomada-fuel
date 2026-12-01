@@ -43,7 +43,8 @@ const medidas = async () => img.evaluate((el) => [el.naturalWidth, el.naturalHei
 assert.deepEqual(await medidas(), [1080, 1920]);
 await bajar("ig-historia.jpg");
 await p.screenshot({ path: "capturas/ig-hoja.png" });
-await p.getByRole("button", { name: "Compartir", exact: true }).click();
+// El botón de la hoja de Instagram (el cartel del Wrapped también tiene un "Compartir" los primeros días del mes).
+await p.locator(".compartir-ig").getByRole("button", { name: "Compartir", exact: true }).click();
 await p.waitForTimeout(300);
 const compartidos = await p.evaluate(() => window.__compartidos);
 console.log(compartidos);

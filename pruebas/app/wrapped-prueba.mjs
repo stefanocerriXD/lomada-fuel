@@ -47,6 +47,18 @@ assert.equal(w.vasos, 2);
 assert.equal(w.litros, 3.5);
 assert.equal(w.diasGym, 2);
 assert.deepEqual(w.macrosDia, { p: 30, c: 60, g: 20 }, "promedio de macros por día");
+// Tu puesto en las estrellas del grupo en el mes: promedio de lo recibido en platos con foto, solo del grupo y del mes.
+const { puestoEstrellasMes } = await import("../../src/lib/wrapped.js");
+const delGrupo = [
+  comida("g1", "2026-11-05", { foto_path: "a" }),
+  { ...comida("g2", "2026-11-06", { foto_path: "b" }), usuario_id: "u2" },
+  { ...comida("g3", "2026-11-07", { foto_path: "c" }), usuario_id: "u3" },
+  { ...comida("g4", "2026-11-08"), usuario_id: "u3" },
+  { ...comida("g5", "2026-10-30", { foto_path: "d" }), usuario_id: "u2" },
+];
+const votos = [["g1", 4], ["g1", 5], ["g2", 5], ["g3", 3], ["g4", 5], ["g5", 1]].map(([comida_id, estrellas], i) => ({ comida_id, estrellas, usuario_id: `v${i}` }));
+assert.deepEqual(puestoEstrellasMes({ mes: "2026-11", usuarioId: "u1", comidas: delGrupo, puntajes: votos, miembros: ["u1", "u2", "u3"] }), { puesto: 2, total: 3, promedio: 4.5, votos: 2 });
+assert.equal(puestoEstrellasMes({ mes: "2026-11", usuarioId: "u1", comidas: delGrupo, puntajes: votos, miembros: ["u1"] }), null, "solo no hay puesto");
 
 // En la app: el 1 de diciembre aparece el cartel con noviembre; se ve, se graba y se comparte.
 const b = await chromium.launch({ channel: "chrome", headless: true });
@@ -58,6 +70,7 @@ async function abrir(fecha, flags = {}, ruta = "/") {
     localStorage.setItem("comidas-bienvenida", "vista");
     localStorage.setItem("lomada-guia-historias-estrellas", "vista");
     Object.assign(window, flags);
+    if (flags.__sinCodificador) delete window.VideoEncoder;
     const Real = Date;
     const corrimiento = new Real(destino).getTime() - Real.now();
     class Corrido extends Real {
@@ -85,16 +98,32 @@ async function esperar(locator, segundos = 10) {
 const puntajes = [{ comida_id: "c6", usuario_id: "u2", estrellas: 5 }, { comida_id: "c6", usuario_id: "u3", estrellas: 4 }];
 // A 3x: rápido, pero con tiempo para probar la pausa antes de que termine.
 let { ctx, p } = await abrir("2026-12-01T21:00:00-03:00", { __con068: true, __puntajes: puntajes, __wrappedVelocidad: 3 });
+await p.evaluate(() => { navigator.canShare = () => false; });
 const cartel = p.getByRole("button", { name: "Ver tu resumen de noviembre" });
 await cartel.waitFor({ timeout: 8000 });
-// Compartir desde el cartel, sin haberlo visto: ofrece armar el video (se arma mientras se mira).
+// Compartir al instante: el video se arma solo en segundo plano (sin mirarlo) y queda listo para Instagram.
 await p.locator(".cartel-wrapped-acciones button", { hasText: "Compartir" }).click();
 const opciones = p.getByRole("dialog", { name: "Compartir tu noviembre" });
 await opciones.waitFor();
-await opciones.getByRole("button", { name: "Armar mi video" }).click();
+const compartirIg = opciones.getByRole("button", { name: "Compartir en Instagram" });
+for (let n = 0; n < 120 && !(await compartirIg.isEnabled().catch(() => false)); n++) await p.waitForTimeout(250);
+assert.equal(await compartirIg.isEnabled(), true, "el video quedó listo sin mirarlo");
+const [bajada] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), compartirIg.click()]);
+assert.equal(bajada.suggestedFilename(), "lomada-noviembre-2026.mp4");
+// Un mp4 con video H.264 y la música en AAC (lo que Instagram toma).
+const bytes = fs.readFileSync(await bajada.path()).toString("latin1");
+assert.ok(bytes.includes("avc1") && bytes.includes("mp4a"), "video y música");
+const [guardado] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), opciones.getByRole("button", { name: "Guardar video" }).click()]);
+assert.equal(guardado.suggestedFilename(), "lomada-noviembre-2026.mp4");
+await p.keyboard.press("Escape");
 await opciones.waitFor({ state: "detached" });
+
+// Ver: solo para mirar, a pantalla completa (sin botones de compartir).
+await cartel.click();
 const dialogo = p.getByRole("dialog", { name: "Tu resumen de noviembre" });
 await esperar(dialogo);
+assert.equal(await dialogo.getByRole("button", { name: /Compartir|Guardar/ }).count(), 0);
+assert.equal(await p.evaluate(() => document.documentElement.classList.contains("wrapped-abierto")), true, "abierto: fondo oscuro detrás");
 // La música se silencia y se vuelve a prender con el parlante de arriba.
 await dialogo.getByRole("button", { name: "Silenciar la música" }).click();
 assert.equal(await dialogo.getByRole("button", { name: "Escuchar la música" }).getAttribute("aria-pressed"), "true");
@@ -103,6 +132,7 @@ await dialogo.getByRole("button", { name: "Escuchar la música" }).click();
 const avance = () => p.evaluate(() => Number((document.querySelector(".wrapped-avance i")?.style.transform.match(/scaleX\(([\d.e-]+)\)/) || [0, 0])[1]));
 for (let n = 0; n < 40 && (await avance()) < 0.05; n++) await p.waitForTimeout(100);
 const caja = await dialogo.locator(".wrapped-pantalla canvas").boundingBox();
+assert.ok(caja.height > 600, `el video ocupa casi toda la pantalla (${Math.round(caja.height)} px)`);
 await p.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
 await p.mouse.down();
 await p.waitForTimeout(500);
@@ -114,57 +144,39 @@ await p.mouse.up();
 for (let n = 0; n < 30 && (await avance()) <= frenado; n++) await p.waitForTimeout(100);
 assert.equal(await dialogo.getByText("En pausa").count(), 0);
 assert.ok((await avance()) > frenado, "al soltar sigue");
-// Mientras graba, el lienzo se dibuja a cada cuadro: se espera mirando cada medio segundo.
-// La barra de compartir está desde el principio: mientras graba, el botón dice "Preparando el video" y no se puede tocar.
-const compartirIg = dialogo.getByRole("button", { name: "Compartir en Instagram" });
-assert.equal(await compartirIg.count(), 1);
-for (let n = 0; n < 60 && !(await compartirIg.isEnabled()); n++) await p.waitForTimeout(500);
-assert.equal(await dialogo.getByRole("button", { name: "Guardar video" }).isEnabled(), true);
-const datos = await p.evaluate(() => {
+const dibujado = await p.evaluate(() => {
   const c = document.querySelector(".wrapped canvas");
   const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
   let claros = 0;
   for (let i = 0; i < px.length; i += 400) if (px[i] + px[i + 1] + px[i + 2] > 300) claros++;
-  return { claros };
+  return claros;
 });
-assert.ok(datos.claros > 20, "el lienzo tiene algo dibujado");
-// El video sale como archivo; compartir sin menú del celu lo descarga.
-await p.evaluate(() => { navigator.canShare = () => false; });
-const [bajada] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), dialogo.getByRole("button", { name: "Compartir en Instagram" }).click()]);
-assert.match(bajada.suggestedFilename(), /^lomada-noviembre-2026\.(mp4|webm)$/);
-// El video trae la música (pista de audio AAC u Opus adentro del archivo).
-const bytes = fs.readFileSync(await bajada.path()).toString("latin1");
-assert.ok(/mp4a|Opus|A_OPUS/.test(bytes), "el video tiene sonido");
-// Guardar video lo baja (en iPhone abre el menú, que trae "Guardar video").
-const [guardado] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), dialogo.getByRole("button", { name: "Guardar video" }).click()]);
-assert.match(guardado.suggestedFilename(), /^lomada-noviembre-2026\.(mp4|webm)$/);
-const [imagen] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), dialogo.getByRole("button", { name: "Imagen" }).click()]);
-assert.equal(imagen.suggestedFilename(), "lomada-noviembre-2026.jpg");
-await p.screenshot({ path: "capturas/wrapped.png" });
-assert.equal(await p.evaluate(() => document.documentElement.classList.contains("wrapped-abierto")), true, "abierto: fondo oscuro detrás");
+assert.ok(dibujado > 20, "el lienzo tiene algo dibujado");
 await dialogo.getByRole("button", { name: "Cerrar el resumen del mes" }).click();
 // Al cerrar, la app vuelve a su fondo en el acto (no queda oscura mientras se va).
 assert.equal(await p.evaluate(() => document.documentElement.classList.contains("wrapped-abierto")), false);
 await dialogo.waitFor({ state: "detached" });
 // Cerrar el cartel lo saca hasta el mes que viene.
-// Ya visto, el video queda guardado: Compartir en el cartel lo comparte al toque (sin volver a pasarlo).
-await p.locator(".cartel-wrapped-acciones button", { hasText: "Compartir" }).click();
-await opciones.getByRole("button", { name: "Compartir en Instagram" }).waitFor({ timeout: 5000 });
-const [delCartel] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), opciones.getByRole("button", { name: "Compartir en Instagram" }).click()]);
-assert.match(delCartel.suggestedFilename(), /^lomada-noviembre-2026\.(mp4|webm)$/);
-await p.keyboard.press("Escape");
-await opciones.waitFor({ state: "detached" });
-// Y al abrirlo de nuevo, el video guardado ya se comparte desde el primer segundo.
-await cartel.click();
-await esperar(dialogo);
-assert.equal(await dialogo.getByRole("button", { name: "Compartir en Instagram" }).isEnabled(), true);
-await dialogo.getByRole("button", { name: "Cerrar el resumen del mes" }).click();
-await dialogo.waitFor({ state: "detached" });
 await p.getByRole("button", { name: "Cerrar el cartel del resumen del mes" }).click();
 await cartel.waitFor({ state: "detached" });
 await p.reload();
 await p.waitForTimeout(1500);
 assert.equal(await cartel.count(), 0);
+await ctx.close();
+
+// Un celu que no arma el video solo (sin el codificador): se arma mirándolo y al terminar aparecen las sinRapido.
+({ ctx, p } = await abrir("2026-12-01T21:00:00-03:00", { __con068: true, __puntajes: puntajes, __wrappedVelocidad: 8, __sinCodificador: true }));
+await p.evaluate(() => { navigator.canShare = () => false; });
+const sinRapido = p.getByRole("dialog", { name: "Compartir tu noviembre" });
+await p.locator(".cartel-wrapped-acciones button", { hasText: "Compartir" }).click();
+await esperar(sinRapido.getByRole("button", { name: "Armar mi video" }));
+await sinRapido.getByRole("button", { name: "Armar mi video" }).click();
+await esperar(p.getByRole("dialog", { name: "Tu resumen de noviembre" }));
+await esperar(sinRapido.getByRole("button", { name: "Compartir en Instagram" }), 40);
+const [mirado] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), sinRapido.getByRole("button", { name: "Compartir en Instagram" }).click()]);
+assert.match(mirado.suggestedFilename(), /^lomada-noviembre-2026\.(mp4|webm)$/);
+// El grabado mirándolo también trae la música.
+assert.ok(/mp4a|Opus|A_OPUS/.test(fs.readFileSync(await mirado.path()).toString("latin1")), "el video tiene sonido");
 await ctx.close();
 
 // El día 10 no hay cartel, pero desde el perfil se ve el mes que va corriendo.

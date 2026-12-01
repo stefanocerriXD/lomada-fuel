@@ -1,4 +1,4 @@
-// El Wrapped en Safari (el motor del iPhone): el video entra en su lugar y no tapa la barra ni los botones de compartir.
+// El Wrapped en Safari (el motor del iPhone): el video a pantalla completa (de borde a borde), entero y en 9:16.
 // En Chrome se acomodaba solo; en Safari se salía de la caja (la barra naranja quedaba encima del video).
 import assert from "node:assert/strict";
 import { webkit } from "playwright-core";
@@ -30,13 +30,14 @@ await p.locator(".cartel-wrapped-acciones button", { hasText: "Ver" }).click();
 await p.getByRole("dialog", { name: "Tu resumen de noviembre" }).waitFor({ timeout: 8000 });
 await p.waitForTimeout(2500);
 const caja = await p.evaluate(() => {
-  const r = (s) => document.querySelector(s).getBoundingClientRect();
-  return { pantalla: r(".wrapped-pantalla"), lienzo: r(".wrapped canvas"), avance: r(".wrapped-avance"), acciones: r(".wrapped-acciones") };
+  const r = document.querySelector(".wrapped canvas").getBoundingClientRect();
+  return { arriba: r.top, abajo: r.bottom, ancho: r.width, alto: r.height, pantallaAncho: innerWidth, pantallaAlto: innerHeight };
 });
-assert.ok(caja.lienzo.bottom <= caja.pantalla.bottom + 1, "el video no se sale de su lugar");
-assert.ok(caja.lienzo.bottom <= caja.avance.top, "la barra queda abajo del video");
-assert.ok(caja.lienzo.bottom <= caja.acciones.top, "los botones de compartir quedan a la vista");
-assert.ok(Math.abs(caja.lienzo.width / caja.lienzo.height - 9 / 16) < 0.02, "9:16");
+// Pantalla completa: de borde a borde (a lo ancho o a lo alto), entero y sin salirse.
+assert.ok(caja.ancho >= caja.pantallaAncho - 1 || caja.alto >= caja.pantallaAlto - 1, `de borde a borde (${Math.round(caja.ancho)} x ${Math.round(caja.alto)})`);
+assert.ok(caja.arriba >= -1 && caja.abajo <= caja.pantallaAlto + 1, "entero, sin salirse de la pantalla");
+assert.ok(Math.abs(caja.ancho / caja.alto - 9 / 16) < 0.02, "9:16");
+await p.screenshot({ path: "capturas/wrapped-safari.png" });
 await b.close();
 assert.deepEqual(errores, []);
 console.log("ok wrapped en safari");

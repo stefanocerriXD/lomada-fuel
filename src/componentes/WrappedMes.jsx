@@ -1,117 +1,55 @@
 // El resumen del mes tipo Wrapped: se ve como un video (el mismo que se sube a Instagram) con tus números,
-// tus mejores platos y lo que más comiste. Mientras lo mirás se graba; al terminar, se comparte o se guarda.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// tus mejores platos y lo que más comiste. Mientras lo mirás se graba y queda guardado en el celu;
+// se comparte desde el cartel del Resumen (acá solo se mira, a pantalla completa).
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { Download, Image as ImageIcon, LoaderCircle, RotateCcw, Share2, Volume2, VolumeX, X } from "lucide-react";
-import { useDatos } from "../lib/datos.jsx";
-import { armarWrapped, nombreMes } from "../lib/wrapped.js";
-import { formatoVideo, imagenWrapped, prepararWrapped, reproducirWrapped } from "../lib/videoWrapped.js";
+import { LoaderCircle, Volume2, VolumeX, X } from "lucide-react";
+import { nombreMes } from "../lib/wrapped.js";
+import { useArmadoWrapped } from "../lib/armadoWrapped.js";
+import { formatoVideo, imagenWrapped, reproducirWrapped } from "../lib/videoWrapped.js";
 import { tocarMusicaWrapped } from "../lib/musicaWrapped.js";
 import { audioMusica, sonidosPrendidos } from "../lib/sonidos.js";
-import { datosMarco, FORMAS_MARCO, HUECO_MARCO, marcoDe, vibrar } from "./Base.jsx";
-import { EVENTO_WRAPPED, mesDelWrapped } from "./CartelWrapped.jsx";
-import { compartir as compartirArchivo, guardar } from "../lib/compartirArchivo.js";
-import { guardarVideoMes, leerVideoMes } from "../lib/videoGuardado.js";
-
-const compartir = async (archivo) => { if (await compartirArchivo(archivo)) vibrar(14); };
+import { vibrar } from "./Base.jsx";
+import { EVENTO_COMPARTIR, EVENTO_WRAPPED, mesDelWrapped } from "./CartelWrapped.jsx";
+import { guardarVideoMes } from "../lib/videoGuardado.js";
 
 const ANCHO_VIDEO = 720;
 const ALTO_VIDEO = 1280;
 
 export default function WrappedMes({ abiertoAlInicio = false }) {
   // Desde el aviso del mes (?vista=wrapped) se abre solo.
-  const [mes, setMes] = useState(() => (abiertoAlInicio ? mesDelWrapped() : null));
+  const [pedido, setPedido] = useState(() => (abiertoAlInicio ? { mes: mesDelWrapped() } : null));
   useEffect(() => {
-    const abrir = (e) => setMes(e.detail?.mes || null);
+    // `compartir`: se abrió desde "Compartir" en el cartel sin video armado; al terminar vuelve a las opciones.
+    const abrir = (e) => setPedido(e.detail?.mes ? { mes: e.detail.mes, compartir: Boolean(e.detail.compartir) } : null);
     window.addEventListener(EVENTO_WRAPPED, abrir);
     return () => window.removeEventListener(EVENTO_WRAPPED, abrir);
   }, []);
   return createPortal(
-    <AnimatePresence>{mes && <Presentacion key={mes} mes={mes} onCerrar={() => setMes(null)} />}</AnimatePresence>,
+    <AnimatePresence>{pedido && <Presentacion key={pedido.mes} mes={pedido.mes} paraCompartir={pedido.compartir} onCerrar={() => setPedido(null)} />}</AnimatePresence>,
     document.body,
   );
 }
 
-// Las fotos: las de los mejores platos y, para el mosaico del final, esas y las últimas del mes (hasta 6).
-function rutasDe(w, comidas) {
-  const foto = (c) => c.foto_path || c.postre_foto || null;
-  const mejores = w.mejores.map((p) => foto(p.comida));
-  const delMes = comidas
-    .filter((c) => c.usuario_id === w.usuarioId && String(c.fecha).startsWith(w.mes) && !["resumen", "fiesta"].includes(c.tipo) && foto(c))
-    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
-    .map(foto);
-  return { mejores, mosaico: [...new Set([...mejores.filter(Boolean), ...delMes])].slice(0, 6) };
-}
-
-function Presentacion({ mes, onCerrar: alCerrar }) {
+function Presentacion({ mes, paraCompartir = false, onCerrar: alCerrar }) {
   // Al cerrar, el fondo de la app vuelve en el acto (si no, mientras se va el Wrapped la app se ve oscura un instante).
   const onCerrar = useCallback(() => {
     document.documentElement.classList.remove("wrapped-abierto");
     alCerrar();
   }, [alCerrar]);
-  const { usuario, perfiles, comidasLogros, puntajes, extras, aguaLogros, registrosLogros, fotos, firmarRutas } = useDatos();
-  // Se arma una sola vez, cuando ya está toda tu historia y las estrellas (si después llega algo, no se rearma a la mitad).
-  // Las estrellas se esperan un rato; si no llegan, se arma sin ellas.
-  const [w, setW] = useState(null);
-  const [sinEstrellas, setSinEstrellas] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setSinEstrellas(true), 2500);
-    return () => clearTimeout(t);
-  }, []);
-  useEffect(() => {
-    if (w || !comidasLogros || (puntajes === null && !sinEstrellas)) return;
-    setW({ ...armarWrapped({ mes, usuarioId: usuario.id, comidas: comidasLogros, puntajes: puntajes || [], medallas: extras.medallas || [], agua: aguaLogros, registros: registrosLogros }), usuarioId: usuario.id });
-  }, [w, mes, usuario.id, comidasLogros, puntajes, sinEstrellas, extras.medallas, aguaLogros, registrosLogros]);
-  const rutas = useMemo(() => (w && !w.vacio ? rutasDe(w, comidasLogros) : null), [w]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Primero se firman las fotos (las del mes pasado pueden estar fuera de la ventana) y con esos links se arma el video.
-  const fotosAhora = useRef(fotos);
-  fotosAhora.current = fotos;
-  const yo = perfiles[usuario.id];
-  const [armado, setArmado] = useState(null);
-  useEffect(() => {
-    if (!rutas) return undefined;
-    let vivo = true;
-    (async () => {
-      const firmados = (await firmarRutas([...rutas.mejores, ...rutas.mosaico, yo?.foto_path]).catch(() => null)) || {};
-      const url = (r) => (r ? firmados[r] || fotosAhora.current[r] || null : null);
-      const marco = marcoDe(yo?.nivel);
-      const perfil = yo ? {
-        nombre: yo.nombre, color: yo.color, nivel: yo.nivel || 0, marco,
-        forma: marco ? FORMAS_MARCO[marco] || null : null, hueco: marco ? HUECO_MARCO[marco] ?? 8.5 : 0,
-        nombreMarco: marco ? datosMarco(marco)?.[2] : null,
-        foto: yo.foto || url(yo.foto_path),
-      } : null;
-      let listo = await prepararWrapped(w, { mejores: rutas.mejores.map(url), mosaico: rutas.mosaico.map(url), perfil });
-      // Si alguna foto no bajó: link nuevo para esas y otra vuelta.
-      const rutaDe = new Map([...rutas.mejores, ...rutas.mosaico].filter(Boolean).map((r) => [url(r), r]));
-      const fallaron = [...new Set(listo.faltan.map((u) => rutaDe.get(u)).filter(Boolean))];
-      if (vivo && fallaron.length) {
-        const nuevos = (await firmarRutas(fallaron, { forzar: true }).catch(() => null)) || {};
-        const url2 = (r) => (r ? nuevos[r] || url(r) : null);
-        listo = await prepararWrapped(w, { mejores: rutas.mejores.map(url2), mosaico: rutas.mosaico.map(url2), perfil });
-      }
-      if (vivo) setArmado(listo);
-    })();
-    return () => { vivo = false; };
-  }, [rutas]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { w, armado } = useArmadoWrapped(mes);
 
   // Se reproduce (y se graba si el celu puede). "Ver de nuevo" lo vuelve a pasar.
   const lienzo = useRef(null);
   const [vuelta, setVuelta] = useState(0);
   const [avance, setAvance] = useState(0);
-  const [video, setVideo] = useState(null);
-  useEffect(() => {
-    let vivo = true;
-    leerVideoMes(mes).then((v) => { if (vivo && v) setVideo((actual) => actual || v); });
-    return () => { vivo = false; };
-  }, [mes]);
-  const [imagen, setImagen] = useState(null);
+  // La imagen (para los celus que no graban video) y el aviso de que terminó.
+  const imagen = useRef(null);
   const [termino, setTermino] = useState(false);
   useEffect(() => {
     if (!armado || !lienzo.current) return undefined;
-    imagenWrapped(w, armado).then(setImagen).catch(() => {});
+    imagenWrapped(w, armado).then((archivo) => { imagen.current = archivo; }).catch(() => {});
   }, [armado]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Manteniendo el dedo se frena (el video, la grabación y la música).
@@ -174,13 +112,16 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
         corte.signal.addEventListener("abort", () => setTimeout(() => salida.disconnect(), 700));
       }
       reproducirWrapped(w, armado, lienzoActual, { grabar, audio: destino?.stream || null, musica, pausa, alAvanzar: setAvance, cancelar: corte.signal, velocidad })
-        .then((archivo) => {
-          if (archivo) {
-            setVideo(archivo);
-            guardarVideoMes(mes, archivo);
-          }
+        .then(async (archivo) => {
+          // Queda guardado en el celu (el video, o la imagen si no se pudo grabar) para compartirlo desde el Resumen.
+          const guardar = archivo || imagen.current;
+          if (guardar) await guardarVideoMes(mes, guardar);
           setTermino(true);
           vibrar(12);
+          if (paraCompartir && guardar && !corte.signal.aborted) {
+            onCerrar();
+            window.dispatchEvent(new CustomEvent(EVENTO_COMPARTIR, { detail: { mes, archivo: guardar } }));
+          }
         })
         .catch((e) => { if (e?.name !== "AbortError") setTermino(true); });
     })();
@@ -202,7 +143,6 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
   }, [onCerrar]);
 
   const nombre = nombreMes(mes);
-  const grabaVideo = Boolean(formatoVideo());
   return (
     <motion.div
       className="wrapped"
@@ -230,26 +170,14 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
         </div>
       ) : (
         <>
-          <div className="wrapped-pantalla" onPointerDown={apretar} onPointerUp={soltar} onPointerCancel={soltar} onPointerLeave={soltar} onContextMenu={(e) => e.preventDefault()}>
+          {/* Solo para mirar: el video a pantalla completa. Al terminar, un toque lo pasa de nuevo. */}
+          <div className="wrapped-pantalla" onPointerDown={apretar} onPointerUp={soltar} onPointerCancel={soltar} onPointerLeave={soltar} onClick={() => termino && setVuelta((v) => v + 1)} onContextMenu={(e) => e.preventDefault()}>
             <canvas ref={lienzo} width={ANCHO_VIDEO} height={ALTO_VIDEO} className={armado ? "" : "esperando"} aria-label={`Video de tu ${nombre}`} />
             {!armado && <p className="wrapped-cargando sobre"><LoaderCircle size={22} className="girando" /> Juntando tus fotos…</p>}
             {enPausa && <p className="wrapped-pausa" aria-live="polite">En pausa</p>}
           </div>
           <div className="wrapped-avance" aria-hidden="true"><i style={{ transform: `scaleX(${avance})` }} /></div>
-          {/* Siempre a mano: mientras se graba dice "Preparando el video" y la imagen ya se puede compartir. */}
-          <div className="wrapped-acciones">
-            <div className="wrapped-botones">
-              <button className="hp-boton wrapped-principal" onClick={() => compartir(video || imagen)} disabled={!(video || ((termino || !grabaVideo) && imagen))}>
-                <Share2 size={18} /> Compartir en Instagram
-              </button>
-            </div>
-            <div className="wrapped-botones">
-              <button className="hp-boton claro" onClick={() => guardar(video)} disabled={!video}><Download size={18} /> Guardar video</button>
-              <button className="hp-boton claro" onClick={() => (video ? guardar(imagen) : compartir(imagen))} disabled={!imagen}><ImageIcon size={18} /> Imagen</button>
-              <button className="hp-boton claro" onClick={() => setVuelta((v) => v + 1)} disabled={!termino} aria-label="Ver de nuevo"><RotateCcw size={18} /></button>
-            </div>
-          </div>
-          <p className="wrapped-nota">{termino || video ? "En el menú elegí Instagram y después Historia. El video ya trae la música." : armado ? "Mantené apretado para frenar · al terminar se activan los botones" : " "}</p>
+          <p className="wrapped-nota">{termino ? "Tocá el video para verlo de nuevo · lo compartís desde el Resumen" : armado ? "Mantené apretado para frenar" : " "}</p>
         </>
       )}
     </motion.div>
