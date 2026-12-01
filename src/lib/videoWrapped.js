@@ -1,6 +1,6 @@
 // El Wrapped del mes para Instagram: un video 9:16 que se dibuja y se graba en el celu (canvas + MediaRecorder),
 // sin servicios de afuera. Si el celu no graba video, sale una imagen (el cuadro final).
-import { cargarFoto, dibujarCubriendo, logoApp, redondeado, renglones } from "./imagenInstagram.js";
+import { cargarFoto, dibujarCubriendo, logoApp, redondeado } from "./imagenInstagram.js";
 import { tipoInfo } from "./macros.js";
 
 const W = 1080;
@@ -406,41 +406,6 @@ function armarEscenas(w, imgs) {
           texto(ctx, `${miles(gramos)} g`, x - 82, 1510, { tam: 62, peso: 800, alfa: b, sube: 20 });
         });
         texto(ctx, "por día", W / 2, 1600, { tam: 34, peso: 600, color: "rgba(255,255,255,0.6)", alinear: "center", alfa: desde(t, 2.4) });
-        pie(ctx, desde(t, 0.6));
-      },
-    });
-  }
-
-  const extras = [
-    w.semanasChef > 0 && [w.semanasChef, w.semanasChef === 1 ? "semana de chef" : "semanas de chef"],
-    w.votosRecibidos > 0 && [w.votosRecibidos, w.votosRecibidos === 1 ? "estrella recibida" : "votos a mis platos"],
-    w.diasGym > 0 && [w.diasGym, w.diasGym === 1 ? "día de gym" : "días de gym"],
-    w.litros > 0 && [w.litros, "litros de agua", true],
-    w.noches > 0 && [w.noches, w.noches === 1 ? "noche de fiesta" : "noches de fiesta"],
-    w.diste > 0 && [w.diste, "platos que puntué"],
-  ].filter(Boolean).slice(0, 4);
-  if (extras.length >= 2) {
-    escenas.push({
-      dura: 2.8,
-      dibujar(ctx, t) {
-        fondo(ctx, t + 12);
-        texto(ctx, "Y ADEMÁS", W / 2, 440, { tam: 64, peso: 800, alinear: "center", alfa: desde(t, 0.05), sube: 30 });
-        extras.forEach(([valor, rotulo, conComa], i) => {
-          const a = desde(t, 0.25 + i * 0.22, 0.6);
-          const x = 90 + (i % 2) * 460;
-          const y = 560 + Math.floor(i / 2) * 470;
-          ctx.save();
-          ctx.globalAlpha = a;
-          ctx.translate(0, (1 - a) * 60);
-          ctx.fillStyle = i % 3 ? "rgba(255,255,255,0.09)" : "rgba(232,88,42,0.3)";
-          redondeado(ctx, x, y, 440, 420, 44);
-          ctx.fill();
-          const v = valor * desde(t, 0.25 + i * 0.22, 1);
-          texto(ctx, conComa ? decimal(v) : miles(v), x + 220, y + 220, { tam: 130, peso: 800, alinear: "center" });
-          ctx.font = "600 36px Poppins, sans-serif";
-          renglones(ctx, rotulo, 380, 2).forEach((l, n) => texto(ctx, l, x + 220, y + 300 + n * 44, { tam: 36, peso: 600, color: CREMA, alinear: "center" }));
-          ctx.restore();
-        });
         pie(ctx, desde(t, 0.6));
       },
     });
