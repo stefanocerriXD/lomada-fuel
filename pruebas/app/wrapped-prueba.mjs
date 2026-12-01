@@ -73,13 +73,28 @@ async function abrir(fecha, flags = {}, ruta = "/") {
   return { ctx, p };
 }
 
+// Mientras el video se graba, las esperas de Playwright se traban: se espera mirando cada 200 ms.
+async function esperar(locator, segundos = 10) {
+  for (let n = 0; n < segundos * 5; n++) {
+    if (await locator.count()) return;
+    await new Promise((ok) => setTimeout(ok, 200));
+  }
+  throw new Error(`no apareció: ${locator}`);
+}
+
 const puntajes = [{ comida_id: "c6", usuario_id: "u2", estrellas: 5 }, { comida_id: "c6", usuario_id: "u3", estrellas: 4 }];
-let { ctx, p } = await abrir("2026-12-01T21:00:00-03:00", { __con068: true, __puntajes: puntajes, __wrappedVelocidad: 8 });
+// A 3x: rápido, pero con tiempo para probar la pausa antes de que termine.
+let { ctx, p } = await abrir("2026-12-01T21:00:00-03:00", { __con068: true, __puntajes: puntajes, __wrappedVelocidad: 3 });
 const cartel = p.getByRole("button", { name: "Ver tu resumen de noviembre" });
 await cartel.waitFor({ timeout: 8000 });
-await cartel.click();
+// Compartir desde el cartel, sin haberlo visto: ofrece armar el video (se arma mientras se mira).
+await p.locator(".cartel-wrapped-acciones button", { hasText: "Compartir" }).click();
+const opciones = p.getByRole("dialog", { name: "Compartir tu noviembre" });
+await opciones.waitFor();
+await opciones.getByRole("button", { name: "Armar mi video" }).click();
+await opciones.waitFor({ state: "detached" });
 const dialogo = p.getByRole("dialog", { name: "Tu resumen de noviembre" });
-await dialogo.waitFor({ timeout: 8000 });
+await esperar(dialogo);
 // La música se silencia y se vuelve a prender con el parlante de arriba.
 await dialogo.getByRole("button", { name: "Silenciar la música" }).click();
 assert.equal(await dialogo.getByRole("button", { name: "Escuchar la música" }).getAttribute("aria-pressed"), "true");
@@ -132,6 +147,19 @@ await dialogo.getByRole("button", { name: "Cerrar el resumen del mes" }).click()
 assert.equal(await p.evaluate(() => document.documentElement.classList.contains("wrapped-abierto")), false);
 await dialogo.waitFor({ state: "detached" });
 // Cerrar el cartel lo saca hasta el mes que viene.
+// Ya visto, el video queda guardado: Compartir en el cartel lo comparte al toque (sin volver a pasarlo).
+await p.locator(".cartel-wrapped-acciones button", { hasText: "Compartir" }).click();
+await opciones.getByRole("button", { name: "Compartir en Instagram" }).waitFor({ timeout: 5000 });
+const [delCartel] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), opciones.getByRole("button", { name: "Compartir en Instagram" }).click()]);
+assert.match(delCartel.suggestedFilename(), /^lomada-noviembre-2026\.(mp4|webm)$/);
+await p.keyboard.press("Escape");
+await opciones.waitFor({ state: "detached" });
+// Y al abrirlo de nuevo, el video guardado ya se comparte desde el primer segundo.
+await cartel.click();
+await esperar(dialogo);
+assert.equal(await dialogo.getByRole("button", { name: "Compartir en Instagram" }).isEnabled(), true);
+await dialogo.getByRole("button", { name: "Cerrar el resumen del mes" }).click();
+await dialogo.waitFor({ state: "detached" });
 await p.getByRole("button", { name: "Cerrar el cartel del resumen del mes" }).click();
 await cartel.waitFor({ state: "detached" });
 await p.reload();

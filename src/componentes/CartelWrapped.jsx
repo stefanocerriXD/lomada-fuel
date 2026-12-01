@@ -1,11 +1,13 @@
 // El cartel del resumen del mes (tipo Wrapped) arriba del Resumen: los primeros días de cada mes, con el mes anterior.
 // La presentación (WrappedMes) se baja recién al abrirla.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronRight, X } from "lucide-react";
+import { ChevronRight, Download, Play, Share2, X } from "lucide-react";
 import { fechaLocal } from "../lib/fechas.js";
 import { mesAnterior, nombreMes, wrappedListo } from "../lib/wrapped.js";
-import { vibrar } from "./Base.jsx";
+import { Hoja, vibrar } from "./Base.jsx";
+import { compartir, guardar } from "../lib/compartirArchivo.js";
+import { EVENTO_VIDEO, leerVideoMes } from "../lib/videoGuardado.js";
 import Logo from "./Logo.jsx";
 
 export const EVENTO_WRAPPED = "lomada:wrapped";
@@ -21,6 +23,17 @@ export default function CartelWrapped() {
   const mes = mesAnterior(hoy);
   const [cerrado, setCerrado] = useState(() => leerCerrado() === mes);
   const visible = wrappedListo(hoy) && !cerrado;
+  // El video ya armado (si lo viste): se comparte al toque, sin volver a pasarlo.
+  const [video, setVideo] = useState(null);
+  const [opciones, setOpciones] = useState(false);
+  useEffect(() => {
+    if (!visible) return undefined;
+    let vivo = true;
+    const cargar = () => leerVideoMes(mes).then((v) => vivo && setVideo(v));
+    cargar();
+    window.addEventListener(EVENTO_VIDEO, cargar);
+    return () => { vivo = false; window.removeEventListener(EVENTO_VIDEO, cargar); };
+  }, [visible, mes]);
 
   function cerrar(e) {
     e.stopPropagation();
@@ -30,6 +43,7 @@ export default function CartelWrapped() {
   }
 
   return (
+    <>
     <AnimatePresence initial>
       {visible && (
         <motion.div
@@ -54,8 +68,27 @@ export default function CartelWrapped() {
             <span className="cartel-flecha" aria-hidden="true"><ChevronRight size={20} /></span>
           </motion.button>
           <button className="cartel-cerrar" onClick={cerrar} aria-label="Cerrar el cartel del resumen del mes"><X size={16} /></button>
+          <div className="cartel-wrapped-acciones">
+            <button type="button" onClick={() => { vibrar(8); abrirWrapped(mes); }}><Play size={15} /> Ver</button>
+            <button type="button" onClick={() => { vibrar(8); setOpciones(true); }}><Share2 size={15} /> Compartir</button>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>
+    <Hoja abierta={opciones} onCerrar={() => setOpciones(false)} titulo={`Compartir tu ${nombreMes(mes)}`}>
+        {video ? (
+          <div className="wrapped-opciones">
+            <button className="boton" onClick={() => compartir(video)}><Share2 size={17} /> Compartir en Instagram</button>
+            <button className="boton boton-secundario" onClick={() => guardar(video)}><Download size={17} /> Guardar video</button>
+            <p className="nota">En el menú elegí Instagram y después Historia. El video ya trae la música.</p>
+          </div>
+        ) : (
+          <div className="wrapped-opciones">
+            <p className="nota">Tu video se arma mientras lo mirás (unos 20 segundos). Después queda guardado y lo compartís desde acá al toque.</p>
+            <button className="boton" onClick={() => { setOpciones(false); abrirWrapped(mes); }}><Play size={17} /> Armar mi video</button>
+          </div>
+        )}
+    </Hoja>
+    </>
   );
 }

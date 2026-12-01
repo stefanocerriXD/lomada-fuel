@@ -11,6 +11,10 @@ import { tocarMusicaWrapped } from "../lib/musicaWrapped.js";
 import { audioMusica, sonidosPrendidos } from "../lib/sonidos.js";
 import { datosMarco, FORMAS_MARCO, HUECO_MARCO, marcoDe, vibrar } from "./Base.jsx";
 import { EVENTO_WRAPPED, mesDelWrapped } from "./CartelWrapped.jsx";
+import { compartir as compartirArchivo, guardar } from "../lib/compartirArchivo.js";
+import { guardarVideoMes, leerVideoMes } from "../lib/videoGuardado.js";
+
+const compartir = async (archivo) => { if (await compartirArchivo(archivo)) vibrar(14); };
 
 const ANCHO_VIDEO = 720;
 const ALTO_VIDEO = 1280;
@@ -27,42 +31,6 @@ export default function WrappedMes({ abiertoAlInicio = false }) {
     <AnimatePresence>{mes && <Presentacion key={mes} mes={mes} onCerrar={() => setMes(null)} />}</AnimatePresence>,
     document.body,
   );
-}
-
-const puedeCompartir = (archivo) => {
-  try {
-    return Boolean(navigator.canShare?.({ files: [archivo] }));
-  } catch {
-    return false;
-  }
-};
-
-function descargar(archivo) {
-  const url = URL.createObjectURL(archivo);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = archivo.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-
-// Guardar: en iPhone el menú del celu (trae "Guardar video" / "Guardar imagen" para que vaya a Fotos); en el resto se baja.
-const esIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-function guardar(archivo) {
-  if (esIphone() && puedeCompartir(archivo)) return compartir(archivo);
-  descargar(archivo);
-}
-
-async function compartir(archivo) {
-  if (!puedeCompartir(archivo)) return descargar(archivo);
-  try {
-    await navigator.share({ files: [archivo] });
-    vibrar(14);
-  } catch (e) {
-    if (e?.name !== "AbortError") descargar(archivo);
-  }
 }
 
 // Las fotos: las de los mejores platos y, para el mosaico del final, esas y las últimas del mes (hasta 6).
@@ -134,6 +102,11 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
   const [vuelta, setVuelta] = useState(0);
   const [avance, setAvance] = useState(0);
   const [video, setVideo] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    leerVideoMes(mes).then((v) => { if (vivo && v) setVideo((actual) => actual || v); });
+    return () => { vivo = false; };
+  }, [mes]);
   const [imagen, setImagen] = useState(null);
   const [termino, setTermino] = useState(false);
   useEffect(() => {
@@ -201,7 +174,14 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
         corte.signal.addEventListener("abort", () => setTimeout(() => salida.disconnect(), 700));
       }
       reproducirWrapped(w, armado, lienzoActual, { grabar, audio: destino?.stream || null, musica, pausa, alAvanzar: setAvance, cancelar: corte.signal, velocidad })
-        .then((archivo) => { if (archivo) setVideo(archivo); setTermino(true); vibrar(12); })
+        .then((archivo) => {
+          if (archivo) {
+            setVideo(archivo);
+            guardarVideoMes(mes, archivo);
+          }
+          setTermino(true);
+          vibrar(12);
+        })
         .catch((e) => { if (e?.name !== "AbortError") setTermino(true); });
     })();
     return () => corte.abort();
@@ -259,8 +239,8 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
           {/* Siempre a mano: mientras se graba dice "Preparando el video" y la imagen ya se puede compartir. */}
           <div className="wrapped-acciones">
             <div className="wrapped-botones">
-              <button className="hp-boton wrapped-principal" aria-label="Compartir en Instagram" onClick={() => compartir(video || imagen)} disabled={!(video || ((termino || !grabaVideo) && imagen))}>
-                {video || termino || !grabaVideo ? <><Share2 size={18} /> Compartir en Instagram</> : <><LoaderCircle size={18} className="girando" /> Preparando el video…</>}
+              <button className="hp-boton wrapped-principal" onClick={() => compartir(video || imagen)} disabled={!(video || ((termino || !grabaVideo) && imagen))}>
+                <Share2 size={18} /> Compartir en Instagram
               </button>
             </div>
             <div className="wrapped-botones">
@@ -269,7 +249,7 @@ function Presentacion({ mes, onCerrar: alCerrar }) {
               <button className="hp-boton claro" onClick={() => setVuelta((v) => v + 1)} disabled={!termino} aria-label="Ver de nuevo"><RotateCcw size={18} /></button>
             </div>
           </div>
-          <p className="wrapped-nota">{termino ? "En el menú elegí Instagram y después Historia. El video ya trae la música." : armado ? "Mantené apretado para frenar · el video queda listo al terminar" : " "}</p>
+          <p className="wrapped-nota">{termino || video ? "En el menú elegí Instagram y después Historia. El video ya trae la música." : armado ? "Mantené apretado para frenar · al terminar se activan los botones" : " "}</p>
         </>
       )}
     </motion.div>
