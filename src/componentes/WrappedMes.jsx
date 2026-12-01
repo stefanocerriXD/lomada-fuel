@@ -144,20 +144,26 @@ function Presentacion({ mes, onCerrar }) {
     const velocidad = window.__wrappedVelocidad || 1;
     const grabar = Boolean(formatoVideo());
     const audio = audioMusica();
-    let musica = null;
-    let destino = null;
-    if (audio?.state === "running") {
-      const salida = audio.createGain();
-      salida.gain.value = conSonidoRef.current ? 1 : 0;
-      salida.connect(audio.destination);
-      parlante.current = salida;
-      destino = grabar ? audio.createMediaStreamDestination() : null;
-      musica = tocarMusicaWrapped(audio, { duracion: armado.duracion + 0.5, salidas: [salida, destino].filter(Boolean) });
-      corte.signal.addEventListener("abort", () => setTimeout(() => salida.disconnect(), 700));
-    }
-    reproducirWrapped(w, armado, lienzo.current, { grabar, audio: destino?.stream || null, musica, pausa, alAvanzar: setAvance, cancelar: corte.signal, velocidad })
-      .then((archivo) => { if (archivo) setVideo(archivo); setTermino(true); vibrar(12); })
-      .catch((e) => { if (e?.name !== "AbortError") setTermino(true); });
+    const lienzoActual = lienzo.current;
+    (async () => {
+      // El audio se destraba con el primer toque: si todavía no terminó, se espera un instante.
+      if (audio && audio.state !== "running") await Promise.race([audio.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 600))]);
+      if (corte.signal.aborted) return;
+      let musica = null;
+      let destino = null;
+      if (audio?.state === "running") {
+        const salida = audio.createGain();
+        salida.gain.value = conSonidoRef.current ? 1 : 0;
+        salida.connect(audio.destination);
+        parlante.current = salida;
+        destino = grabar ? audio.createMediaStreamDestination() : null;
+        musica = tocarMusicaWrapped(audio, { duracion: armado.duracion + 0.5, salidas: [salida, destino].filter(Boolean) });
+        corte.signal.addEventListener("abort", () => setTimeout(() => salida.disconnect(), 700));
+      }
+      reproducirWrapped(w, armado, lienzoActual, { grabar, audio: destino?.stream || null, musica, pausa, alAvanzar: setAvance, cancelar: corte.signal, velocidad })
+        .then((archivo) => { if (archivo) setVideo(archivo); setTermino(true); vibrar(12); })
+        .catch((e) => { if (e?.name !== "AbortError") setTermino(true); });
+    })();
     return () => corte.abort();
   }, [armado, vuelta]); // eslint-disable-line react-hooks/exhaustive-deps
 
