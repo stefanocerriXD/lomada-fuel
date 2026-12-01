@@ -16,7 +16,7 @@ const MACROS = [
   ["grasas", "G", "Grasas", "#dc6bb6"],
 ];
 
-function cargarImagen(src) {
+export function cargarImagen(src) {
   return new Promise((ok, mal) => {
     const img = new Image();
     img.onload = () => ok(img);
@@ -26,7 +26,7 @@ function cargarImagen(src) {
 }
 
 // La foto viene firmada desde otro dominio: se baja como blob para que el canvas se pueda exportar.
-async function cargarFoto(url) {
+export async function cargarFoto(url) {
   if (!url) return null;
   try {
     const res = await fetch(url);
@@ -42,7 +42,7 @@ async function cargarFoto(url) {
   }
 }
 
-function redondeado(ctx, x, y, w, h, r) {
+export function redondeado(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -53,7 +53,7 @@ function redondeado(ctx, x, y, w, h, r) {
 }
 
 // Corta el título en renglones; el último lleva "…" si no entra.
-function renglones(ctx, texto, ancho, maximo) {
+export function renglones(ctx, texto, ancho, maximo) {
   const palabras = texto.split(/\s+/).filter(Boolean);
   const lineas = [];
   let actual = "";
@@ -74,7 +74,7 @@ function renglones(ctx, texto, ancho, maximo) {
   return cortadas;
 }
 
-function dibujarCubriendo(ctx, img, x, y, w, h) {
+export function dibujarCubriendo(ctx, img, x, y, w, h) {
   const escala = Math.max(w / img.width, h / img.height);
   const iw = img.width * escala;
   const ih = img.height * escala;
@@ -89,7 +89,7 @@ const fechaLinda = (fecha) => {
 
 // El logo de la app ("Disco de lomada", mismas medidas que Logo.jsx), con los cubiertos blancos porque va sobre la foto.
 // Se arma en un lienzo aparte: el aro que separa los cubiertos del disco se recorta sin tocar la foto.
-function logoApp(ctx, x, y, tam, cubiertos = "#fff") {
+export function logoApp(ctx, x, y, tam, cubiertos = "#fff") {
   const lado = Math.ceil(tam);
   const lienzo = document.createElement("canvas");
   lienzo.width = lado;

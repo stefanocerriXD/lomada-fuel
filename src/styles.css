@@ -3353,3 +3353,29 @@ html, body { overscroll-behavior-y: none; }
 /* Foto abierta: fijarla arriba del perfil (o soltarla). */
 .visor-fijar { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 4px 0; padding: 6px 12px; border-radius: 99px; background: rgb(255 255 255 / 16%); color: #fff; font-size: 0.8rem; font-weight: 700; }
 .visor-fijar.activo { background: #fff; color: #111; }
+
+/* ---------- Resumen del mes (Wrapped) ---------- */
+.cartel-wrapped .cartel-informe { background: linear-gradient(135deg, #2a140a, #6e2810 55%, #e8582a); }
+.perfil-ig-acciones { display: flex; gap: 6px; flex-shrink: 0; }
+.perfil-mes { background: linear-gradient(135deg, #e8582a, #dc6bb6); color: #fff; border-color: transparent; }
+.wrapped { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); background: #0b0604; color: #fff; overflow: hidden; touch-action: manipulation; }
+.wrapped-cabecera { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 460px; }
+.wrapped-cabecera span { display: flex; flex-direction: column; line-height: 1.15; }
+.wrapped-cabecera small { font-size: 0.75rem; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.wrapped-cabecera strong { font-size: 1.15rem; font-weight: 800; text-transform: capitalize; }
+.wrapped-pantalla { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; width: 100%; }
+.wrapped-pantalla canvas { height: 100%; max-height: 100%; max-width: 100%; aspect-ratio: 9 / 16; object-fit: contain; border-radius: 22px; background: #120a06; box-shadow: 0 18px 50px rgb(0 0 0 / 55%); }
+.wrapped-pantalla canvas.esperando { opacity: 0.35; }
+.wrapped-cargando { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; margin: auto; }
+.wrapped-cargando.sobre { position: absolute; inset: 0; margin: 0; }
+.wrapped-avance { width: 100%; max-width: 360px; height: 4px; border-radius: 4px; background: rgb(255 255 255 / 16%); overflow: hidden; }
+.wrapped-avance i { display: block; height: 100%; background: #e8582a; transform-origin: left; }
+.wrapped-botones { display: flex; gap: 8px; width: 100%; max-width: 460px; }
+.wrapped-botones .hp-boton { flex: 1; padding: 0 14px; white-space: nowrap; }
+.wrapped-botones .wrapped-principal { background: #e8582a; }
+.wrapped-botones .hp-boton:last-child { flex: 0 0 52px; }
+.wrapped-botones .hp-boton.claro { color: #2a140a; }
+.wrapped-nota { min-height: 1.2em; margin: 0; font-size: 0.82rem; opacity: 0.7; text-align: center; }
+.wrapped-vacio { margin: auto; max-width: 360px; text-align: center; display: flex; flex-direction: column; gap: 12px; }
+.wrapped-vacio h2 { font-size: 1.4rem; font-weight: 800; }
+.wrapped .girando { animation: girar-marco 0.9s linear infinite; }

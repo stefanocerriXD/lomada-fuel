@@ -9,6 +9,7 @@ import { calcularRacha, sumarComidas, TIPOS, tipoInfo } from "../lib/macros.js";
 import { Indicador, Anillo, Avatar, BarraMacros, Numero, vibrar } from "../componentes/Base.jsx";
 import InvitacionesComida from "../componentes/InvitacionesComida.jsx";
 import { abrirInforme, CartelInforme } from "../componentes/CartelInforme.jsx";
+import CartelWrapped from "../componentes/CartelWrapped.jsx";
 import { FOTOS_POR_DIA, fotosDelDia } from "../lib/multas.js";
 import { esDeAppleSalud } from "../lib/importar.js";
 import { copiarComida, olvidarCopiada, sePuedeCopiar, useComidaCopiada } from "../lib/comidaCopiada.js";
@@ -101,6 +102,7 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
   return (
     <>
       {/* El cartel del informe (domingo y lunes), el saludo con la racha y la foto de hoy, y las historias del día. */}
+      {fecha === hoy && <CartelWrapped />}
       {fecha === hoy && <CartelInforme />}
       <div className="dia-encabezado">
         <p className="dia-titulo">{fecha === hoy ? `${saludo()}, ${yo.nombre}` : nombreDia(fecha)}</p>

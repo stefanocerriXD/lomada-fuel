@@ -1,0 +1,191 @@
+// El resumen del mes tipo Wrapped: se ve como un video (el mismo que se sube a Instagram) con tus números,
+// tus mejores platos y lo que más comiste. Mientras lo mirás se graba; al terminar, se comparte o se guarda.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "motion/react";
+import { Download, LoaderCircle, RotateCcw, Share2, X } from "lucide-react";
+import { useDatos } from "../lib/datos.jsx";
+import { armarWrapped } from "../lib/wrapped.js";
+import { formatoVideo, grabarWrapped, imagenWrapped, prepararWrapped } from "../lib/videoWrapped.js";
+import { musiquita } from "../lib/sonidos.js";
+import { vibrar } from "./Base.jsx";
+import { EVENTO_WRAPPED } from "./CartelWrapped.jsx";
+
+const ANCHO_VIDEO = 720;
+const ALTO_VIDEO = 1280;
+
+export default function WrappedMes() {
+  const [mes, setMes] = useState(null);
+  useEffect(() => {
+    const abrir = (e) => setMes(e.detail?.mes || null);
+    window.addEventListener(EVENTO_WRAPPED, abrir);
+    return () => window.removeEventListener(EVENTO_WRAPPED, abrir);
+  }, []);
+  return createPortal(
+    <AnimatePresence>{mes && <Presentacion key={mes} mes={mes} onCerrar={() => setMes(null)} />}</AnimatePresence>,
+    document.body,
+  );
+}
+
+const puedeCompartir = (archivo) => {
+  try {
+    return Boolean(navigator.canShare?.({ files: [archivo] }));
+  } catch {
+    return false;
+  }
+};
+
+function descargar(archivo) {
+  const url = URL.createObjectURL(archivo);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = archivo.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function compartir(archivo) {
+  if (!puedeCompartir(archivo)) return descargar(archivo);
+  try {
+    await navigator.share({ files: [archivo] });
+    vibrar(14);
+  } catch (e) {
+    if (e?.name !== "AbortError") descargar(archivo);
+  }
+}
+
+// Las fotos: las de los mejores platos y, para el mosaico del final, esas y las últimas del mes (hasta 6).
+function rutasDe(w, comidas) {
+  const foto = (c) => c.foto_path || c.postre_foto || null;
+  const mejores = w.mejores.map((p) => foto(p.comida));
+  const delMes = comidas
+    .filter((c) => c.usuario_id === w.usuarioId && String(c.fecha).startsWith(w.mes) && !["resumen", "fiesta"].includes(c.tipo) && foto(c))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+    .map(foto);
+  return { mejores, mosaico: [...new Set([...mejores.filter(Boolean), ...delMes])].slice(0, 6) };
+}
+
+function Presentacion({ mes, onCerrar }) {
+  const { usuario, comidasLogros, puntajes, extras, aguaLogros, registrosLogros, fotos, firmarRutas } = useDatos();
+  const w = useMemo(() => {
+    if (!comidasLogros) return null;
+    return { ...armarWrapped({ mes, usuarioId: usuario.id, comidas: comidasLogros, puntajes: puntajes || [], medallas: extras.medallas || [], agua: aguaLogros, registros: registrosLogros }), usuarioId: usuario.id };
+  }, [mes, usuario.id, comidasLogros, puntajes, extras.medallas, aguaLogros, registrosLogros]);
+  const rutas = useMemo(() => (w && !w.vacio ? rutasDe(w, comidasLogros) : null), [w]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Primero se firman las fotos (las del mes pasado pueden estar fuera de la ventana), después se arma el video.
+  const [firmado, setFirmado] = useState(false);
+  useEffect(() => {
+    if (!rutas) return undefined;
+    let vivo = true;
+    firmarRutas([...rutas.mejores, ...rutas.mosaico]).catch(() => {}).finally(() => vivo && setFirmado(true));
+    return () => { vivo = false; };
+  }, [rutas, firmarRutas]);
+
+  const [armado, setArmado] = useState(null);
+  const preparando = useRef(false);
+  useEffect(() => {
+    if (!firmado || !w || preparando.current) return;
+    preparando.current = true;
+    prepararWrapped(w, { mejores: rutas.mejores.map((r) => (r ? fotos[r] : null)), mosaico: rutas.mosaico.map((r) => fotos[r]) }).then(setArmado);
+  }, [firmado, fotos, w, rutas]);
+
+  // Se reproduce (y se graba si el celu puede). "Ver de nuevo" lo vuelve a pasar.
+  const lienzo = useRef(null);
+  const [vuelta, setVuelta] = useState(0);
+  const [avance, setAvance] = useState(0);
+  const [video, setVideo] = useState(null);
+  const [imagen, setImagen] = useState(null);
+  const [termino, setTermino] = useState(false);
+  useEffect(() => {
+    if (!armado || !lienzo.current) return undefined;
+    imagenWrapped(w, armado).then(setImagen).catch(() => {});
+  }, [armado]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!armado || !lienzo.current) return undefined;
+    musiquita();
+    setTermino(false);
+    setAvance(0);
+    const corte = new AbortController();
+    const velocidad = window.__wrappedVelocidad || 1;
+    if (formatoVideo()) {
+      grabarWrapped(w, armado, lienzo.current, { alAvanzar: setAvance, cancelar: corte.signal, velocidad })
+        .then((archivo) => { setVideo(archivo); setTermino(true); vibrar(12); })
+        .catch((e) => { if (e?.name !== "AbortError") setTermino(true); });
+    } else {
+      // Sin video: se ve igual la animación y se comparte la imagen.
+      const ctx = lienzo.current.getContext("2d");
+      ctx.setTransform(ANCHO_VIDEO / 1080, 0, 0, ANCHO_VIDEO / 1080, 0, 0);
+      const inicio = performance.now();
+      let cuadro;
+      const paso = (ahora) => {
+        const t = ((ahora - inicio) / 1000) * velocidad;
+        armado.dibujar(ctx, Math.min(t, armado.duracion));
+        setAvance(Math.min(1, t / armado.duracion));
+        if (t >= armado.duracion) return setTermino(true);
+        cuadro = requestAnimationFrame(paso);
+      };
+      cuadro = requestAnimationFrame(paso);
+      corte.signal.addEventListener("abort", () => cancelAnimationFrame(cuadro));
+    }
+    return () => corte.abort();
+  }, [armado, vuelta]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const tecla = (e) => e.key === "Escape" && onCerrar();
+    window.addEventListener("keydown", tecla);
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", tecla); document.body.style.overflow = antes; };
+  }, [onCerrar]);
+
+  const nombre = w?.nombre || "";
+  return (
+    <motion.div
+      className="wrapped"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Tu resumen de ${nombre}`}
+      initial={{ opacity: 0, scale: 0.94 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+      transition={{ type: "spring", stiffness: 260, damping: 28 }}
+    >
+      <header className="wrapped-cabecera">
+        <span><small>Resumen del mes</small><strong>Tu {nombre}</strong></span>
+        <button className="historia-cerrar" onClick={onCerrar} aria-label="Cerrar el resumen del mes"><X size={22} /></button>
+      </header>
+
+      {!w ? (
+        <p className="wrapped-cargando"><LoaderCircle size={22} className="girando" /> Armando tu mes…</p>
+      ) : w.vacio ? (
+        <div className="wrapped-vacio">
+          <h2>No cargaste comidas en {nombre}</h2>
+          <p>Cuando cargues tus comidas, acá vas a ver tus números, tus mejores platos y lo que más comiste, listo para subir a Instagram.</p>
+          <button className="hp-boton claro" onClick={onCerrar}>Listo</button>
+        </div>
+      ) : (
+        <>
+          <div className="wrapped-pantalla">
+            <canvas ref={lienzo} width={ANCHO_VIDEO} height={ALTO_VIDEO} className={armado ? "" : "esperando"} aria-label={`Video de tu ${nombre}`} />
+            {!armado && <p className="wrapped-cargando sobre"><LoaderCircle size={22} className="girando" /> Juntando tus fotos…</p>}
+          </div>
+          <div className="wrapped-avance" aria-hidden="true"><i style={{ transform: `scaleX(${avance})` }} /></div>
+          {termino ? (
+            <div className="wrapped-botones">
+              {video && <button className="hp-boton wrapped-principal" onClick={() => compartir(video)} aria-label="Compartir video"><Share2 size={18} /> Compartir</button>}
+              {imagen && <button className={video ? "hp-boton claro" : "hp-boton wrapped-principal"} onClick={() => compartir(imagen)}>{video ? <Download size={18} /> : <Share2 size={18} />} {video ? "Imagen" : "Compartir imagen"}</button>}
+              <button className="hp-boton claro" onClick={() => setVuelta((v) => v + 1)} aria-label="Ver de nuevo"><RotateCcw size={18} /></button>
+            </div>
+          ) : (
+            <p className="wrapped-nota">{armado ? (formatoVideo() ? "Grabando tu video mientras lo mirás…" : "Mirá tu mes…") : " "}</p>
+          )}
+          {termino && <p className="wrapped-nota">En Instagram elegí Historia; la música la sumás desde ahí.</p>}
+        </>
+      )}
+    </motion.div>
+  );
+}

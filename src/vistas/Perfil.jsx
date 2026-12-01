@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { IconoCorona, IconoGol, IconoResaca, IconoTrago } from "../componentes/IconosFiesta.jsx";
 import { abrirFestejo } from "../lib/fiestaEstado.js";
 import { AnimatePresence } from "motion/react";
-import { Award, Camera, Flag, Pencil, Pin, Star, UtensilsCrossed } from "lucide-react";
+import { Award, Camera, Flag, Pencil, Pin, Sparkles, Star, UtensilsCrossed } from "lucide-react";
+import { abrirWrapped } from "../componentes/CartelWrapped.jsx";
 import { BotonBloquear, denunciar } from "../componentes/Denunciar.jsx";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
@@ -133,7 +134,12 @@ export function Contenido({ perfil, onEditar, onEditarComida, avisar, seccionIni
             {/* La etapa (SQL 073): sale del objetivo del plan. */}
             {ETAPAS[perfil.etapa] && <small className="perfil-etapa">{ETAPAS[perfil.etapa]}</small>}
           </span>
-          {propio && <button className="boton-chico perfil-editar" onClick={onEditar}><Pencil size={14} /> Editar perfil</button>}
+          {propio && (
+            <span className="perfil-ig-acciones">
+              <button className="boton-chico perfil-mes" onClick={() => { vibrar(8); abrirWrapped(); }}><Sparkles size={14} /> Tu mes</button>
+              <button className="boton-chico perfil-editar" onClick={onEditar}><Pencil size={14} /> Editar perfil</button>
+            </span>
+          )}
         </div>
         <div className="perfil-ig-fila">
           {perfil.foto || propio ? (
