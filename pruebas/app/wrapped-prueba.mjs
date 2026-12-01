@@ -148,10 +148,10 @@ const dibujado = await p.evaluate(() => {
   const c = document.querySelector(".wrapped canvas");
   const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
   let claros = 0;
-  for (let i = 0; i < px.length; i += 400) if (px[i] + px[i + 1] + px[i + 2] > 300) claros++;
+  for (let i = 0; i < px.length; i += 16) if (px[i] + px[i + 1] + px[i + 2] > 300) claros++;
   return claros;
 });
-assert.ok(dibujado > 20, "el lienzo tiene algo dibujado");
+assert.ok(dibujado > 500, `el lienzo tiene algo dibujado (${dibujado})`);
 await dialogo.getByRole("button", { name: "Cerrar el resumen del mes" }).click();
 // Al cerrar, la app vuelve a su fondo en el acto (no queda oscura mientras se va).
 assert.equal(await p.evaluate(() => document.documentElement.classList.contains("wrapped-abierto")), false);
@@ -174,9 +174,10 @@ await sinRapido.getByRole("button", { name: "Armar mi video" }).click();
 await esperar(p.getByRole("dialog", { name: "Tu resumen de noviembre" }));
 await esperar(sinRapido.getByRole("button", { name: "Compartir en Instagram" }), 40);
 const [mirado] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), sinRapido.getByRole("button", { name: "Compartir en Instagram" }).click()]);
-assert.match(mirado.suggestedFilename(), /^lomada-noviembre-2026\.(mp4|webm)$/);
-// El grabado mirándolo también trae la música.
-assert.ok(/mp4a|Opus|A_OPUS/.test(fs.readFileSync(await mirado.path()).toString("latin1")), "el video tiene sonido");
+// Si la grabación salió con la duración rota (como la de Chrome o Safari a veces), no se ofrece: va la imagen.
+assert.match(mirado.suggestedFilename(), /^lomada-noviembre-2026\.(mp4|webm|jpg)$/);
+if (!mirado.suggestedFilename().endsWith(".jpg")) assert.ok(/mp4a|Opus|A_OPUS/.test(fs.readFileSync(await mirado.path()).toString("latin1")), "el video tiene sonido");
+else assert.equal(await sinRapido.getByRole("button", { name: "Guardar imagen" }).count(), 1);
 await ctx.close();
 
 // El día 10 no hay cartel, pero desde el perfil se ve el mes que va corriendo.

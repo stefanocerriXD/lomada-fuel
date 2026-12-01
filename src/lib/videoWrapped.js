@@ -653,7 +653,8 @@ export function reproducirWrapped(w, armado, lienzo, { grabar = true, audio = nu
       else if (!grabador) mal(new DOMException("cortado", "AbortError"));
     });
     pintar(0);
-    grabador?.start(250);
+    // Sin cortar en pedacitos (con pedacitos Safari arma un mp4 con la duración rota).
+    grabador?.start();
     // Medio segundo quieto en el final para que no corte de golpe.
     const total = armado.duracion + 0.5;
     let t = 0;
@@ -669,7 +670,7 @@ export function reproducirWrapped(w, armado, lienzo, { grabar = true, audio = nu
           musica?.pausar();
         } else {
           if (grabador?.state === "paused" && grabador.resume) grabador.resume();
-          musica?.seguir();
+          musica?.seguir(t);
         }
       }
       if (previo !== null && !pausado) t += ((ahora - previo) / 1000) * velocidad;

@@ -3,6 +3,7 @@
 // Donde no se puede (celus viejos), se arma mirándolo (reproducirWrapped en videoWrapped.js).
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import { tocarMusicaWrapped } from "./musicaWrapped.js";
+import { duracionBien, duracionDe } from "./videoGuardado.js";
 
 const ANCHO = 720;
 const ALTO = 1280;
@@ -66,11 +67,25 @@ async function musicaCodificada(duracion) {
 const pausita = () => new Promise((ok) => setTimeout(ok, 0));
 
 // Devuelve el archivo mp4 (o null si este celu no puede). `alAvanzar` recibe de 0 a 1.
-export async function armarVideoRapido(w, armado, { alAvanzar, cancelar } = {}) {
+// Antes de darlo por bueno se abre y se mira cuánto dura: si da cualquier cosa, se arma de nuevo sin la música
+// y, si igual da mal, null (se arma mirándolo).
+export async function armarVideoRapido(w, armado, opciones = {}) {
+  const duracion = armado.duracion + 0.5;
+  for (const conMusica of [true, false]) {
+    const archivo = await armarUnaVez(w, armado, { ...opciones, conMusica });
+    if (!archivo) return null;
+    const dura = await duracionDe(archivo);
+    // Sin poder abrirlo para medirlo (raro), se da por bueno: el codificador puso los tiempos a mano.
+    if (dura === null || duracionBien(dura, duracion)) return archivo;
+  }
+  return null;
+}
+
+async function armarUnaVez(w, armado, { alAvanzar, cancelar, conMusica = true } = {}) {
   const video = await configVideo();
   if (!video) return null;
   const duracion = armado.duracion + 0.5;
-  const musica = await musicaCodificada(duracion);
+  const musica = conMusica ? await musicaCodificada(duracion) : null;
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),
     video: { codec: "avc", width: ANCHO, height: ALTO, frameRate: FPS },

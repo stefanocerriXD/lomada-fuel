@@ -12,7 +12,8 @@ import { tocarMusicaWrapped } from "../lib/musicaWrapped.js";
 import { audioMusica, sonidosPrendidos } from "../lib/sonidos.js";
 import { vibrar } from "./Base.jsx";
 import { EVENTO_COMPARTIR, EVENTO_WRAPPED, mesDelWrapped } from "./CartelWrapped.jsx";
-import { guardarVideoMes } from "../lib/videoGuardado.js";
+import { duracionBien, duracionDe, guardarVideoMes, leerVideoMes } from "../lib/videoGuardado.js";
+import { puedeVideoRapido } from "../lib/videoRapido.js";
 
 const ANCHO_VIDEO = 720;
 const ALTO_VIDEO = 1280;
@@ -61,12 +62,9 @@ function Presentacion({ mes, paraCompartir = false, onCerrar: alCerrar }) {
     clearTimeout(sostener.current);
     sostener.current = setTimeout(() => { pausa.current = true; setEnPausa(true); }, 180);
   };
-  const musicaActual = useRef(null);
   const soltar = () => {
     clearTimeout(sostener.current);
     if (!pausa.current) return;
-    // En iPhone el audio se reactiva solo dentro del toque: acá mismo, no un instante después.
-    musicaActual.current?.seguir();
     pausa.current = false;
     setEnPausa(false);
   };
@@ -92,10 +90,12 @@ function Presentacion({ mes, paraCompartir = false, onCerrar: alCerrar }) {
     setEnPausa(false);
     const corte = new AbortController();
     const velocidad = window.__wrappedVelocidad || 1;
-    const grabar = Boolean(formatoVideo());
     const audio = audioMusica();
     const lienzoActual = lienzo.current;
     (async () => {
+      // Se graba mirándolo solo en los celus que no arman el video solo (y si no hay uno bueno guardado).
+      const grabar = Boolean(formatoVideo()) && !(await puedeVideoRapido()) && !(await leerVideoMes(mes));
+      if (corte.signal.aborted) return;
       // El audio se destraba con el primer toque: si todavía no terminó, se espera un instante.
       if (audio && audio.state !== "running") await Promise.race([audio.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 600))]);
       if (corte.signal.aborted) return;
@@ -107,15 +107,26 @@ function Presentacion({ mes, paraCompartir = false, onCerrar: alCerrar }) {
         salida.connect(audio.destination);
         parlante.current = salida;
         destino = grabar ? audio.createMediaStreamDestination() : null;
-        musica = tocarMusicaWrapped(audio, { duracion: armado.duracion + 0.5, salidas: [salida, destino].filter(Boolean) });
-        musicaActual.current = musica;
+        // Al frenar, la música se para; al seguir, arranca otra vez desde el mismo segundo del video
+        // (sin suspender el audio del celu: en iPhone después no siempre se deja reactivar).
+        const total = armado.duracion + 0.5;
+        const salidas = [salida, destino].filter(Boolean);
+        let tema = tocarMusicaWrapped(audio, { duracion: total, salidas });
+        musica = {
+          pausar() { tema?.parar(); tema = null; },
+          seguir(t) { if (!tema && !corte.signal.aborted && t < total - 0.3) tema = tocarMusicaWrapped(audio, { duracion: total, salidas, desde: t }); },
+          parar() { tema?.parar(); tema = null; },
+        };
         corte.signal.addEventListener("abort", () => setTimeout(() => salida.disconnect(), 700));
       }
       reproducirWrapped(w, armado, lienzoActual, { grabar, audio: destino?.stream || null, musica, pausa, alAvanzar: setAvance, cancelar: corte.signal, velocidad })
         .then(async (archivo) => {
           // Queda guardado en el celu (el video, o la imagen si no se pudo grabar) para compartirlo desde el Resumen.
-          const guardar = archivo || imagen.current;
-          if (guardar) await guardarVideoMes(mes, guardar);
+          // Una grabación con la duración rota no se guarda (queda la imagen).
+          const dura = archivo ? await duracionDe(archivo) : null;
+          const sana = Boolean(archivo) && (dura === null || duracionBien(dura, armado.duracion + 0.5));
+          const guardar = (sana ? archivo : null) || imagen.current;
+          if (guardar && grabar) await guardarVideoMes(mes, guardar);
           setTermino(true);
           vibrar(12);
           if (paraCompartir && guardar && !corte.signal.aborted) {
