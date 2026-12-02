@@ -447,7 +447,7 @@ function PanelDetalle({ comida, puntaje, propia, onCerrar }) {
         </header>
         <p className="hdia-panel-kcal"><strong>{Math.round(total.kcal).toLocaleString("es-AR")}</strong> kcal</p>
         <BarraMacros total={total} />
-        {alimentos.length > 0 ? <DetalleAlimentos alimentos={comida.alimentos} autorComida={comida.usuario_id} /> : <p className="hdia-panel-nada">Sin detalle de alimentos.</p>}
+        {alimentos.length > 0 ? <DetalleAlimentos alimentos={comida.alimentos} autorComida={comida.usuario_id} tipo={comida.tipo} /> : <p className="hdia-panel-nada">Sin detalle de alimentos.</p>}
         {puntaje.votos > 0 && (
           <div className="hdia-panel-votos">
             <p><Star size={15} fill="currentColor" aria-hidden="true" /> <strong>{promedioTexto(puntaje.promedio)}</strong> de 5 · {puntaje.votos} {puntaje.votos === 1 ? "voto" : "votos"}</p>

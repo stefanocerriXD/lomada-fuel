@@ -64,7 +64,21 @@ export function macrosDeItem(item) {
 }
 
 // El postre de una comida (se carga dentro de la cena, el almuerzo...): si tiene, su nombre y sus macros.
+// El postre existe solo en el almuerzo y la cena: en el desayuno, la merienda o una colación es un alimento más.
+export const llevaPostre = (tipo) => tipo === "almuerzo" || tipo === "cena";
+
+const sinMarcaPostre = ({ postre: _p, ...a }) => a; // eslint-disable-line no-unused-vars
+export const sinPostre = (a) => (a?.postre ? sinMarcaPostre(a) : a);
+
+// Los alimentos de una comida con el postre al final (lo que se suma después no queda "debajo del postre").
+// Si la comida no lleva postre, se les saca la marca (por ejemplo, un yogur que antes fue postre de una cena).
+export function conPostreAlFinal(alimentos = [], tipo) {
+  if (!llevaPostre(tipo)) return alimentos.map(sinPostre);
+  return [...alimentos.filter((a) => !a.postre), ...alimentos.filter((a) => a.postre)];
+}
+
 export function postreDe(c) {
+  if (!llevaPostre(c?.tipo)) return null;
   const items = (Array.isArray(c?.alimentos) ? c.alimentos : []).filter((a) => a.postre);
   if (!c?.postre_foto && !c?.postre_nombre && !items.length) return null;
   const nombre = c.postre_nombre || items.map((a) => a.nombre).filter(Boolean).join(", ") || "";

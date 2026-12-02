@@ -20,7 +20,7 @@ const diaDeLaCarga = (fecha) => {
   const corto = aFecha(fecha).toLocaleDateString("es-AR", { weekday: "short", day: "numeric" }).replace(".", "");
   return corto.charAt(0).toUpperCase() + corto.slice(1);
 };
-import { macrosDeItem, sumarItems, TIPOS, tipoInfo } from "../lib/macros.js";
+import { conPostreAlFinal, llevaPostre, macrosDeItem, sinPostre, sumarItems, tipoInfo, TIPOS } from "../lib/macros.js";
 import { conCantidad, conUnidad, leerCantidad, mostrarCantidad, paraCargar, prepararItem, restar, sumar, textoMedida, unidadesDe } from "../lib/unidades.js";
 import { buscarTipicos } from "../data/alimentos-ar.js";
 import { etiquetaEstado } from "../lib/estadoAlimento.js";
@@ -212,7 +212,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
     sumarAlCatalogo(alimento);
     // Lo que viene sin valores por 100 g (importado o a mano) se repite tal cual.
     // En modo postre, lo que se suma queda marcado como postre de esa comida.
-    setItems((prev) => [...prev, { ...paraCargar(alimento), id: crypto.randomUUID(), ...(carga.postre ? { postre: true } : {}) }]);
+    setItems((prev) => [...prev, { ...sinPostre(paraCargar(alimento)), id: crypto.randomUUID(), ...(carga.postre ? { postre: true } : {}) }]);
     setTexto("");
     setPanel(null);
     setImportado(null);
@@ -516,12 +516,12 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
         ...(extras.disponible ? { privada } : {}),
         ...(eligeGrupos ? { grupos: gruposElegidos } : {}),
         alimentos: items.length
-          ? items.map(({ indice, ...i }) => ({ ...i, ...(i.por100 ? macrosDeItem(i) : {}) }))
+          ? conPostreAlFinal(items, tipo).map(({ indice, ...i }) => ({ ...i, ...(i.por100 ? macrosDeItem(i) : {}) }))
           : !ajuste && (foto || original?.foto_path) ? [{ nombre: "Foto", fuente: "foto" }] : [],
         // Solo se manda si hay fotos extra (o había): así sigue andando aunque falte el SQL nuevo.
         ...(rutasExtra.length || original?.fotos_extra?.length ? { fotos_extra: rutasExtra } : {}),
         // El postre: nombre y foto. La hora la pone la base y con eso se le avisa al grupo.
-        ...(postreGuardable && conPostre ? {
+        ...(postreGuardable && conPostre && llevaPostre(tipo) ? {
           postre_nombre: nombreDelPostre,
           postre_foto: rutaPostre || original.postre_foto || null,
           ...(carga.postre ? { postre_en: new Date().toISOString() } : {}),
@@ -847,16 +847,16 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
           )}
           {items.length > 0 && sugerir && !panel && haySugerencias && sugerencias}
           <AnimatePresence initial={false}>
-            {items.map((i, n) => (
+            {conPostreAlFinal(items, tipo).map((i, n, lista) => (
               <Fragment key={i.id}>
-                {i.postre && !items.slice(0, n).some((x) => x.postre) && items.some((x) => !x.postre) && <p className="separador-postre">Postre</p>}
+                {i.postre && !lista.slice(0, n).some((x) => x.postre) && lista.some((x) => !x.postre) && <p className="separador-postre">Postre</p>}
                 <FilaItem item={i} onCambiar={(nuevo) => cambiarItem(i.id, nuevo)} onQuitar={() => setItems((prev) => prev.filter((x) => x.id !== i.id))} />
               </Fragment>
             ))}
           </AnimatePresence>
 
           {items.length > 0 && !panel && (
-            <button type="button" className="boton-texto guardar-receta" onClick={() => setRecetaNueva({ nombre: descripcion.trim().slice(0, 80), ingredientes: items, porciones: 1 })}>
+            <button type="button" className="boton-texto guardar-receta" onClick={() => setRecetaNueva({ nombre: descripcion.trim().slice(0, 80), ingredientes: items.map(sinPostre), porciones: 1 })}>
               <BookmarkPlus size={15} /> Guardar como receta
             </button>
           )}

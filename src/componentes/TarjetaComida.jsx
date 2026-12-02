@@ -232,7 +232,7 @@ export default function TarjetaComida({ comida, perfil, foto, propia, indice, on
             <AnimatePresence initial={false} onExitComplete={() => cuerpo.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
               {detalle && (
                 <motion.div className="detalle-pliegue" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
-                  <DetalleAlimentos alimentos={alimentos} autorComida={comida.usuario_id} />
+                  <DetalleAlimentos alimentos={alimentos} autorComida={comida.usuario_id} tipo={comida.tipo} />
                 </motion.div>
               )}
             </AnimatePresence>
