@@ -44,7 +44,7 @@ export default function EstrellasSemana() {
           <div className="ganador">
             <Crown size={18} className="ganador-corona" aria-hidden="true" />
             <small>{enCurso ? "Va ganando" : "Chef de la semana"}</small>
-            <span className="ganador-foto"><Avatar perfil={r.chefs[0].perfil} tam={58} /></span>
+            <span className="ganador-avatar"><Avatar perfil={r.chefs[0].perfil} tam={60} /></span>
             <strong>{r.chefs.map((c) => nombre(c.perfil)).join(" y ")}</strong>
             <span><Star size={12} fill="currentColor" aria-hidden="true" /> {promedioTexto(r.chefs[0].promedio)} · {r.chefs[0].votos} {r.chefs[0].votos === 1 ? "voto" : "votos"}</span>
           </div>

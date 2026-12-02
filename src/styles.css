@@ -3081,6 +3081,9 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .ganador span { font-size: 0.8rem; }
 .ganador-foto { width: 64px; height: 64px; overflow: hidden; border: 3px solid #ffc83a; border-radius: 50%; padding: 0; background: var(--superficie); }
 .ganador-foto img { width: 100%; height: 100%; object-fit: cover; }
+/* El chef: su foto con su marco tal cual (las puntas de algunos marcos salen del círculo, no se recortan). */
+.ganador-avatar { display: grid; place-items: center; width: 64px; height: 64px; }
+.ganador-avatar > .avatar:not(.con-marco) { box-shadow: 0 0 0 3px #ffc83a; }
 .ganador-corona { position: absolute; top: 8px; right: 10px; color: #e9a800; }
 .ganador.vacio { background: transparent; color: var(--tinta-2); box-shadow: inset 0 0 0 1.5px var(--borde); }
 .ganador svg.estrella-oro, .ganador span svg { color: #e9a800; }
