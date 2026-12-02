@@ -97,6 +97,19 @@ assert.ok(segundo, "se guardó el segundo desayuno");
 assert.ok(segundo.alimentos.some((a) => a.nombre === "Yogur con frutillas"));
 assert.equal(marcados(segundo), 0, "repetido tampoco lleva marca de postre");
 
+// Repetir la cena de ayer (el yogur fue su postre): ahora el yogur es un alimento más.
+await p.locator(".boton-subir").click();
+await p.getByRole("heading", { name: "Subir comida" }).waitFor();
+await p.getByRole("radio", { name: /Cena/ }).click();
+await p.waitForTimeout(600);
+await p.getByRole("button", { name: /^Repetir Asado con ensalada/ }).first().click();
+await p.waitForTimeout(400);
+assert.equal(await p.locator(".separador-postre").count(), 0, "repitiendo una cena, lo que fue postre ya no lo es");
+const tercero = await publicar();
+assert.equal(tercero.tipo, "cena");
+assert.ok(tercero.alimentos.some((a) => a.nombre === "Yogur con frutillas"));
+assert.equal(marcados(tercero), 0, "la cena repetida no lleva postre");
+
 await b.close();
 assert.deepEqual(errores, []);
 console.log("ok el postre solo en almuerzo y cena");
