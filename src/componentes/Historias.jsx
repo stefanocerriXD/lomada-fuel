@@ -4,7 +4,7 @@ import { AnimatePresence, animate, motion, useDragControls, useMotionValue, useT
 import { CakeSlice, ChevronUp, Lock, Pencil, Reply, Star, X } from "lucide-react";
 import { useDatos } from "../lib/datos.jsx";
 import { fechaLocal, haceCuanto, hora } from "../lib/fechas.js";
-import { sumarComidas } from "../lib/macros.js";
+import { desglosePostre, sumarComidas } from "../lib/macros.js";
 import { historiasDelDia } from "../lib/historias.js";
 import { promedioTexto, puntajesPorComida, votable } from "../lib/estrellas.js";
 import { Reacciones } from "./TarjetaComida.jsx";
@@ -252,6 +252,8 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
     return n.length > 1 ? `${n.slice(0, -1).join(", ")} y ${n.at(-1)}` : n[0];
   };
   const kcal = Math.round(comida.calorias || 0);
+  const desglose = desglosePostre(comida);
+  const numero = (n) => Math.round(n).toLocaleString("es-AR");
 
   return createPortal(
     <motion.div className="hdia-visor" role="dialog" aria-modal="true" aria-label={`Historias: ${grupo.tipo.texto}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
@@ -340,8 +342,10 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
               )}
               {item.ruta && <p className="hdia-titulo">{titulo}</p>}
               <button type="button" className="hdia-kcal" onClick={() => { vibrar(6); setDetalle(true); }} aria-label={`Ver calorías de ${titulo}`}>
-                <strong>{kcal.toLocaleString("es-AR")}</strong> kcal
-                <span>P {Math.round(comida.proteinas || 0)} · C {Math.round(comida.carbohidratos || 0)} · G {Math.round(comida.grasas || 0)}</span>
+                <strong>{kcal.toLocaleString("es-AR")}</strong> kcal{desglose ? " en total" : ""}
+                {desglose
+                  ? <span>Comida {numero(desglose.comida.kcal)} · Postre {numero(desglose.postre.kcal)}</span>
+                  : <span>P {Math.round(comida.proteinas || 0)} · C {Math.round(comida.carbohidratos || 0)} · G {Math.round(comida.grasas || 0)}</span>}
                 <ChevronUp size={16} aria-hidden="true" />
               </button>
               {puntajes && votable(comida) && (
@@ -417,6 +421,7 @@ export function Estrellas({ valor = 0, onElegir, etiqueta, tam = 30 }) {
 function PanelDetalle({ comida, puntaje, propia, onCerrar }) {
   const { perfiles, usuario } = useDatos();
   const total = sumarComidas([comida]);
+  const desglose = desglosePostre(comida);
   const alimentos = alimentosVisibles(comida.alimentos);
   // Se baja arrastrando desde arriba (la lista de alimentos sigue scrolleando normal).
   const controles = useDragControls();
@@ -445,8 +450,19 @@ function PanelDetalle({ comida, puntaje, propia, onCerrar }) {
           <strong>{comida.descripcion || "Comida"}</strong>
           <button type="button" className="boton-icono chico" onClick={onCerrar} aria-label="Cerrar detalle"><X size={18} /></button>
         </header>
-        <p className="hdia-panel-kcal"><strong>{Math.round(total.kcal).toLocaleString("es-AR")}</strong> kcal</p>
+        <p className="hdia-panel-kcal"><strong>{Math.round(total.kcal).toLocaleString("es-AR")}</strong> kcal{desglose ? " en total" : ""}</p>
         <BarraMacros total={total} />
+        {desglose && (
+          <ul className="hdia-panel-desglose" aria-label="Comida y postre por separado">
+            {[["Comida", desglose.comida, ""], [`Postre${desglose.postre.nombre ? ` · ${desglose.postre.nombre}` : ""}`, desglose.postre, "es-postre"]].map(([nombre, m, clase]) => (
+              <li key={nombre} className={clase || undefined}>
+                <span>{nombre}</span>
+                <strong>{Math.round(m.kcal).toLocaleString("es-AR")} kcal</strong>
+                <small>P {Math.round(m.p)} · C {Math.round(m.c)} · G {Math.round(m.g)}</small>
+              </li>
+            ))}
+          </ul>
+        )}
         {alimentos.length > 0 ? <DetalleAlimentos alimentos={comida.alimentos} autorComida={comida.usuario_id} tipo={comida.tipo} /> : <p className="hdia-panel-nada">Sin detalle de alimentos.</p>}
         {puntaje.votos > 0 && (
           <div className="hdia-panel-votos">

@@ -1,7 +1,7 @@
 // La imagen para subir a Instagram: la foto de la comida, el título, las calorías, los macros y el logo de Lomada.
 // Se dibuja en el celu (canvas), sin servicios de afuera.
 import { LOGO } from "../componentes/Logo.jsx";
-import { postreDe, tipoInfo } from "./macros.js";
+import { desglosePostre, postreDe, tipoInfo } from "./macros.js";
 
 export const FORMATOS = {
   historia: { ancho: 1080, alto: 1920, nombre: "Historia" },
@@ -208,17 +208,18 @@ export async function armarImagenInstagram({ comida, foto, formato = "historia",
 
   const tipo = tipoInfo(comida.tipo).texto;
   const conPostre = postre && !esPostre;
-  // Con los alimentos del postre cargados: la comida y el postre, cada uno con lo suyo, y abajo el total.
-  const totalKcal = Number(comida.calorias) || 0;
-  const desglose = conPostre && postre.macros && postre.macros.kcal > 0 && postre.macros.kcal <= totalKcal
+  // Con los alimentos del postre cargados: la comida y el postre, cada uno con lo suyo, y abajo el total
+  // (también en la foto del postre).
+  const partes = postre ? desglosePostre(comida) : null;
+  const desglose = partes
     ? [
-      { nombre: tipo, color: "#fff", kcal: totalKcal - postre.macros.kcal, p: (Number(comida.proteinas) || 0) - postre.macros.p, c: (Number(comida.carbohidratos) || 0) - postre.macros.c, g: (Number(comida.grasas) || 0) - postre.macros.g },
-      { nombre: `Postre${postre.nombre ? ` · ${postre.nombre}` : ""}`, color: "#ffd2bf", ...postre.macros },
+      { ...partes.comida, nombre: "Comida", color: "#fff" },
+      { ...partes.postre, nombre: "Postre", color: "#ffd2bf" },
     ]
     : null;
 
-  // La foto del postre muestra lo del postre (si se cargaron sus alimentos); si no, sin números.
-  const fuente = esPostre
+  // La foto del postre sin el desglose muestra lo del postre (si se cargaron sus alimentos); si no, sin números.
+  const fuente = desglose ? comida : esPostre
     ? (postre?.macros ? { calorias: postre.macros.kcal, proteinas: postre.macros.p, carbohidratos: postre.macros.c, grasas: postre.macros.g } : {})
     : comida;
   const hayMacros = MACROS.some(([c]) => Number(fuente[c]) > 0);
@@ -261,24 +262,27 @@ export async function armarImagenInstagram({ comida, foto, formato = "historia",
     y -= 96 * 0.74;
   }
 
-  // El desglose: un renglón para la comida y otro para el postre (nombre a la izquierda, números a la derecha).
+  // El desglose: "Comida 600 kcal" y "Postre 180 kcal" (con sus macros al lado), arriba del total.
   if (desglose && kcal > 0) {
-    y -= 36;
+    y -= 40;
     const r = (n) => Math.round(Math.max(0, n));
     desglose.slice().reverse().forEach((d, i) => {
-      if (i) y -= 50;
-      const numeros = `${new Intl.NumberFormat("es-AR").format(r(d.kcal))} kcal · P ${r(d.p)} · C ${r(d.c)} · G ${r(d.g)}`;
-      ctx.font = "600 28px Poppins, sans-serif";
-      const anchoNumeros = ctx.measureText(numeros).width;
-      ctx.fillStyle = "rgba(255,255,255,0.88)";
-      ctx.textAlign = "right";
-      ctx.fillText(numeros, W - margen, y);
-      ctx.textAlign = "left";
-      ctx.font = "700 30px Poppins, sans-serif";
+      if (i) y -= 58;
+      let x = margen;
+      ctx.font = "700 34px Poppins, sans-serif";
       ctx.fillStyle = d.color;
-      ctx.fillText(textoCortado(ctx, d.nombre, W - margen * 2 - anchoNumeros - 24), margen, y);
+      ctx.fillText(d.nombre, x, y);
+      x += ctx.measureText(d.nombre).width + 16;
+      ctx.font = "800 38px Poppins, sans-serif";
+      ctx.fillStyle = "#fff";
+      const cuanto = `${new Intl.NumberFormat("es-AR").format(r(d.kcal))} kcal`;
+      ctx.fillText(cuanto, x, y);
+      x += ctx.measureText(cuanto).width + 18;
+      ctx.font = "600 26px Poppins, sans-serif";
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.fillText(textoCortado(ctx, `P ${r(d.p)} · C ${r(d.c)} · G ${r(d.g)}`, W - margen - x), x, y);
     });
-    y -= 22;
+    y -= 26;
   }
 
   // Con postre, abajo del título: "+ Postre: flan con dulce de leche" (si la foto es la del postre, el título es el postre).

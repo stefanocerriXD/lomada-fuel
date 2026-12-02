@@ -3052,6 +3052,12 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .hdia-panel header strong { font-size: 1.05rem; }
 .hdia-panel-kcal { margin: 2px 0 12px; color: var(--tinta-2); }
 .hdia-panel-kcal strong { color: var(--tinta); font-family: var(--titulo); font-size: 2rem; }
+.hdia-panel-desglose { display: grid; gap: 6px; margin: 12px 0 4px; padding: 0; list-style: none; }
+.hdia-panel-desglose li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 12px; padding: 10px 12px; border-radius: 12px; background: var(--superficie-2); }
+.hdia-panel-desglose li span { overflow: hidden; color: var(--tinta); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.hdia-panel-desglose li strong { color: var(--tinta); }
+.hdia-panel-desglose li small { grid-column: 1 / -1; color: var(--tinta-2); }
+.hdia-panel-desglose li.es-postre span { color: var(--acento); }
 .hdia-panel-nada { color: var(--tinta-2); font-size: 0.9rem; }
 .hdia-panel-votos { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde); }
 .hdia-panel-votos p { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
