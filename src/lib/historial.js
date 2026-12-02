@@ -7,7 +7,8 @@ function limpio({ id, indice, ...alimento }) {
   return alimento;
 }
 
-// Un alimento suelto nunca vuelve como postre: eso se decide en la comida nueva.
+// Lo que se vuelve a cargar (suelto o repitiendo una comida) nunca vuelve como postre:
+// que antes haya sido postre no quiere decir que ahora lo sea. Postre es solo lo que se carga con "Agregar postre".
 function suelto(a) {
   const { postre: _p, ...alimento } = limpio(a); // eslint-disable-line no-unused-vars
   return alimento;
@@ -46,7 +47,7 @@ export function combosDe(comidas, usuarioId, tipo, tope = 5) {
     const firma = alimentos.map((a) => normal(a.nombre)).sort().join("|");
     if (vistos.has(firma)) continue;
     vistos.add(firma);
-    combos.push({ id: c.id, fecha: c.fecha, nombre: c.descripcion || alimentos.map((a) => a.nombre).join(", "), kcal: Number(c.calorias) || 0, alimentos: alimentos.map(c.tipo === "almuerzo" || c.tipo === "cena" ? limpio : suelto) });
+    combos.push({ id: c.id, fecha: c.fecha, nombre: c.descripcion || alimentos.map((a) => a.nombre).join(", "), kcal: Number(c.calorias) || 0, alimentos: alimentos.map(suelto) });
     if (combos.length >= tope) break;
   }
   return combos;
@@ -69,7 +70,7 @@ export function buscarCombos(comidas, usuarioId, texto, tope = 3) {
     const firma = alimentos.map((a) => normal(a.nombre)).sort().join("|");
     if (vistos.has(firma)) continue;
     vistos.add(firma);
-    combos.push({ id: c.id, tipo: c.tipo, fecha: c.fecha, nombre: c.descripcion || alimentos.map((a) => a.nombre).join(", "), kcal: Number(c.calorias) || 0, alimentos: alimentos.map(c.tipo === "almuerzo" || c.tipo === "cena" ? limpio : suelto) });
+    combos.push({ id: c.id, tipo: c.tipo, fecha: c.fecha, nombre: c.descripcion || alimentos.map((a) => a.nombre).join(", "), kcal: Number(c.calorias) || 0, alimentos: alimentos.map(suelto) });
     if (combos.length >= tope) break;
   }
   return combos;
@@ -87,7 +88,7 @@ export function alimentosDelGrupo(comidas, usuarioId) {
       if (previo) {
         previo.veces += 1;
         previo.personas.add(c.usuario_id);
-      } else vistos.set(clave, { alimento: limpio(a), veces: 1, ultima: c.creado_en, personas: new Set([c.usuario_id]) });
+      } else vistos.set(clave, { alimento: suelto(a), veces: 1, ultima: c.creado_en, personas: new Set([c.usuario_id]) });
     }
   }
   return [...vistos.values()];

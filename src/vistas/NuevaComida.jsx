@@ -83,8 +83,8 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
   const [descripcion, setDescripcion] = useState(original?.descripcion || carga.receta?.descripcion || carga.copia?.descripcion || "");
   const [items, setItems] = useState(() => {
     // Una comida copiada en Resumen (y pegada en este día): sus alimentos con las mismas cantidades.
-    if (!original && carga.copia) return carga.copia.alimentos.map((a) => ({ ...paraCargar(a), id: crypto.randomUUID() }));
-    if (!original) return (carga.receta?.items || []).map((i) => ({ ...prepararItem(i), id: crypto.randomUUID() }));
+    if (!original && carga.copia) return carga.copia.alimentos.map((a) => ({ ...sinPostre(paraCargar(a)), id: crypto.randomUUID() }));
+    if (!original) return (carga.receta?.items || []).map((i) => ({ ...sinPostre(prepararItem(i)), id: crypto.randomUUID() }));
     // Lo que se había cargado como colación y resultó ser el postre pasa adentro de esta comida.
     const delPostre = (carga.extra?.items || []).map((a) => ({ ...a, id: crypto.randomUUID(), postre: true }));
     if (original.alimentos?.length) return [...original.alimentos.map((a) => ({ ...paraCargar(a), id: a.id || crypto.randomUUID() })), ...delPostre];
@@ -223,7 +223,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
 
   function usarFavorita(favorita) {
     setSugerir(false);
-    setItems((prev) => [...prev, ...favorita.alimentos.map((a) => ({ ...paraCargar(a), id: crypto.randomUUID() }))]);
+    setItems((prev) => [...prev, ...favorita.alimentos.map((a) => ({ ...sinPostre(paraCargar(a)), id: crypto.randomUUID() }))]);
     setDescripcion((d) => d || favorita.nombre);
     setError("");
     vibrar(8);
@@ -360,7 +360,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
 
   // Repite una comida anterior completa, con sus cantidades.
   function usarCombo(combo) {
-    setItems(combo.alimentos.map((a) => ({ ...paraCargar(a), id: crypto.randomUUID() })));
+    setItems(combo.alimentos.map((a) => ({ ...sinPostre(paraCargar(a)), id: crypto.randomUUID() })));
     setDescripcion((d) => d || combo.nombre);
     setError("");
     vibrar(10);
@@ -368,7 +368,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
 
   // Desde el buscador: se suma a lo que ya estaba cargado.
   function sumarCombo(combo) {
-    setItems((prev) => [...prev, ...combo.alimentos.map((a) => ({ ...paraCargar(a), id: crypto.randomUUID() }))]);
+    setItems((prev) => [...prev, ...combo.alimentos.map((a) => ({ ...sinPostre(paraCargar(a)), id: crypto.randomUUID() }))]);
     setDescripcion((d) => d || combo.nombre);
     setError("");
     vibrar(10);
