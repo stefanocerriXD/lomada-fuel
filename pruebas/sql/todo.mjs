@@ -1800,3 +1800,24 @@ console.log("backup: pruebas pasadas");
   await assert.rejects(rol(U[1], () => db.query("select public.aviso_anuncio('Titulo', 'Cuerpo', 'wrapped')")), /no_sos_dueno/);
   console.log("076: pruebas pasadas");
 }
+
+// ===== 077: comidas.actualizado_en (la app baja solo lo que cambio) =====
+{
+  const s077 = fs.readFileSync(raiz + "077_comidas_actualizado_en.sql", "utf8");
+  assert.ok(/^[\x01-\x7f]*$/.test(s077), "077 en ASCII");
+  await db.exec(s077);
+  await db.exec(s077);
+  const yo = U[0];
+  const fila = await rol(yo, () => uno("insert into comidas (usuario_id, tipo, fecha, descripcion, calorias) values ($1, 'merienda', current_date, 'Yogur', 150) returning id, actualizado_en", [yo]));
+  assert.ok(fila.actualizado_en, "una comida nueva trae actualizado_en");
+  // Se la deja con fecha de ayer (sin el trigger, que la pondria en ahora).
+  await db.exec("alter table comidas disable trigger comidas_marcar_actualizada");
+  await db.query("update comidas set actualizado_en = now() - interval '1 day' where id = $1", [fila.id]);
+  await db.exec("alter table comidas enable trigger comidas_marcar_actualizada");
+  const vieja = (await uno("select actualizado_en from comidas where id = $1", [fila.id])).actualizado_en;
+  await rol(yo, () => db.query("update comidas set descripcion = 'Yogur con granola' where id = $1", [fila.id]));
+  const nueva = (await uno("select actualizado_en from comidas where id = $1", [fila.id])).actualizado_en;
+  assert.ok(new Date(nueva) - new Date(vieja) > 3600 * 1000, "al editarla se actualiza actualizado_en");
+  await db.query("delete from comidas where id = $1", [fila.id]);
+  console.log("077: pruebas pasadas");
+}
