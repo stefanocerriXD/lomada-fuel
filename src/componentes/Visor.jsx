@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Lock, Pin, Reply, Share2, Star, X } from "lu
 import { promedioTexto, puntajesPorComida } from "../lib/estrellas.js";
 import { useDatos } from "../lib/datos.jsx";
 import { haceCuanto } from "../lib/fechas.js";
-import { tipoInfo } from "../lib/macros.js";
+import { tipoInfo, llevaPostre } from "../lib/macros.js";
 import { Avatar } from "./Base.jsx";
 import DetalleAlimentos, { alimentosVisibles } from "./DetalleAlimentos.jsx";
 import { Reacciones } from "./TarjetaComida.jsx";
@@ -124,7 +124,7 @@ export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar, onF
         {estrellasPorComida.get(comida.id)?.votos > 0 && (
           <p className="visor-estrellas"><Star size={14} fill="currentColor" aria-hidden="true" /> {promedioTexto(estrellasPorComida.get(comida.id).promedio)} · {estrellasPorComida.get(comida.id).votos} {estrellasPorComida.get(comida.id).votos === 1 ? "voto" : "votos"}</p>
         )}
-        {(comida.postre_nombre || comida.postre_foto) && <p className="visor-datos">🍮 Postre{comida.postre_nombre ? `: ${comida.postre_nombre}` : ""}</p>}
+        {llevaPostre(comida.tipo) && (comida.postre_nombre || comida.postre_foto) && <p className="visor-datos">🍮 Postre{comida.postre_nombre ? `: ${comida.postre_nombre}` : ""}</p>}
         <p className="visor-datos">
           {soloFoto ? "Contada en el total del día" : `${(comida.calorias || 0).toLocaleString("es-AR")} kcal · P ${Math.round(comida.proteinas || 0)} · C ${Math.round(comida.carbohidratos || 0)} · G ${Math.round(comida.grasas || 0)}`}
         </p>
