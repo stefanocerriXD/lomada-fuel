@@ -142,10 +142,10 @@ const fotos = { "u1/bocha/bocha.webp": "https://prueba.local/bocha.webp", "u1/bo
 
 class Consulta {
   constructor(tabla) { Object.assign(this, { tabla, op: "select", filtros: [], orden: null, tope: null, unico: false, fila: null }); }
-  select() { if (this.op === "select" || this.op === "insert") this.devuelve = true; return this; }
+  select(columnas) { if (this.op === "select") this.columnas = columnas; if (this.op === "select" || this.op === "insert") this.devuelve = true; return this; }
   eq(k, v) { this.filtros.push((f) => f[k] === v); return this; }
   in(k, v) { this.filtros.push((f) => v.includes(f[k])); return this; }
-  gte(k, v) { this.filtros.push((f) => f[k] >= v); return this; }
+  gte(k, v) { this.filtros.push((f) => f[k] >= v); (this.desde = this.desde || []).push(k); return this; }
   order(k, o) { this.orden = [k, o?.ascending]; return this; }
   limit(n) { this.tope = n; return this; }
   range(a, b) { this.rango = [a, b]; return this; }
@@ -163,16 +163,17 @@ class Consulta {
     const t = db[this.tabla];
     if (!t) return { data: null, error: { message: `relation "${this.tabla}" does not exist`, code: "42P01" } };
     window.__llamadas = window.__llamadas || [];
-    window.__llamadas.push({ tabla: this.tabla, op: this.op, fila: this.fila });
+    window.__llamadas.push({ tabla: this.tabla, op: this.op, fila: this.fila, columnas: this.columnas, desde: this.desde });
     if (window.__sinRed && this.tabla === "comidas" && this.op === "insert") return { data: null, error: { message: "Failed to fetch" } };
     if (this.op === "insert") {
       const nuevas = [].concat(this.fila).map((f, i) => ({ id: `n${Date.now()}${i}`, creado_en: new Date().toISOString(), inicio: new Date().toISOString(), fin: null, ...f }));
+      if (window.__con077 && this.tabla === "comidas") nuevas.forEach((f) => { f.actualizado_en = new Date().toISOString(); });
       nuevas.forEach((f) => t.unshift(this.tabla === "comidas" ? { macros_editados: false, ...f } : f));
       return { data: this.unico ? nuevas[0] : nuevas, error: null };
     }
     if (window.__sinRed && this.tabla === "comidas" && ["insert", "update", "delete"].includes(this.op)) return { data: null, error: { message: "Failed to fetch" } };
     if (this.op === "update" && this.tabla === "perfiles" && "foto_path" in (this.fila || {}) && !window.__con066) return { data: null, error: { code: "PGRST204", message: "Could not find the 'foto_path' column of 'perfiles' in the schema cache" } };
-    if (this.op === "update") { const cambiadas = t.filter((f) => this.filtros.every((x) => x(f))); cambiadas.forEach((f) => Object.assign(f, this.fila)); return { data: cambiadas.map((f) => ({ id: f.id })), error: null }; }
+    if (this.op === "update") { const cambiadas = t.filter((f) => this.filtros.every((x) => x(f))); cambiadas.forEach((f) => Object.assign(f, this.fila, window.__con077 && this.tabla === "comidas" ? { actualizado_en: new Date().toISOString() } : {})); return { data: cambiadas.map((f) => ({ id: f.id })), error: null }; }
     if (this.op === "delete") { db[this.tabla] = t.filter((f) => !this.filtros.every((x) => x(f))); return { data: null, error: null }; }
     if (this.op === "upsert") {
       if (this.tabla !== "perfiles") {
@@ -190,6 +191,9 @@ class Consulta {
     return { data: r.map((f) => ({ ...f })), error: null };
   }
 }
+
+// SQL 077: cada comida sabe cuando cambio (la app baja solo lo nuevo).
+if (window.__con077) db.comidas.forEach((f) => { f.actualizado_en = f.creado_en; });
 
 // SQL 063: bio y destacadas del perfil.
 if (window.__con063) {

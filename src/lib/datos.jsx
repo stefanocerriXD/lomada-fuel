@@ -1,3 +1,4 @@
+import { cursorDe, guardarLogros, leerLogros } from "./cacheLogros.js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { esPlatoCinco, puntajesPorComida } from "./estrellas.js";
 import { reaccion } from "./sonidos.js";
@@ -108,17 +109,51 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
 
   const firmarFotos = useCallback((lista) => firmarRutas(lista.flatMap((c) => [c.foto_path, ...(c.fotos_extra || []), c.postre_foto])), [firmarRutas]);
 
-  const cargarComidas = useCallback(async () => {
+  // Hasta cuándo ya se bajaron las comidas (la última "actualizado_en" vista, SQL 077). Con eso, al volver a la app
+  // o después de guardar se baja solo lo que cambió (y la lista de ids, para saber qué se borró), no todo de nuevo.
+  const cursorComidas = useRef(null);
+  const comidasRef = useRef([]);
+  const avanzarCursor = (filas) => {
+    const max = filas.reduce((m, c) => (c.actualizado_en && c.actualizado_en > m ? c.actualizado_en : m), "");
+    if (max && (!cursorComidas.current || max > cursorComidas.current)) cursorComidas.current = max;
+  };
+  const cargarComidas = useCallback(async ({ completa = false } = {}) => {
+    const desde = haceDias(VENTANA_DIAS);
+    // Las planeadas de los demás no se ven hasta que las comen (SQL 062).
+    const visible = (c) => !c.planeada || c.usuario_id === usuario.id;
+    if (!completa && cursorComidas.current) {
+      // Un minuto de margen: lo guardado justo mientras se bajaba no se pierde.
+      const margen = new Date(new Date(cursorComidas.current).getTime() - 60000).toISOString();
+      const [ids, cambios] = await Promise.all([
+        supabase.from("comidas").select("id").gte("fecha", desde).order("creado_en", { ascending: false }).limit(800),
+        supabase.from("comidas").select("*").gte("actualizado_en", margen).gte("fecha", desde).limit(800),
+      ]);
+      if (!ids.error && !cambios.error) {
+        const siguen = new Set(ids.data.map((c) => c.id));
+        const porId = new Map(comidasRef.current.filter((c) => siguen.has(c.id)).map((c) => [c.id, c]));
+        cambios.data.forEach((c) => (visible(c) ? porId.set(c.id, c) : porId.delete(c.id)));
+        const lista = [...porId.values()].sort((a, b) => (a.creado_en < b.creado_en ? 1 : -1));
+        comidasRef.current = lista;
+        setComidas(lista);
+        avanzarCursor(cambios.data);
+        firmarFotos(cambios.data.filter(visible)).catch(() => {});
+        return lista;
+      }
+      // Si falla (o falta el SQL 077), se baja todo como antes.
+    }
     const { data, error } = await supabase
       .from("comidas")
       .select("*")
-      .gte("fecha", haceDias(VENTANA_DIAS))
+      .gte("fecha", desde)
       .order("creado_en", { ascending: false })
       .limit(800);
     if (error) throw error;
-    // Las planeadas de los demás no se ven hasta que las comen (SQL 062).
-    const visibles = data.filter((c) => !c.planeada || c.usuario_id === usuario.id);
+    const visibles = data.filter(visible);
+    comidasRef.current = visibles;
     setComidas(visibles);
+    // Sin la columna (falta el SQL 077) no hay cursor y se sigue bajando todo.
+    cursorComidas.current = null;
+    avanzarCursor(data);
     // Las fotos se preparan atrás: no frenan la entrada a la app.
     firmarFotos(visibles).catch(() => {});
     return visibles;
@@ -129,22 +164,31 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
   const ponerComida = useCallback(async (fila) => {
     if (!fila?.id || !fila.usuario_id) return;
     if ((fila.planeada || fila.privada) && fila.usuario_id !== usuario.id) {
-      setComidas((prev) => prev.filter((c) => c.id !== fila.id));
+      setComidas((prev) => {
+        const lista = prev.filter((c) => c.id !== fila.id);
+        comidasRef.current = lista;
+        return lista;
+      });
       return;
     }
     if (fila.fecha && fila.fecha < haceDias(VENTANA_DIAS)) return;
     await firmarFotos([fila]).catch(() => {});
     setComidas((prev) => {
       const i = prev.findIndex((c) => c.id === fila.id);
+      let lista;
       if (i >= 0) {
-        const copia = [...prev];
-        copia[i] = { ...prev[i], ...fila };
-        return copia;
-      }
-      return [fila, ...prev].sort((a, b) => (a.creado_en < b.creado_en ? 1 : -1));
+        lista = [...prev];
+        lista[i] = { ...prev[i], ...fila };
+      } else lista = [fila, ...prev].sort((a, b) => (a.creado_en < b.creado_en ? 1 : -1));
+      comidasRef.current = lista;
+      return lista;
     });
   }, [firmarFotos, usuario.id]);
-  const quitarComida = useCallback((id) => setComidas((prev) => prev.filter((c) => c.id !== id)), []);
+  const quitarComida = useCallback((id) => setComidas((prev) => {
+    const lista = prev.filter((c) => c.id !== id);
+    comidasRef.current = lista;
+    return lista;
+  }), []);
 
   const traerComidasDe = useCallback(
     (id) => traerTodo(() => supabase.from("comidas").select("*").eq("usuario_id", id).order("fecha", { ascending: false }).order("id")),
@@ -157,10 +201,37 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     return data;
   }, [firmarFotos, traerComidasDe, usuario.id]);
 
+  // Tu historia: la guardada en el celu más lo que cambió desde entonces (y sin lo que se borró).
+  // Sin nada guardado, o sin el SQL 077, se baja toda.
+  const historiaPropia = useCallback(async ({ completa = false } = {}) => {
+    const guardada = completa ? null : await leerLogros(usuario.id);
+    if (guardada) {
+      try {
+        const margen = new Date(new Date(guardada.cursor).getTime() - 60000).toISOString();
+        const [ids, cambios] = await Promise.all([
+          traerTodo(() => supabase.from("comidas").select("id").eq("usuario_id", usuario.id).order("id")),
+          traerTodo(() => supabase.from("comidas").select("*").eq("usuario_id", usuario.id).gte("actualizado_en", margen).order("id")),
+        ]);
+        const siguen = new Set(ids.map((c) => c.id));
+        const porId = new Map(guardada.filas.filter((c) => siguen.has(c.id)).map((c) => [c.id, c]));
+        cambios.forEach((c) => porId.set(c.id, c));
+        const filas = [...porId.values()].sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : a.id < b.id ? -1 : 1));
+        guardarLogros(usuario.id, filas, cursorDe(filas) || guardada.cursor);
+        return filas;
+      } catch {
+        // Se baja todo.
+      }
+    }
+    const filas = await traerComidasDe(usuario.id);
+    const cursor = cursorDe(filas);
+    if (cursor) guardarLogros(usuario.id, filas, cursor);
+    return filas;
+  }, [traerComidasDe, usuario.id]);
+
   // Los logros cuentan toda la historia, no solo los últimos días.
-  const cargarLogros = useCallback(async () => {
+  const cargarLogros = useCallback(async ({ completa = false } = {}) => {
     const [propias, agua] = await Promise.all([
-      traerComidasDe(usuario.id),
+      historiaPropia({ completa }),
       traerTodo(() => supabase.from("agua").select("*").eq("usuario_id", usuario.id).order("fecha")),
     ]);
     setHistorial({ comidas: propias, agua });
@@ -170,7 +241,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     } catch {
       setRegistrosLogros([]);
     }
-  }, [traerComidasDe, usuario.id]);
+  }, [historiaPropia, usuario.id]);
 
   useEffect(() => {
     const tilde = (e) => {
@@ -517,7 +588,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
         const [{ error }, perfilesCargados] = await Promise.all([
           supabase.from("perfiles").upsert({ id: usuario.id, nombre }, { onConflict: "id", ignoreDuplicates: true }),
           cargarPerfiles().then((mapa) => Boolean(mapa?.[usuario.id]), () => false),
-          cargarComidas(),
+          cargarComidas({ completa: true }),
         ]);
         if (error) throw error;
         // Si recién se creó el perfil (primera vez), se vuelven a traer los perfiles para que esté el propio.
@@ -550,9 +621,9 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
 
   // Deslizar hacia abajo: trae todo de nuevo, también los logros y lo de cada pantalla.
   const actualizarTodo = useCallback(async () => {
-    await Promise.allSettled([refrescar(true), cargarLogros()]);
+    await Promise.allSettled([refrescar(true), cargarLogros({ completa: true }), cargarComidas({ completa: true })]);
     window.dispatchEvent(new Event("lomada:registros"));
-  }, [refrescar, cargarLogros]);
+  }, [refrescar, cargarLogros, cargarComidas]);
 
   const canalRef = useRef(null);
   // Cuánto estuvo la app en segundo plano antes de reconectar (para saber cuánto bajar).
@@ -580,7 +651,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     canal = tabla(canal, "comidas", ({ eventType, new: nueva, old: vieja }) => {
       if (eventType === "DELETE" && vieja?.id) quitarComida(vieja.id);
       else if (nueva?.id) ponerComida(nueva);
-      if (!nueva?.id && !vieja?.id) enTanda("comidas", cargarComidas);
+      if (!nueva?.id && !vieja?.id) enTanda("comidas", () => cargarComidas());
     });
     canal = tabla(canal, "reacciones", () => enTanda("reacciones", cargarReacciones));
     // Las estrellas llegan de a una (no se vuelve a bajar toda la lista por cada estrella: menos tráfico).

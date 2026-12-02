@@ -110,6 +110,37 @@ assert.equal(tercero.tipo, "cena");
 assert.ok(tercero.alimentos.some((a) => a.nombre === "Yogur con frutillas"));
 assert.equal(marcados(tercero), 0, "la cena repetida no lleva postre");
 
+// Una merienda planeada que quedó guardada con el yogur marcado como postre (como pasaba antes del arreglo).
+await p.evaluate(() => {
+  const hoy = new Date();
+  const fecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+  const merienda = { id: "m-plan", usuario_id: "u1", tipo: "merienda", fecha, planeada: true, foto_path: null, descripcion: "Yogur con frutillas, Banana", calorias: 257, proteinas: 7, carbohidratos: 49, grasas: 4, macros_editados: false, creado_en: new Date().toISOString(),
+    alimentos: [{ nombre: "Yogur con frutillas", kcal: 150, p: 6, c: 22, g: 4, postre: true }, { nombre: "Banana", kcal: 107, p: 1, c: 27, g: 0, postre: true }] };
+  window.__db.comidas.push(merienda);
+  window.__canalDatos().emitir("comidas", { eventType: "INSERT", new: merienda });
+});
+await p.waitForTimeout(900);
+await p.evaluate(() => window.scrollTo(0, 0));
+const planeadas = p.locator(".planeadas");
+await planeadas.waitFor({ timeout: 5000 });
+assert.doesNotMatch(await planeadas.innerText(), /postre/i, "la planeada no dice postre");
+await tuDia.scrollIntoViewIfNeeded();
+await p.waitForTimeout(400);
+assert.equal(await tuDia.locator(".es-postre").count(), 0, "la merienda planeada no tiene fila de postre");
+assert.match(await tuDia.innerText(), /Yogur con frutillas, Banana/);
+// Abierta para editar: sin separador de postre; al guardarla se limpia la marca.
+await planeadas.getByRole("button", { name: /Abrir Yogur con frutillas, Banana/ }).click();
+await p.getByRole("heading", { name: "Editar comida" }).waitFor();
+await p.waitForTimeout(500);
+assert.equal(await p.locator(".separador-postre").count(), 0, "editando la merienda no aparece Postre");
+await p.screenshot({ path: "capturas/postre-merienda-planeada.png" });
+const antesEditar = await p.evaluate(() => window.__llamadas.length);
+await p.getByRole("button", { name: "Guardar cambios" }).last().click();
+await p.waitForTimeout(1500);
+const editada = await p.evaluate((antes) => window.__llamadas.slice(antes).filter((l) => l.tabla === "comidas" && l.op === "update").pop()?.fila, antesEditar);
+assert.ok(editada, "se guardó la merienda");
+assert.equal(marcados(editada), 0, "al guardarla queda sin marca de postre");
+
 await b.close();
 assert.deepEqual(errores, []);
 console.log("ok el postre solo en almuerzo y cena");

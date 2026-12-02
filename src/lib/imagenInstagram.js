@@ -206,6 +206,17 @@ export async function armarImagenInstagram({ comida, foto, formato = "historia",
   ctx.fillStyle = "rgba(255,255,255,0.72)";
   ctx.fillText("Registrado en la app Lomada Fuel", margen, y);
 
+  const tipo = tipoInfo(comida.tipo).texto;
+  const conPostre = postre && !esPostre;
+  // Con los alimentos del postre cargados: la comida y el postre, cada uno con lo suyo, y abajo el total.
+  const totalKcal = Number(comida.calorias) || 0;
+  const desglose = conPostre && postre.macros && postre.macros.kcal > 0 && postre.macros.kcal <= totalKcal
+    ? [
+      { nombre: tipo, color: "#fff", kcal: totalKcal - postre.macros.kcal, p: (Number(comida.proteinas) || 0) - postre.macros.p, c: (Number(comida.carbohidratos) || 0) - postre.macros.c, g: (Number(comida.grasas) || 0) - postre.macros.g },
+      { nombre: `Postre${postre.nombre ? ` · ${postre.nombre}` : ""}`, color: "#ffd2bf", ...postre.macros },
+    ]
+    : null;
+
   // La foto del postre muestra lo del postre (si se cargaron sus alimentos); si no, sin números.
   const fuente = esPostre
     ? (postre?.macros ? { calorias: postre.macros.kcal, proteinas: postre.macros.p, carbohidratos: postre.macros.c, grasas: postre.macros.g } : {})
@@ -246,14 +257,33 @@ export async function armarImagenInstagram({ comida, foto, formato = "historia",
     const anchoNumero = ctx.measureText(numero).width;
     ctx.font = "700 38px Poppins, sans-serif";
     ctx.fillStyle = "#ff8a5c";
-    ctx.fillText("kcal", margen + anchoNumero + 12, y);
+    ctx.fillText(desglose ? "kcal en total" : "kcal", margen + anchoNumero + 12, y);
     y -= 96 * 0.74;
   }
 
-  const tipo = tipoInfo(comida.tipo).texto;
+  // El desglose: un renglón para la comida y otro para el postre (nombre a la izquierda, números a la derecha).
+  if (desglose && kcal > 0) {
+    y -= 36;
+    const r = (n) => Math.round(Math.max(0, n));
+    desglose.slice().reverse().forEach((d, i) => {
+      if (i) y -= 50;
+      const numeros = `${new Intl.NumberFormat("es-AR").format(r(d.kcal))} kcal · P ${r(d.p)} · C ${r(d.c)} · G ${r(d.g)}`;
+      ctx.font = "600 28px Poppins, sans-serif";
+      const anchoNumeros = ctx.measureText(numeros).width;
+      ctx.fillStyle = "rgba(255,255,255,0.88)";
+      ctx.textAlign = "right";
+      ctx.fillText(numeros, W - margen, y);
+      ctx.textAlign = "left";
+      ctx.font = "700 30px Poppins, sans-serif";
+      ctx.fillStyle = d.color;
+      ctx.fillText(textoCortado(ctx, d.nombre, W - margen * 2 - anchoNumeros - 24), margen, y);
+    });
+    y -= 22;
+  }
+
   // Con postre, abajo del título: "+ Postre: flan con dulce de leche" (si la foto es la del postre, el título es el postre).
-  const conPostre = postre && !esPostre;
-  if (conPostre) {
+  // Con el desglose, el postre ya está en su renglón.
+  if (conPostre && !desglose) {
     y -= 30;
     ctx.font = "700 32px Poppins, sans-serif";
     ctx.fillStyle = "#ffd2bf";

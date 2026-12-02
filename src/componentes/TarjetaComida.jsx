@@ -8,7 +8,7 @@ import { useFavorita } from "./Favorita.jsx";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
 import { haceCuanto } from "../lib/fechas.js";
-import { tipoInfo } from "../lib/macros.js";
+import { tipoInfo, llevaPostre } from "../lib/macros.js";
 import { marcaDelNombre } from "../lib/multas.js";
 import { MarcaFiesta } from "./MarcaFiesta.jsx";
 import { IconoGol, IconoTrago } from "./IconosFiesta.jsx";
@@ -96,7 +96,7 @@ export default function TarjetaComida({ comida, perfil, foto, propia, indice, on
   const fotosExtra = (comida.fotos_extra || []).map((r) => fotos[r]);
   // El postre va como una foto más, al final, marcada.
   const fotoPostre = comida.postre_foto ? fotos[comida.postre_foto] : null;
-  const conPostre = Boolean(comida.postre_foto || comida.postre_nombre);
+  const conPostre = llevaPostre(comida.tipo) && Boolean(comida.postre_foto || comida.postre_nombre);
   // Modo fiesta: si hubo gol (beso) o no, bien a la vista.
   const gol = comida.tipo === "fiesta" && typeof comida.gol === "boolean" ? comida.gol : null;
   const cartelGol = gol === null ? null : <span className={gol ? "cartel-gol si" : "cartel-gol no"}>{gol ? <><IconoGol tam={18} /> ¡HUBO GOL!</> : <><IconoGol tam={18} apagado /> SIN GOL</>}</span>;
