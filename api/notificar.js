@@ -44,6 +44,8 @@ export default async function handler(req, res) {
     }
     const aviso = await resp.json();
     if (!aviso?.destinos?.length) return res.status(200).json({ enviadas: 0 });
+    // Una comida (o un postre) nueva abre el Resumen, donde están las historias del grupo para mirarla.
+    if (tipo === "comida" || tipo === "postre") aviso.vista = "resumen";
     // Cada grupo se entera solo de lo suyo. Las mejoras van a quien administra, sea del grupo que sea.
     if (!["mejora", "mejora_hecha", "mejora_respuesta", "anuncio", "denuncia"].includes(tipo)) {
       const filtro = await rpc("solo_mi_grupo", { p_endpoints: aviso.destinos.map((d) => d.endpoint) });
