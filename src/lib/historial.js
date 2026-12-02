@@ -7,6 +7,12 @@ function limpio({ id, indice, ...alimento }) {
   return alimento;
 }
 
+// Un alimento suelto nunca vuelve como postre: eso se decide en la comida nueva.
+function suelto(a) {
+  const { postre: _p, ...alimento } = limpio(a); // eslint-disable-line no-unused-vars
+  return alimento;
+}
+
 export function alimentosUsados(comidas, usuarioId) {
   const propias = comidas
     .filter((c) => c.usuario_id === usuarioId)
@@ -18,7 +24,7 @@ export function alimentosUsados(comidas, usuarioId) {
       const clave = normal(a.nombre);
       const previo = vistos.get(clave);
       if (previo) previo.veces += 1;
-      else vistos.set(clave, { alimento: limpio(a), veces: 1, ultima: c.creado_en });
+      else vistos.set(clave, { alimento: suelto(a), veces: 1, ultima: c.creado_en });
     }
   }
   const lista = [...vistos.values()];
@@ -40,7 +46,7 @@ export function combosDe(comidas, usuarioId, tipo, tope = 5) {
     const firma = alimentos.map((a) => normal(a.nombre)).sort().join("|");
     if (vistos.has(firma)) continue;
     vistos.add(firma);
-    combos.push({ id: c.id, fecha: c.fecha, nombre: c.descripcion || alimentos.map((a) => a.nombre).join(", "), kcal: Number(c.calorias) || 0, alimentos: alimentos.map(limpio) });
+    combos.push({ id: c.id, fecha: c.fecha, nombre: c.descripcion || alimentos.map((a) => a.nombre).join(", "), kcal: Number(c.calorias) || 0, alimentos: alimentos.map(c.tipo === "almuerzo" || c.tipo === "cena" ? limpio : suelto) });
     if (combos.length >= tope) break;
   }
   return combos;
@@ -63,7 +69,7 @@ export function buscarCombos(comidas, usuarioId, texto, tope = 3) {
     const firma = alimentos.map((a) => normal(a.nombre)).sort().join("|");
     if (vistos.has(firma)) continue;
     vistos.add(firma);
-    combos.push({ id: c.id, tipo: c.tipo, fecha: c.fecha, nombre: c.descripcion || alimentos.map((a) => a.nombre).join(", "), kcal: Number(c.calorias) || 0, alimentos: alimentos.map(limpio) });
+    combos.push({ id: c.id, tipo: c.tipo, fecha: c.fecha, nombre: c.descripcion || alimentos.map((a) => a.nombre).join(", "), kcal: Number(c.calorias) || 0, alimentos: alimentos.map(c.tipo === "almuerzo" || c.tipo === "cena" ? limpio : suelto) });
     if (combos.length >= tope) break;
   }
   return combos;

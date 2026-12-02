@@ -1,5 +1,5 @@
 import { ChefHat, ChevronRight } from "lucide-react";
-import { macrosDeItem } from "../lib/macros.js";
+import { conPostreAlFinal, macrosDeItem } from "../lib/macros.js";
 import { mostrarCantidad } from "../lib/unidades.js";
 import { useDatos } from "../lib/datos.jsx";
 import { irARecetas } from "../lib/navegar.js";
@@ -25,12 +25,12 @@ function autorDeReceta(a, recetas, perfiles, yoId, autorComida) {
   return a.marca?.startsWith("Receta de ") ? a.marca.slice(10) : null;
 }
 
-export default function DetalleAlimentos({ alimentos, autorComida }) {
+export default function DetalleAlimentos({ alimentos, autorComida, tipo }) {
   const { usuario, perfiles, extras } = useDatos();
   const recetas = [...(extras.recetas || []), ...(extras.recetasGrupo || [])];
   return (
     <ul className="detalle-alimentos">
-      {alimentosVisibles(alimentos).map((a, i, todos) => {
+      {conPostreAlFinal(alimentosVisibles(alimentos), tipo).map((a, i, todos) => {
         const m = macrosDeItem(a);
         const medida = medidaDe(a);
         // El postre, separado de la comida con una línea y su título.

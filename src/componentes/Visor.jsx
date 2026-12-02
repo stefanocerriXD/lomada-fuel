@@ -131,7 +131,7 @@ export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar, onF
         {alimentosVisibles(comida.alimentos).length > 0 && (
           <details className="visor-alimentos">
             <summary>Ver alimentos</summary>
-            <DetalleAlimentos alimentos={comida.alimentos} autorComida={comida.usuario_id} />
+            <DetalleAlimentos alimentos={comida.alimentos} autorComida={comida.usuario_id} tipo={comida.tipo} />
           </details>
         )}
         {!comida.privada && <Reacciones comidaId={comida.id} />}
