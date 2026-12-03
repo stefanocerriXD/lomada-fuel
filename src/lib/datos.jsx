@@ -33,7 +33,8 @@ const PAGINA = 1000;
 
 export const AVATAR_BASE = { color: "#E4572E", meta_calorias: 2000 };
 
-// Supabase entrega hasta mil filas por pedido.
+// Supabase entrega hasta mil filas por pedido (aunque se pida un limit mayor): se piden de a mil hasta que no haya más.
+// Con un orden fijo (la clave de la tabla), para que las páginas no se pisen ni se salteen filas.
 async function traerTodo(armar) {
   const filas = [];
   for (;;) {
@@ -271,7 +272,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
   const [lecturasListas, setLecturasListas] = useState(false);
   const cargarSocial = useCallback(async () => {
     const [r, l] = await Promise.all([
-      supabase.from("reacciones_mensajes").select("*").limit(3000),
+      traerTodo(() => supabase.from("reacciones_mensajes").select("*").order("mensaje_id").order("usuario_id").order("emoji")).then((data) => ({ data }), (error) => ({ error })),
       supabase.from("lecturas").select("*"),
     ]);
     if (!r.error) setReaccionesMensajes(r.data);
@@ -420,7 +421,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
   }, [usuario.id]);
 
   const cargarReacciones = useCallback(async () => {
-    const { data, error } = await supabase.from("reacciones").select("*").limit(3000);
+    const { data, error } = await traerTodo(() => supabase.from("reacciones").select("*").order("comida_id").order("usuario_id").order("emoji")).then((data) => ({ data }), (error) => ({ error }));
     if (!error) setReacciones(data);
   }, []);
 
@@ -443,7 +444,8 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     // Los del desempate son pocos: solo los de las últimas semanas.
     const desde = new Date(Date.now() - 21 * 86400000).toISOString();
     const [estrellas, votos] = await Promise.all([
-      supabase.from("puntajes_comida").select("comida_id, usuario_id, estrellas, creado_en").limit(8000),
+      // Todas, de a mil: con un solo pedido llegaban solo mil y las estrellas nuevas desaparecían al recargar.
+      traerTodo(() => supabase.from("puntajes_comida").select("comida_id, usuario_id, estrellas, creado_en").order("comida_id").order("usuario_id")).then((data) => ({ data }), (error) => ({ error })),
       supabase.from("desempate_plato").select("comida_id, usuario_id, creado_en").gte("creado_en", desde).limit(2000),
     ]);
     setPuntajes(estrellas.error ? null : estrellas.data);

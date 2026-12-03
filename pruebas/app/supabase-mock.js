@@ -187,6 +187,8 @@ class Consulta {
     if (this.orden) { const [k, asc] = this.orden; r = [...r].sort((a, b) => (a[k] < b[k] ? -1 : 1) * (asc === false ? -1 : 1)); }
     if (this.tope) r = r.slice(0, this.tope);
     if (this.rango) r = r.slice(this.rango[0], this.rango[1] + 1);
+    // Como Supabase: no entrega más de mil filas por pedido, aunque se pida un limit mayor.
+    r = r.slice(0, 1000);
     if (this.unico) return { data: r[0] ? { ...r[0] } : null, error: null };
     return { data: r.map((f) => ({ ...f })), error: null };
   }
