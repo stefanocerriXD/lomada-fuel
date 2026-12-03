@@ -1858,3 +1858,58 @@ console.log("backup: pruebas pasadas");
   await assert.rejects(db.query("set role anon").then(() => db.query("select * from desempate_plato")).finally(() => db.query("reset role")), /permission denied/);
   console.log("078: pruebas pasadas");
 }
+
+// ===== 079: aviso del desempate (solo si hubo empate) =====
+{
+  const s079 = fs.readFileSync(raiz + "079_aviso_desempate.sql", "utf8");
+  assert.ok(/^[\x01-\x7f]*$/.test(s079), "079 en ASCII");
+  console.log((await db.exec(s079)).at(-1).rows[0].resultado);
+  await db.exec(s079);
+  const [A, B, C] = (await filas("select id from perfiles order by id limit 3")).map((r) => r.id);
+  const g = (await uno("insert into grupos (nombre, codigo, con_bocha, creado_por) values ('Desempate 79', 'desemp79-1111', false, $1) returning id", [A])).id;
+  await db.query("insert into miembros_grupo (usuario_id, grupo_id) values ($1, $4), ($2, $4), ($3, $4) on conflict do nothing", [A, B, C, g]);
+  // Semana del lunes 9/11 al domingo 15/11: a (de A) y b (de B) con 5 estrellas de 2 votos; c con 4; d con un solo voto.
+  const plato = (u, fecha, extra = "") => uno(`insert into comidas (usuario_id, tipo, fecha, descripcion, calorias, foto_path, grupos${extra ? ", planeada" : ""}) values ($1, 'almuerzo', $2, 'Plato', 600, 'x/d.jpg', array[$3::uuid]${extra ? ", true" : ""}) returning id`, [u, fecha, g]).then((r) => r.id);
+  const a = await plato(A, "2026-11-10"), b = await plato(B, "2026-11-11"), c = await plato(C, "2026-11-12"), d = await plato(C, "2026-11-13");
+  const planeada = await plato(C, "2026-11-14", "planeada");
+  const fuera = await plato(C, "2026-11-08");
+  await db.query("insert into puntajes_comida (comida_id, usuario_id, estrellas) values ($1, $5, 5), ($1, $6, 5), ($2, $4, 5), ($2, $6, 5), ($3, $4, 4), ($3, $5, 4), ($7, $4, 5), ($8, $4, 5), ($8, $5, 5), ($9, $4, 5), ($9, $5, 5)", [a, b, c, A, B, C, d, planeada, fuera]);
+  await db.query("insert into suscripciones_push (endpoint, usuario_id, p256dh, auth) values ('https://d/A', $1, 'a', 'b'), ('https://d/B', $2, 'a', 'b'), ('https://d/C', $3, 'a', 'b')", [A, B, C]);
+  const quienes = async (tipo, hoy) => {
+    const r = (await uno("select public.destinos_desempate('secreta', $1, $2::date) r", [tipo, hoy])).r;
+    const nuestros = r.destinos.filter((x) => x.endpoint.startsWith("https://d/"));
+    return { r, eps: nuestros.map((x) => x.endpoint).sort(), cuerpos: nuestros.map((x) => x.cuerpo) };
+  };
+  // Lunes: le llega a los tres (todos tienen un finalista que no es suyo).
+  let x = await quienes("desempate", "2026-11-16");
+  assert.deepEqual(x.eps, ["https://d/A", "https://d/B", "https://d/C"]);
+  assert.equal(x.r.vista, "resumen");
+  assert.ok(x.cuerpos.every((t) => t.startsWith("Empataron 2 platos con 5,0 estrellas.")), x.cuerpos.join(" | "));
+  // Martes a la noche: A ya eligio, le llega a los que faltan.
+  await db.query("insert into desempate_plato (comida_id, usuario_id) values ($1, $2)", [b, A]);
+  x = await quienes("desempate_recordatorio", "2026-11-17");
+  assert.deepEqual(x.eps, ["https://d/B", "https://d/C"]);
+  assert.ok(x.cuerpos.every((t) => /todav\u00eda no elegiste/.test(t)));
+  // Miercoles: ya cerro.
+  assert.deepEqual((await quienes("desempate", "2026-11-18")).eps, []);
+  // Sin empate, nada.
+  await db.query("update puntajes_comida set estrellas = 4 where comida_id = $1 and usuario_id = $2", [a, B]);
+  assert.deepEqual((await quienes("desempate", "2026-11-16")).eps, []);
+  // Vuelve el empate.
+  await db.query("update puntajes_comida set estrellas = 5 where comida_id = $1 and usuario_id = $2", [a, B]);
+  // Quien apago los podios del lunes no lo recibe.
+  await db.query("insert into preferencias_avisos (usuario_id, apagados) values ($1, array['semana']) on conflict (usuario_id) do update set apagados = excluded.apagados", [C]);
+  assert.deepEqual((await uno("select public.filtrar_destinos('secreta', 'desempate', $1) r", [["https://d/A", "https://d/C"]])).r, ["https://d/A"]);
+  assert.deepEqual((await uno("select public.filtrar_destinos('secreta', 'desempate_recordatorio', $1) r", [["https://d/A", "https://d/C"]])).r, ["https://d/A"]);
+  await db.query("delete from preferencias_avisos where usuario_id = $1", [C]);
+  await assert.rejects(db.query("select public.destinos_desempate('mala', 'desempate')"), /clave_invalida/);
+  await assert.rejects(db.query("select public.destinos_desempate('secreta', 'informe')"), /tipo_invalido/);
+  await assert.rejects(rol(A, () => db.query("select public.destinos_desempate('secreta', 'desempate')")), /permission denied/);
+  const jobs = Object.fromEntries((await filas("select jobname, command from cron.job where jobname like 'lomada-desempate%'")).map((r) => [r.jobname, r.command]));
+  assert.ok(jobs["lomada-desempate"].includes('{"tipo":"desempate"}'));
+  assert.ok(jobs["lomada-desempate-recordatorio"].includes('{"tipo":"desempate_recordatorio"}'));
+  await db.query("delete from suscripciones_push where endpoint like 'https://d/%'");
+  await db.query("delete from comidas where id = any($1)", [[a, b, c, d, planeada, fuera]]);
+  await db.query("delete from grupos where id = $1", [g]);
+  console.log("079: pruebas pasadas");
+}

@@ -26,7 +26,7 @@ const SECCIONES = [
   {
     titulo: "Resúmenes y otros",
     opciones: [
-      ["semana", "Podios del lunes"],
+      ["semana", "Podios del lunes y desempate del plato"],
       ["informe", "Informe semanal (domingo)"],
       ["lomada", "Tu viaje y tu Match Day"],
       ["grupos", "Pedidos para entrar a tus grupos"],
