@@ -62,6 +62,16 @@ const desglose = await panelHistoria.locator(".hdia-panel-desglose").innerText()
 assert.match(desglose, /Comida\s*600 kcal\s*P 38 · C 40 · G 30/);
 assert.match(desglose, /Postre · Flan con dulce de leche\s*180 kcal\s*P 4 · C 22 · G 6/);
 await p.screenshot({ path: "capturas/postre-historia-detalle.png" });
+await panelHistoria.getByRole("button", { name: "Cerrar detalle" }).click();
+await panelHistoria.waitFor({ state: "detached" });
+// "Ver postre": su nombre y sus macros.
+await visor.getByRole("button", { name: "Ver postre" }).click();
+const panelPostre = p.locator(".hdia-panel-postre");
+await panelPostre.waitFor();
+await p.waitForTimeout(500);
+assert.match(await panelPostre.innerText(), /Flan con dulce de leche[\s\S]*180\s*kcal[\s\S]*P 4 · C 22 · G 6/);
+await p.screenshot({ path: "capturas/postre-historia-ver.png" });
+await panelPostre.getByRole("button", { name: "Cerrar postre" }).click();
 await p.keyboard.press("Escape");
 await p.waitForTimeout(400);
 await p.keyboard.press("Escape");

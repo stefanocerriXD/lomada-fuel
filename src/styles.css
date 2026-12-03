@@ -3059,6 +3059,14 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .hdia-panel-desglose li small { grid-column: 1 / -1; color: var(--tinta-2); }
 .hdia-panel-desglose li.es-postre span { color: var(--acento); }
 .hdia-panel-nada { color: var(--tinta-2); font-size: 0.9rem; }
+.hdia-ver-postre { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 0; border-radius: 999px; background: #fff; color: #1a1a1a; font-size: 0.86rem; font-weight: 750; box-shadow: 0 4px 14px rgb(0 0 0 / 30%); }
+.hdia-ver-postre svg { color: var(--acento); }
+.hdia-postre-titulo { display: grid; min-width: 0; }
+.hdia-postre-titulo small { display: inline-flex; align-items: center; gap: 4px; color: var(--acento); font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.hdia-postre-titulo strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hdia-postre-foto { margin: 12px 0 10px; overflow: hidden; border-radius: 16px; background: var(--superficie-2); }
+.hdia-postre-foto img { display: block; width: 100%; max-height: 46vh; object-fit: cover; }
+.hdia-postre-macros { margin: -8px 0 10px; color: var(--tinta-2); font-size: 0.92rem; }
 .hdia-panel-votos { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde); }
 .hdia-panel-votos p { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
 .hdia-panel-votos p svg { color: #e9a800; }

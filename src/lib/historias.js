@@ -1,6 +1,7 @@
 // Las historias de un día (Resumen): por comida, cada foto es una historia; la comida sin foto, una tarjeta.
 // Van por hora de carga. No entran las planeadas, las privadas, el resumen del día ni la fiesta.
-// Las fotos de una misma comida (las extra y el postre) van seguidas y se saben de la misma comida.
+// Las fotos de una misma comida (las extra) van seguidas y se saben de la misma comida. El postre no es una
+// historia aparte: se abre desde la de su comida ("Ver postre").
 // La comida grupal sale una sola vez, la de quien la subió, con quiénes más la comieron.
 import { TIPOS } from "./macros.js";
 import { puntuable } from "./estrellas.js";
@@ -33,14 +34,12 @@ export function historiasDelDia(delDia, invitaciones = []) {
       .sort((a, b) => (a.creado_en < b.creado_en ? -1 : a.creado_en > b.creado_en ? 1 : 0));
     const items = lista.flatMap((comida) => {
       const fotos = [comida.foto_path, ...(comida.fotos_extra || [])].filter(Boolean);
-      const rutas = [...fotos, comida.postre_foto].filter(Boolean);
       const con = conQuien(comida);
-      return (rutas.length ? rutas : [null]).map((ruta, n) => ({
+      return (fotos.length ? fotos : [null]).map((ruta, n) => ({
         clave: `${comida.id}:${n}`,
         comida,
         ruta,
-        postre: Boolean(ruta) && ruta === comida.postre_foto,
-        // Qué foto es dentro de su comida (sin contar el postre): "Foto 2 de 3".
+        // Qué foto es dentro de su comida: "Foto 2 de 3".
         numero: n + 1,
         fotos: fotos.length,
         primera: n === 0,
@@ -58,7 +57,7 @@ export function historiasDelDia(delDia, invitaciones = []) {
     const items = noches.flatMap((comida) => {
       const fotos = [comida.foto_path, ...(comida.fotos_extra || [])].filter(Boolean);
       const con = [...new Set(comida.salida_con || [])].filter((u) => u && u !== comida.usuario_id);
-      return (fotos.length ? fotos : [null]).map((ruta, n) => ({ clave: `${comida.id}:${n}`, comida, ruta, postre: false, numero: n + 1, fotos: fotos.length, primera: n === 0, con }));
+      return (fotos.length ? fotos : [null]).map((ruta, n) => ({ clave: `${comida.id}:${n}`, comida, ruta, numero: n + 1, fotos: fotos.length, primera: n === 0, con }));
     });
     grupos.push({ tipo: FIESTA, items, personas: new Set(noches.map((c) => c.usuario_id)).size, fiesta: true });
   }
