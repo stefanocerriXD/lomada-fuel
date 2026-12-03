@@ -22,6 +22,7 @@ import CartelMejoras from "../componentes/CartelMejoras.jsx";
 import Recomendador from "../componentes/Recomendador.jsx";
 import Visor from "../componentes/Visor.jsx";
 import HistoriasComidas from "../componentes/Historias.jsx";
+import DesempatePlato from "../componentes/DesempatePlato.jsx";
 import EstrellasSemana from "../componentes/EstrellasSemana.jsx";
 import CompartirInstagram, { fiestaParaInstagram } from "../componentes/CompartirInstagram.jsx";
 import { createPortal } from "react-dom";
@@ -118,6 +119,8 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
       {/* Los días, arriba de las historias: eligen de qué día son. */}
       <TiraDias fecha={fecha} onElegir={setFecha} conComidas={propias} />
       <HistoriasComidas delDia={delDia} onEditar={(comida) => onCargar({ comida })} />
+      {/* Empate en el plato de la semana pasada: lunes y martes, todos eligen uno de los finalistas. */}
+      {fecha === hoy && <DesempatePlato />}
 
       <InvitacionesComida avisar={avisar} />
 

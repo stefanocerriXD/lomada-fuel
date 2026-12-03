@@ -44,8 +44,48 @@ export function semanaDe(fecha = fechaLocal()) {
   return { lunes, domingo: fechaLocal(d) };
 }
 
+// Desempate del plato de la semana (SQL 078). Si al cerrar la semana dos o más platos quedan con el mismo
+// promedio, el lunes y el martes cada uno elige uno de los finalistas (el suyo no): un voto por persona, el
+// último que eligió. Gana el más elegido; si siguen iguales, el de más votos de estrellas y, si no, el que se
+// subió primero. Se cierra antes si ya eligieron todos los que pueden.
+export const DIAS_DESEMPATE = 2;
+const mismoPromedio = (a, b) => Math.abs(a - b) < 1e-9;
+const masDias = (f, n) => {
+  const d = aFecha(f);
+  d.setDate(d.getDate() + n);
+  return fechaLocal(d);
+};
+
+function desempateDe({ empatados, desempates, perfiles, domingo, hoy, yoId }) {
+  const cierra = masDias(domingo, DIAS_DESEMPATE);
+  const ids = new Set(empatados.map((p) => p.comida.id));
+  const eleccion = new Map();
+  desempates
+    .filter((v) => ids.has(v.comida_id))
+    .sort((a, b) => (a.creado_en < b.creado_en ? -1 : a.creado_en > b.creado_en ? 1 : 0))
+    .forEach((v) => eleccion.set(v.usuario_id, v.comida_id));
+  const elegidos = [...eleccion.values()];
+  const finalistas = empatados.map((p) => ({ ...p, elegido: elegidos.filter((id) => id === p.comida.id).length }));
+  // Pueden elegir los del grupo que tienen al menos un finalista que no es suyo.
+  const pueden = Object.keys(perfiles).filter((id) => finalistas.some((f) => f.comida.usuario_id !== id));
+  const faltan = pueden.filter((id) => !eleccion.has(id));
+  const estado = hoy <= domingo ? "en-curso" : hoy <= cierra && faltan.length ? "abierto" : "cerrado";
+  const ganador = [...finalistas].sort((a, b) => b.elegido - a.elegido || b.votos - a.votos || (a.comida.creado_en < b.comida.creado_en ? -1 : 1))[0];
+  return {
+    estado,
+    cierra,
+    finalistas,
+    miEleccion: eleccion.get(yoId) || null,
+    eligieron: pueden.filter((id) => eleccion.has(id)).length,
+    pueden: pueden.length,
+    puedoElegir: pueden.includes(yoId),
+    ganador: estado === "cerrado" ? ganador : null,
+  };
+}
+
 // La tabla de la semana: por persona, platos puntuados, promedio (de todas las estrellas recibidas) y platos de 5.
-export function rankingSemana({ comidas, puntajes, perfiles, fecha = fechaLocal() }) {
+// Con los votos del desempate (desempates, SQL 078), un empate en el plato se define votando; sin la tabla, como antes.
+export function rankingSemana({ comidas, puntajes, perfiles, fecha = fechaLocal(), desempates = null, hoy = fechaLocal(), yoId = null }) {
   const { lunes, domingo } = semanaDe(fecha);
   const porComida = puntajesPorComida(puntajes);
   const deLaSemana = comidas.filter((c) => votable(c) && c.fecha >= lunes && c.fecha <= domingo && porComida.has(c.id));
@@ -72,7 +112,15 @@ export function rankingSemana({ comidas, puntajes, perfiles, fecha = fechaLocal(
     .map((c) => ({ comida: c, ...porComida.get(c.id) }))
     .filter((p) => p.votos >= MIN_VOTOS_PLATO)
     .sort((a, b) => b.promedio - a.promedio || b.votos - a.votos || (a.comida.creado_en < b.comida.creado_en ? -1 : 1));
-  return { lunes, domingo, personas: conPlatos, chefs, plato: platos[0] || null, platos: platos.slice(0, 3), votosTotales: deLaSemana.reduce((t, c) => t + porComida.get(c.id).votos, 0) };
+  let plato = platos[0] || null;
+  let desempate = null;
+  const empatados = plato ? platos.filter((p) => mismoPromedio(p.promedio, plato.promedio)) : [];
+  if (desempates && empatados.length > 1) {
+    desempate = desempateDe({ empatados, desempates, perfiles, domingo, hoy, yoId });
+    // Mientras no se define, no hay plato de la semana.
+    plato = desempate.ganador;
+  }
+  return { lunes, domingo, personas: conPlatos, chefs, plato, desempate, platos: platos.slice(0, 3), votosTotales: deLaSemana.reduce((t, c) => t + porComida.get(c.id).votos, 0) };
 }
 
 // Las semanas ya terminadas (dentro de lo cargado) que ganó esta persona como chef: las guarda como medallas.

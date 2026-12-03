@@ -64,6 +64,8 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
   const [reacciones, setReacciones] = useState([]);
   // Estrellas a los platos (SQL 068). Sin la tabla, null: no se muestra para puntuar.
   const [puntajes, setPuntajes] = useState(null);
+  // Los votos del desempate del plato de la semana (SQL 078). Sin la tabla, null: se define como antes.
+  const [desempates, setDesempates] = useState(null);
   // A quién bloqueé (SQL 070): no veo sus comidas ni sus mensajes. null: la base todavía no tiene la tabla.
   const [bloqueados, setBloqueados] = useState(null);
   const [perfilId, abrirPerfil] = useState(null);
@@ -438,9 +440,35 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
   }, [usuario.id]);
 
   const cargarPuntajes = useCallback(async () => {
-    const { data, error } = await supabase.from("puntajes_comida").select("comida_id, usuario_id, estrellas, creado_en").limit(8000);
-    setPuntajes(error ? null : data);
+    // Los del desempate son pocos: solo los de las últimas semanas.
+    const desde = new Date(Date.now() - 21 * 86400000).toISOString();
+    const [estrellas, votos] = await Promise.all([
+      supabase.from("puntajes_comida").select("comida_id, usuario_id, estrellas, creado_en").limit(8000),
+      supabase.from("desempate_plato").select("comida_id, usuario_id, creado_en").gte("creado_en", desde).limit(2000),
+    ]);
+    setPuntajes(estrellas.error ? null : estrellas.data);
+    setDesempates(votos.error ? null : votos.data);
   }, []);
+
+  // Elegir un finalista del desempate: se saca lo que habías elegido entre los otros (un voto por persona).
+  const elegirDesempate = useCallback(
+    async (comidaId, finalistas) => {
+      const otros = finalistas.filter((id) => id !== comidaId);
+      setDesempates((prev) => [
+        ...(prev || []).filter((v) => !(v.usuario_id === usuario.id && finalistas.includes(v.comida_id))),
+        { comida_id: comidaId, usuario_id: usuario.id, creado_en: new Date().toISOString() },
+      ]);
+      const tabla = () => supabase.from("desempate_plato");
+      const sacar = otros.length ? await tabla().delete().eq("usuario_id", usuario.id).in("comida_id", otros) : { error: null };
+      const { error } = sacar.error ? sacar : await tabla().upsert({ comida_id: comidaId, usuario_id: usuario.id }, { onConflict: "comida_id,usuario_id" });
+      if (error) {
+        cargarPuntajes().catch(() => {});
+        return false;
+      }
+      return true;
+    },
+    [usuario.id, cargarPuntajes],
+  );
 
   // Poner estrellas (o cambiarlas). Tocar las mismas que ya pusiste las saca.
   // Lo que había se lee en el momento (de la referencia), no adentro de la actualización, que React corre después.
@@ -934,6 +962,8 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       alternarReaccion,
       puntajes,
       puntuar,
+      desempates,
+      elegirDesempate,
       platosCinco,
       bloqueados,
       bloquear,
@@ -942,7 +972,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       cargarExtras,
       cambiarAgua,
     }),
-    [usuario, grupo, misGrupos, cambiarGrupo, recargarGrupos, perfilesConFoto, castigo, comidasVisibles, fotos, estado, cargarComidas, cargarHistorial, cargarComida, respuesta, recetaAlChat, eliminarMensaje, cargarDia, perfilId, mensajesVisibles, mensajesListos, presentes, avisarEstado, reaccionesMensajes, alternarReaccionMensaje, lecturas, lecturasListas, sinLeer, marcarLeido, invitaciones, comidasInvitadas, cargarInvitaciones, firmarRutas, agregarMensaje, quitarMensaje, emitirChat, avisarActividad, comidasLogros, aguaLogros, registrosLogros, progreso, actualizarTodo, cargarPerfiles, whoop, cargarWhoop, salud, pesos, cargarSalud, reacciones, alternarReaccion, puntajes, puntuar, platosCinco, bloqueados, bloquear, desbloquear, extras, cargarExtras, cambiarAgua],
+    [usuario, grupo, misGrupos, cambiarGrupo, recargarGrupos, perfilesConFoto, castigo, comidasVisibles, fotos, estado, cargarComidas, cargarHistorial, cargarComida, respuesta, recetaAlChat, eliminarMensaje, cargarDia, perfilId, mensajesVisibles, mensajesListos, presentes, avisarEstado, reaccionesMensajes, alternarReaccionMensaje, lecturas, lecturasListas, sinLeer, marcarLeido, invitaciones, comidasInvitadas, cargarInvitaciones, firmarRutas, agregarMensaje, quitarMensaje, emitirChat, avisarActividad, comidasLogros, aguaLogros, registrosLogros, progreso, actualizarTodo, cargarPerfiles, whoop, cargarWhoop, salud, pesos, cargarSalud, reacciones, alternarReaccion, puntajes, puntuar, desempates, elegirDesempate, platosCinco, bloqueados, bloquear, desbloquear, extras, cargarExtras, cambiarAgua],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
