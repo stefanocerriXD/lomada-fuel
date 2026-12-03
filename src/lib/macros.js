@@ -85,6 +85,19 @@ export function postreDe(c) {
   return { nombre, macros: items.length ? sumarItems(items) : null, foto: c.postre_foto || null };
 }
 
+// Comida y postre por separado, y el total (solo si el postre tiene sus alimentos cargados).
+export function desglosePostre(c) {
+  const postre = postreDe(c);
+  const total = { kcal: Number(c?.calorias) || 0, p: Number(c?.proteinas) || 0, c: Number(c?.carbohidratos) || 0, g: Number(c?.grasas) || 0 };
+  if (!postre?.macros || postre.macros.kcal <= 0 || postre.macros.kcal > total.kcal) return null;
+  const m = postre.macros;
+  return {
+    total,
+    comida: { kcal: total.kcal - m.kcal, p: Math.max(0, total.p - m.p), c: Math.max(0, total.c - m.c), g: Math.max(0, total.g - m.g) },
+    postre: { ...m, nombre: postre.nombre },
+  };
+}
+
 export function sumarItems(items) {
   return items.map(macrosDeItem).reduce((t, m) => ({ kcal: t.kcal + m.kcal, p: t.p + m.p, c: t.c + m.c, g: t.g + m.g }), VACIO);
 }

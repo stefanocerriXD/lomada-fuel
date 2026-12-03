@@ -1821,3 +1821,40 @@ console.log("backup: pruebas pasadas");
   await db.query("delete from comidas where id = $1", [fila.id]);
   console.log("077: pruebas pasadas");
 }
+
+// ===== 078: desempate del plato de la semana =====
+{
+  const s078 = fs.readFileSync(raiz + "078_desempate_plato.sql", "utf8");
+  assert.ok(/^[\x01-\x7f]*$/.test(s078), "078 en ASCII");
+  console.log((await db.exec(s078)).at(-1).rows[0].resultado);
+  await db.exec(s078);
+  const yo = U[0];
+  const companero = (await uno("select m2.usuario_id id from miembros_grupo m1 join miembros_grupo m2 on m1.grupo_id = m2.grupo_id where m1.usuario_id = $1 and m2.usuario_id <> $1 limit 1", [yo])).id;
+  const ajeno = (await uno("select p.id from perfiles p where p.id <> $1 and not exists (select 1 from miembros_grupo a join miembros_grupo b on a.grupo_id = b.grupo_id where a.usuario_id = p.id and b.usuario_id = $1) limit 1", [yo]))?.id;
+  const nueva = (u, foto = "x/foto.jpg") => rol(u, () => uno("insert into comidas (usuario_id, tipo, fecha, descripcion, calorias, foto_path) values ($1, 'almuerzo', current_date, 'Milanesa', 700, $2) returning id", [u, foto]));
+  const suya = (await nueva(companero)).id;
+  const sinFoto = (await nueva(companero, null)).id;
+  const mia = (await nueva(yo)).id;
+  const elegir = (u, comida) => rol(u, () => db.query("insert into desempate_plato (comida_id, usuario_id) values ($1, $2) on conflict (comida_id, usuario_id) do nothing", [comida, u]));
+  // Un plato de otro con foto, si; el propio, no; sin foto, no; a nombre de otro, no.
+  await elegir(yo, suya);
+  await assert.rejects(elegir(yo, mia), /row-level security/, "el propio no");
+  await assert.rejects(elegir(yo, sinFoto), /row-level security/, "sin foto no");
+  await assert.rejects(rol(yo, () => db.query("insert into desempate_plato (comida_id, usuario_id) values ($1, $2)", [suya, companero])), /row-level security/);
+  // Lo ve el grupo; otro grupo no lo ve ni elige.
+  assert.equal((await rol(companero, () => filas("select * from desempate_plato where comida_id = $1", [suya]))).length, 1);
+  if (ajeno) {
+    assert.equal((await rol(ajeno, () => filas("select * from desempate_plato where comida_id = $1", [suya]))).length, 0, "otro grupo no lo ve");
+    await assert.rejects(elegir(ajeno, suya), /row-level security/, "otro grupo no elige");
+  }
+  // Nadie saca el de otro; el propio si. Si se borra la comida, se va.
+  await rol(companero, () => db.query("delete from desempate_plato where comida_id = $1", [suya]));
+  assert.equal((await uno("select count(*)::int n from desempate_plato where comida_id = $1", [suya])).n, 1, "otro no lo saca");
+  await rol(yo, () => db.query("delete from desempate_plato where comida_id = $1 and usuario_id = $2", [suya, yo]));
+  assert.equal((await uno("select count(*)::int n from desempate_plato where comida_id = $1", [suya])).n, 0);
+  await elegir(yo, suya);
+  await db.query("delete from comidas where id = any($1)", [[suya, sinFoto, mia]]);
+  assert.equal((await uno("select count(*)::int n from desempate_plato")).n, 0, "se borra con la comida");
+  await assert.rejects(db.query("set role anon").then(() => db.query("select * from desempate_plato")).finally(() => db.query("reset role")), /permission denied/);
+  console.log("078: pruebas pasadas");
+}

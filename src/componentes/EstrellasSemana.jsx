@@ -7,22 +7,27 @@ import { tipoInfo } from "../lib/macros.js";
 import { MIN_PLATOS_CHEF, MIN_VOTOS_PLATO, promedioTexto, rankingSemana } from "../lib/estrellas.js";
 import { Avatar, Indicador, vibrar } from "./Base.jsx";
 import Visor from "./Visor.jsx";
+import { VotacionDesempate } from "./DesempatePlato.jsx";
 
 const diaMes = (f) => aFecha(f).toLocaleDateString("es-AR", { day: "numeric", month: "numeric" });
 
 // Las estrellas de la semana (de lunes a domingo): el chef (mejor promedio), el plato mejor puntuado y la tabla.
 export default function EstrellasSemana() {
-  const { usuario, perfiles, comidas, puntajes, fotos } = useDatos();
+  const { usuario, perfiles, comidas, puntajes, desempates, fotos } = useDatos();
   const [cual, setCual] = useState("esta");
   const [viendo, setViendo] = useState(null);
   const fecha = cual === "esta" ? fechaLocal() : haceDias(7);
-  const r = useMemo(() => rankingSemana({ comidas, puntajes: puntajes || [], perfiles, fecha }), [comidas, puntajes, perfiles, fecha]);
+  const r = useMemo(
+    () => rankingSemana({ comidas, puntajes: puntajes || [], perfiles, fecha, desempates, hoy: fechaLocal(), yoId: usuario.id }),
+    [comidas, puntajes, perfiles, fecha, desempates, usuario.id],
+  );
   if (!puntajes) return null;
 
   const enCurso = cual === "esta";
   const nombre = (p) => (p.id === usuario.id ? "Vos" : p.nombre);
   const plato = r.plato;
   const fotoPlato = plato && fotos[plato.comida.foto_path];
+  const empate = r.desempate;
 
   return (
     <section className="tarjeta estrellas-semana" aria-label="Estrellas de la semana">
@@ -44,7 +49,7 @@ export default function EstrellasSemana() {
           <div className="ganador">
             <Crown size={18} className="ganador-corona" aria-hidden="true" />
             <small>{enCurso ? "Va ganando" : "Chef de la semana"}</small>
-            <span className="ganador-foto"><Avatar perfil={r.chefs[0].perfil} tam={58} /></span>
+            <span className="ganador-avatar"><Avatar perfil={r.chefs[0].perfil} tam={60} /></span>
             <strong>{r.chefs.map((c) => nombre(c.perfil)).join(" y ")}</strong>
             <span><Star size={12} fill="currentColor" aria-hidden="true" /> {promedioTexto(r.chefs[0].promedio)} · {r.chefs[0].votos} {r.chefs[0].votos === 1 ? "voto" : "votos"}</span>
           </div>
@@ -55,12 +60,29 @@ export default function EstrellasSemana() {
             <span>Hace falta tener {MIN_PLATOS_CHEF} platos puntuados</span>
           </div>
         )}
-        {plato ? (
+        {empate && empate.estado !== "cerrado" ? (
+          // Empate en el plato: mientras corre la semana, el aviso; al cerrar, se vota.
+          <div className="ganador empate">
+            <small>Plato de la semana</small>
+            <span className="empate-fotos" aria-hidden="true">
+              {empate.finalistas.slice(0, 3).map((f) => (
+                <span key={f.comida.id} className="ganador-foto">{fotos[f.comida.foto_path] ? <img src={fotos[f.comida.foto_path]} alt="" /> : null}</span>
+              ))}
+            </span>
+            <strong>{empate.estado === "abierto" ? "Desempate" : `Empate entre ${empate.finalistas.length}`}</strong>
+            <span>
+              {empate.estado === "abierto"
+                ? `${empate.eligieron} de ${empate.pueden} ya ${empate.eligieron === 1 ? "eligió" : "eligieron"}`
+                : "Si sigue así, el lunes se desempata votando"}
+            </span>
+          </div>
+        ) : plato ? (
           <button type="button" className="ganador" onClick={() => plato.comida.foto_path && setViendo(plato.comida)} aria-label={`Plato de la semana: ${plato.comida.descripcion || tipoInfo(plato.comida.tipo).texto}`}>
             <small>Plato de la semana</small>
             <span className="ganador-foto">{fotoPlato ? <img src={fotoPlato} alt="" /> : null}</span>
             <strong>{plato.comida.descripcion || tipoInfo(plato.comida.tipo).texto}</strong>
             <span>{nombre(perfiles[plato.comida.usuario_id] || { nombre: "Alguien" })} · <Star size={12} fill="currentColor" aria-hidden="true" /> {promedioTexto(plato.promedio)}</span>
+            {empate?.estado === "cerrado" && <span className="ganador-desempate">Ganó el desempate · {plato.elegido} {plato.elegido === 1 ? "voto" : "votos"}</span>}
           </button>
         ) : (
           <div className="ganador vacio">
@@ -70,6 +92,8 @@ export default function EstrellasSemana() {
           </div>
         )}
       </div>
+
+      {empate?.estado === "abierto" && <VotacionDesempate desempate={empate} />}
 
       {r.personas.length > 0 ? (
         <ol className="tabla-estrellas">

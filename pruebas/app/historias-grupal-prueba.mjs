@@ -1,4 +1,4 @@
-// Historias: las fotos de una misma comida (las extra y el postre) se ven como la misma comida, y la comida grupal
+// Historias: las fotos de una misma comida (las extra) se ven como la misma comida (el postre se abre con "Ver postre"), y la comida grupal
 // sale una vez, la de quien la subió, con "con Juan" al lado del nombre (la copia del invitado no se repite).
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
@@ -13,11 +13,10 @@ const del = [
   com("x", "u1", { creado_en: `${hoy}T12:00:00Z` }),
 ];
 let almuerzo = historiasDelDia(del)[1];
-assert.deepEqual(almuerzo.items.map((i) => i.clave), ["x:0", "o:0", "o:1", "o:2"], "la copia de Juan no se repite");
-const [, o0, o1, o2] = almuerzo.items;
+assert.deepEqual(almuerzo.items.map((i) => i.clave), ["x:0", "o:0", "o:1"], "la copia de Juan no se repite y el postre no es otra historia");
+const [, o0, o1] = almuerzo.items;
 assert.deepEqual(o0.con, ["u3"], "con quién más la comió");
 assert.deepEqual([o0.numero, o0.fotos, o1.numero, o1.fotos], [1, 2, 2, 2]);
-assert.equal(o2.postre, true);
 assert.equal(almuerzo.personas, 3);
 // Un invitado que todavía no aceptó también cuenta; uno que dijo que no, no.
 almuerzo = historiasDelDia(del, [{ comida_id: "o", para_usuario: "u4", estado: "pendiente" }, { comida_id: "o", para_usuario: "u5", estado: "rechazada" }])[1];
@@ -52,8 +51,8 @@ await p.locator(".hdias").getByRole("button", { name: /^Almuerzo/ }).click();
 const visor = p.locator(".hdia-visor");
 await visor.waitFor();
 await p.waitForTimeout(600);
-// Juan (ensalada), Steve (milanesa) y Nahuel (pizza: 2 fotos y el postre). La copia de Juan no.
-assert.equal(await visor.locator(".hdia-barras > span").count(), 5);
+// Juan (ensalada), Steve (milanesa) y Nahuel (pizza: 2 fotos; el postre no es otra historia). La copia de Juan no.
+assert.equal(await visor.locator(".hdia-barras > span").count(), 4);
 assert.equal(await visor.locator(".hdia-barras > span.otra-comida").count(), 2, "las de la pizza van pegadas");
 const autor = () => visor.locator(".hdia-autor > span > strong").innerText();
 const avanzar = async () => {
@@ -79,10 +78,18 @@ await p.screenshot({ path: "capturas/historia-grupal.png" });
 await avanzar();
 assert.equal(await autor(), "Nahuel", "sigue la misma comida");
 assert.equal(await visor.locator(".hdia-postre").innerText(), "Foto 2 de 2");
-await avanzar();
-assert.match(await visor.locator(".hdia-postre").innerText(), /Postre · Flan/);
-assert.equal(await visor.locator(".hdia-con").innerText(), "con Juan");
+// El postre: un cartel "Ver postre" que lo abre (con su foto y su nombre), y la historia no avanza mientras.
+await visor.getByRole("button", { name: "Ver postre" }).click();
+const panelPostre = p.locator(".hdia-panel-postre");
+await panelPostre.waitFor();
+await p.waitForTimeout(500);
+assert.match(await panelPostre.innerText(), /Postre[\s\S]*Flan/i);
+assert.equal(await panelPostre.locator(".hdia-postre-foto img").count(), 1, "con la foto del postre");
 await p.screenshot({ path: "capturas/historia-postre.png" });
+await p.waitForTimeout(800);
+assert.equal(await visor.locator(".hdia-postre").innerText(), "Foto 2 de 2", "no avanza con el postre abierto");
+await panelPostre.getByRole("button", { name: "Cerrar postre" }).click();
+await panelPostre.waitFor({ state: "detached" });
 // Juan no aparece aparte con la misma pizza.
 const autores = [];
 await p.keyboard.press("Escape");
@@ -90,7 +97,7 @@ await visor.waitFor({ state: "detached" });
 await p.locator(".hdias").getByRole("button", { name: /^Almuerzo/ }).click();
 await visor.waitFor();
 await p.waitForTimeout(500);
-for (let n = 0; n < 5; n += 1) { autores.push(`${await autor()}|${await visor.locator(".hdia-titulo").innerText().catch(() => "")}`); await avanzar(); }
+for (let n = 0; n < 4; n += 1) { autores.push(`${await autor()}|${await visor.locator(".hdia-titulo").innerText().catch(() => "")}`); await avanzar(); }
 assert.ok(!autores.some((a) => a.startsWith("Juan|Pizza")), autores.join(" / "));
 
 await b.close();

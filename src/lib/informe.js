@@ -36,9 +36,9 @@ function resumenDe(porDia) {
 }
 
 // Las estrellas de la semana (SQL 068): las de cada uno y el resultado del grupo. Sin tabla o sin votos, no hay.
-export function estrellasDelInforme({ comidas, puntajes, perfiles, usuarioId, desde, hasta }) {
+export function estrellasDelInforme({ comidas, puntajes, perfiles, usuarioId, desde, hasta, desempates = null, hoy = fechaLocal() }) {
   if (!puntajes?.length) return null;
-  const r = rankingSemana({ comidas, puntajes, perfiles, fecha: desde });
+  const r = rankingSemana({ comidas, puntajes, perfiles, fecha: desde, desempates, hoy, yoId: usuarioId });
   if (!r.votosTotales) return null;
   const ids = new Set(comidas.filter((c) => puntuable(c) && c.fecha >= desde && c.fecha <= hasta).map((c) => c.id));
   const votos = puntajes.filter((p) => ids.has(p.comida_id));
@@ -66,7 +66,7 @@ export function estrellasDelInforme({ comidas, puntajes, perfiles, usuarioId, de
   };
 }
 
-export function armarInforme({ comidas, usuarioId, meta, metaProteina, metasMacros = null, agua = [], perfiles = {}, puntajes = null, hoy = fechaLocal() }) {
+export function armarInforme({ comidas, usuarioId, meta, metaProteina, metasMacros = null, agua = [], perfiles = {}, puntajes = null, desempates = null, hoy = fechaLocal() }) {
   const { desde, hasta } = semanaDelInforme(hoy);
   const fechas = dias(desde);
   const anteriores = dias(mover(desde, -7));
@@ -168,6 +168,6 @@ export function armarInforme({ comidas, usuarioId, meta, metaProteina, metasMacr
     reparto,
     bien,
     mejorar,
-    estrellas: estrellasDelInforme({ comidas, puntajes, perfiles, usuarioId, desde, hasta }),
+    estrellas: estrellasDelInforme({ comidas, puntajes, perfiles, usuarioId, desde, hasta, desempates, hoy }),
   };
 }

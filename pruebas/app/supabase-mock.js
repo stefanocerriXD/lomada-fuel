@@ -211,6 +211,10 @@ if (window.__con070) {
 }
 // SQL 068: estrellas a los platos.
 if (window.__con068) db.puntajes_comida = window.__puntajes || [];
+// SQL 078: desempate del plato de la semana.
+if (window.__con078) db.desempate_plato = window.__desempates || [];
+// Comidas de más para una prueba: [id, usuario, tipo, días atrás, hora, descripción, foto].
+(window.__comidasExtra || []).forEach(([id, u, tipo, d, h, desc, fp]) => db.comidas.push(c(id, u, tipo, d, h, desc, 700, 30, 60, 20, fp)));
 // SQL 066: foto de perfil (Nahuel ya tiene una).
 if (window.__con066) db.perfiles.forEach((pf) => { pf.foto_path = pf.id === "u2" && window.__fotoNahuel ? "u2/perfil/nahuel.jpg" : null; });
 // SQL 065: fotos fijadas en el perfil.

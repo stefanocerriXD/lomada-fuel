@@ -4,7 +4,7 @@ import { AnimatePresence, animate, motion, useDragControls, useMotionValue, useT
 import { CakeSlice, ChevronUp, Lock, Pencil, Reply, Star, X } from "lucide-react";
 import { useDatos } from "../lib/datos.jsx";
 import { fechaLocal, haceCuanto, hora } from "../lib/fechas.js";
-import { sumarComidas } from "../lib/macros.js";
+import { desglosePostre, postreDe, sumarComidas } from "../lib/macros.js";
 import { historiasDelDia } from "../lib/historias.js";
 import { promedioTexto, puntajesPorComida, votable } from "../lib/estrellas.js";
 import { Reacciones } from "./TarjetaComida.jsx";
@@ -114,6 +114,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
   const [cargadaClave, setCargadaClave] = useState(null);
   const [sostenido, setSostenido] = useState(false);
   const [detalle, setDetalle] = useState(false);
+  const [verPostre, setVerPostre] = useState(false);
   const [oculta, setOculta] = useState(() => document.hidden);
   const [aviso, setAviso] = useState("");
   const grupo = grupos[pos.g];
@@ -127,7 +128,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
   const cargada = !item.ruta || sinFotos || cargadaClave === item.clave;
   // Mientras elegís una reacción, la historia no avanza.
   const [reaccionando, setReaccionando] = useState(false);
-  const pausado = sostenido || detalle || oculta || !cargada || reaccionando;
+  const pausado = sostenido || detalle || verPostre || oculta || !cargada || reaccionando;
 
   const porComida = useMemo(() => puntajesPorComida(puntajes || [], usuario.id), [puntajes, usuario.id]);
   const puntaje = porComida.get(comida.id) || { votos: 0, promedio: 0, mio: 0, quienes: [] };
@@ -162,6 +163,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
 
   const irA = (g, i, dir) => {
     setDetalle(false);
+    setVerPostre(false);
     setReaccionando(false);
     setAviso("");
     setPos({ g, i, dir });
@@ -252,6 +254,9 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
     return n.length > 1 ? `${n.slice(0, -1).join(", ")} y ${n.at(-1)}` : n[0];
   };
   const kcal = Math.round(comida.calorias || 0);
+  const desglose = desglosePostre(comida);
+  const postre = postreDe(comida);
+  const numero = (n) => Math.round(n).toLocaleString("es-AR");
 
   return createPortal(
     <motion.div className="hdia-visor" role="dialog" aria-modal="true" aria-label={`Historias: ${grupo.tipo.texto}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
@@ -292,12 +297,8 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                   </ul>
                 </div>
               )}
-              {/* Que se vea que es la misma comida: qué foto es, o que es el postre de esa comida. */}
-              {item.postre ? (
-                <span className="hdia-postre"><CakeSlice size={14} aria-hidden="true" /> Postre{comida.postre_nombre ? ` · ${comida.postre_nombre}` : ""}</span>
-              ) : item.ruta && item.fotos > 1 ? (
-                <span className="hdia-postre">Foto {item.numero} de {item.fotos}</span>
-              ) : null}
+              {/* Que se vea que es la misma comida: qué foto es. */}
+              {item.ruta && item.fotos > 1 && <span className="hdia-postre">Foto {item.numero} de {item.fotos}</span>}
             </div>
             <div className="hdia-sombra arriba" aria-hidden="true" />
             <div className="hdia-sombra abajo" aria-hidden="true" />
@@ -339,9 +340,17 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                 </div>
               )}
               {item.ruta && <p className="hdia-titulo">{titulo}</p>}
+              {/* El postre no es otra historia: se abre desde acá, con su foto, su nombre y sus macros. */}
+              {postre && (
+                <button type="button" className="hdia-ver-postre" onClick={() => { vibrar(6); setVerPostre(true); }}>
+                  <CakeSlice size={16} aria-hidden="true" /> Ver postre
+                </button>
+              )}
               <button type="button" className="hdia-kcal" onClick={() => { vibrar(6); setDetalle(true); }} aria-label={`Ver calorías de ${titulo}`}>
-                <strong>{kcal.toLocaleString("es-AR")}</strong> kcal
-                <span>P {Math.round(comida.proteinas || 0)} · C {Math.round(comida.carbohidratos || 0)} · G {Math.round(comida.grasas || 0)}</span>
+                <strong>{kcal.toLocaleString("es-AR")}</strong> kcal{desglose ? " en total" : ""}
+                {desglose
+                  ? <span>Comida {numero(desglose.comida.kcal)} · Postre {numero(desglose.postre.kcal)}</span>
+                  : <span>P {Math.round(comida.proteinas || 0)} · C {Math.round(comida.carbohidratos || 0)} · G {Math.round(comida.grasas || 0)}</span>}
                 <ChevronUp size={16} aria-hidden="true" />
               </button>
               {puntajes && votable(comida) && (
@@ -379,6 +388,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
 
       <AnimatePresence>
         {detalle && <PanelDetalle comida={comida} puntaje={puntaje} propia={propia} onCerrar={() => setDetalle(false)} />}
+        {verPostre && postre && <PanelPostre postre={postre} url={postre.foto ? fotos[postre.foto] : null} sinFotos={sinFotos} tapada={tapada} onCerrar={() => setVerPostre(false)} />}
       </AnimatePresence>
     </motion.div>,
     document.body,
@@ -413,10 +423,62 @@ export function Estrellas({ valor = 0, onElegir, etiqueta, tam = 30 }) {
   );
 }
 
+// El postre de la comida: su foto, su nombre y sus macros (si se cargaron sus alimentos).
+function PanelPostre({ postre, url, sinFotos, tapada, onCerrar }) {
+  const controles = useDragControls();
+  const m = postre.macros;
+  return (
+    <>
+      <motion.div className="hdia-panel-fondo" onClick={onCerrar} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} aria-hidden="true" />
+      <motion.section
+        className="hdia-panel hdia-panel-postre"
+        role="dialog"
+        aria-label={`Postre${postre.nombre ? `: ${postre.nombre}` : ""}`}
+        initial={{ y: "100%" }}
+        animate={{ y: 0 }}
+        exit={{ y: "100%" }}
+        transition={{ type: "spring", stiffness: 380, damping: 38 }}
+        drag="y"
+        dragControls={controles}
+        dragListener={false}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.6 }}
+        onDragEnd={(_, g) => { if (g.offset.y > 90 || g.velocity.y > 500) onCerrar(); }}
+      >
+        <div className="hdia-panel-tirador" onPointerDown={(e) => controles.start(e)}>
+          <span className="hdia-panel-asa" aria-hidden="true" />
+        </div>
+        <header onPointerDown={(e) => controles.start(e)}>
+          <span className="hdia-postre-titulo">
+            <small><CakeSlice size={14} aria-hidden="true" /> Postre</small>
+            <strong>{postre.nombre || "Postre"}</strong>
+          </span>
+          <button type="button" className="boton-icono chico" onClick={onCerrar} aria-label="Cerrar postre"><X size={18} /></button>
+        </header>
+        {postre.foto && !sinFotos && url && (
+          <div className="hdia-postre-foto">
+            <img className={tapada ? "foto-castigo" : undefined} src={url} alt={postre.nombre || "Postre"} draggable={false} />
+          </div>
+        )}
+        {m && m.kcal > 0 ? (
+          <>
+            <p className="hdia-panel-kcal"><strong>{Math.round(m.kcal).toLocaleString("es-AR")}</strong> kcal</p>
+            <p className="hdia-postre-macros">P {Math.round(m.p)} · C {Math.round(m.c)} · G {Math.round(m.g)}</p>
+            <BarraMacros total={m} />
+          </>
+        ) : (
+          <p className="hdia-panel-nada">No se cargaron los alimentos del postre, así que no tiene calorías propias.</p>
+        )}
+      </motion.section>
+    </>
+  );
+}
+
 // El plato abierto: calorías, macros, alimentos y quién lo puntuó.
 function PanelDetalle({ comida, puntaje, propia, onCerrar }) {
   const { perfiles, usuario } = useDatos();
   const total = sumarComidas([comida]);
+  const desglose = desglosePostre(comida);
   const alimentos = alimentosVisibles(comida.alimentos);
   // Se baja arrastrando desde arriba (la lista de alimentos sigue scrolleando normal).
   const controles = useDragControls();
@@ -445,8 +507,19 @@ function PanelDetalle({ comida, puntaje, propia, onCerrar }) {
           <strong>{comida.descripcion || "Comida"}</strong>
           <button type="button" className="boton-icono chico" onClick={onCerrar} aria-label="Cerrar detalle"><X size={18} /></button>
         </header>
-        <p className="hdia-panel-kcal"><strong>{Math.round(total.kcal).toLocaleString("es-AR")}</strong> kcal</p>
+        <p className="hdia-panel-kcal"><strong>{Math.round(total.kcal).toLocaleString("es-AR")}</strong> kcal{desglose ? " en total" : ""}</p>
         <BarraMacros total={total} />
+        {desglose && (
+          <ul className="hdia-panel-desglose" aria-label="Comida y postre por separado">
+            {[["Comida", desglose.comida, ""], [`Postre${desglose.postre.nombre ? ` · ${desglose.postre.nombre}` : ""}`, desglose.postre, "es-postre"]].map(([nombre, m, clase]) => (
+              <li key={nombre} className={clase || undefined}>
+                <span>{nombre}</span>
+                <strong>{Math.round(m.kcal).toLocaleString("es-AR")} kcal</strong>
+                <small>P {Math.round(m.p)} · C {Math.round(m.c)} · G {Math.round(m.g)}</small>
+              </li>
+            ))}
+          </ul>
+        )}
         {alimentos.length > 0 ? <DetalleAlimentos alimentos={comida.alimentos} autorComida={comida.usuario_id} tipo={comida.tipo} /> : <p className="hdia-panel-nada">Sin detalle de alimentos.</p>}
         {puntaje.votos > 0 && (
           <div className="hdia-panel-votos">

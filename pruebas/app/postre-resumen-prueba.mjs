@@ -40,6 +40,44 @@ assert.match(await fila.innerText(), /Milanesa con puré[\s\S]*600 kcal · P 38 
 assert.match(await postre.innerText(), /180 kcal · P 4 · C 22 · G 6/);
 await tuDia.screenshot({ path: "capturas/postre-tu-dia.png" });
 
+// En las historias: el total, y cuánto es la comida y cuánto el postre (en la pastilla y en el detalle).
+await p.evaluate(() => window.scrollTo(0, 0));
+await p.locator(".hdias").getByRole("button", { name: /^Almuerzo/ }).click();
+const visor = p.locator(".hdia-visor");
+await visor.waitFor();
+await p.waitForTimeout(600);
+const pastilla = visor.locator(".hdia-kcal").last();
+// Se avanza (tocando a la derecha) hasta el almuerzo propio.
+for (let n = 0; n < 8 && !/780/.test(await pastilla.innerText()); n++) {
+  const caja = await visor.locator(".hdia-tipo").last().boundingBox();
+  await p.mouse.click(caja.x + caja.width * 0.85, caja.y + caja.height * 0.4);
+  await p.waitForTimeout(500);
+}
+assert.match(await pastilla.innerText(), /780\s*kcal en total[\s\S]*Comida 600 · Postre 180/);
+await pastilla.click();
+const panelHistoria = p.locator(".hdia-panel");
+await panelHistoria.waitFor();
+await p.waitForTimeout(500);
+const desglose = await panelHistoria.locator(".hdia-panel-desglose").innerText();
+assert.match(desglose, /Comida\s*600 kcal\s*P 38 · C 40 · G 30/);
+assert.match(desglose, /Postre · Flan con dulce de leche\s*180 kcal\s*P 4 · C 22 · G 6/);
+await p.screenshot({ path: "capturas/postre-historia-detalle.png" });
+await panelHistoria.getByRole("button", { name: "Cerrar detalle" }).click();
+await panelHistoria.waitFor({ state: "detached" });
+// "Ver postre": su nombre y sus macros.
+await visor.getByRole("button", { name: "Ver postre" }).click();
+const panelPostre = p.locator(".hdia-panel-postre");
+await panelPostre.waitFor();
+await p.waitForTimeout(500);
+assert.match(await panelPostre.innerText(), /Flan con dulce de leche[\s\S]*180\s*kcal[\s\S]*P 4 · C 22 · G 6/);
+await p.screenshot({ path: "capturas/postre-historia-ver.png" });
+await panelPostre.getByRole("button", { name: "Cerrar postre" }).click();
+await p.keyboard.press("Escape");
+await p.waitForTimeout(400);
+await p.keyboard.press("Escape");
+await p.waitForTimeout(600);
+if (await visor.count()) { await visor.getByRole("button", { name: "Cerrar historias" }).click(); await p.waitForTimeout(500); }
+
 // Tocando la foto del postre se abre en el postre.
 await postre.getByRole("button", { name: /Ver foto del postre/ }).click();
 await p.locator(".visor-postre").waitFor({ timeout: 4000 });
