@@ -66,8 +66,11 @@ export async function guardarFotos(pares) {
   const trabajar = async () => {
     for (let par = pendientes.shift(); par; par = pendientes.shift()) {
       try {
+        // El service worker (public/sw.js) ya la guarda al bajarla: no se pide de nuevo. Si todavía la está
+        // guardando, el pedido pasa por él y espera, sin bajarla otra vez.
+        if (await cache.match(clave(par.ruta))) continue;
         const resp = await fetch(par.url, { cache: "force-cache" });
-        if (resp.ok && (resp.headers.get("content-type") || "").startsWith("image/")) await cache.put(clave(par.ruta), resp);
+        if (resp.ok && (resp.headers.get("content-type") || "").startsWith("image/") && !(await cache.match(clave(par.ruta)))) await cache.put(clave(par.ruta), resp);
       } catch {
         // Sin señal: se vuelve a intentar la próxima vez que aparezca.
       }
