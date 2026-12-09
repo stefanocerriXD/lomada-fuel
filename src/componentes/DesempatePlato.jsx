@@ -53,6 +53,7 @@ export function VotacionDesempate({ desempate }) {
               </button>
               <strong>{nombrePlato(c)}</strong>
               <small>{autor} · <Star size={11} fill="currentColor" aria-hidden="true" /> {promedioTexto(f.promedio)}</small>
+              {f.retador && <span className="desempate-retador">Retador</span>}
               {mio ? (
                 <span className="desempate-tuyo">Es tuyo</span>
               ) : (
@@ -74,10 +75,12 @@ export function VotacionDesempate({ desempate }) {
 }
 
 // El cartel del Resumen: mientras el desempate está abierto, arriba de todo, para que vote todo el grupo.
+// A quien no puede elegir (todos los finalistas son suyos) no le aparece.
 export default function DesempatePlato() {
   const desempate = useDesempatePasado();
-  if (!desempate) return null;
-  const falta = desempate.puedoElegir && !desempate.miEleccion;
+  if (!desempate?.puedoElegir) return null;
+  const falta = !desempate.miEleccion;
+  const empatados = desempate.finalistas.filter((f) => !f.retador);
   return (
     <motion.section className={falta ? "tarjeta desempate-cartel falta" : "tarjeta desempate-cartel"} aria-label="Desempate del plato de la semana" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
       <div className="desempate-cabecera">
@@ -85,8 +88,9 @@ export default function DesempatePlato() {
         <div>
           <h2>Desempate del plato de la semana</h2>
           <p>
-            {desempate.finalistas.length} platos empataron con {promedioTexto(desempate.finalistas[0].promedio)} estrellas.{" "}
-            {!desempate.puedoElegir ? "Los finalistas son tuyos: elige el resto del grupo." : falta ? "Elegí el que más te gustó." : "Ya elegiste. Podés cambiarlo hasta que cierre."}
+            {empatados.length} platos empataron con {promedioTexto(empatados[0].promedio)} estrellas
+            {empatados.length < desempate.finalistas.length ? ", todos de la misma persona: compite también el mejor de otro." : "."}{" "}
+            {falta ? "Elegí el que más te gustó." : "Ya elegiste. Podés cambiarlo hasta que cierre."}
           </p>
         </div>
       </div>
