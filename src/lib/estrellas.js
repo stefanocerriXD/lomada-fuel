@@ -50,6 +50,8 @@ export function semanaDe(fecha = fechaLocal()) {
 // subió primero. Se cierra antes si ya eligieron todos los que pueden.
 // Si todos los empatados son de la misma persona, compite también el mejor plato de otro (el retador): si no,
 // el dueño no tendría a quién elegir. Sin elecciones, gana el de mejor promedio.
+// Desde la semana del 7/12/2026 (pedido del usuario: las semanas ya cerradas quedan como estaban).
+export const RETADOR_DESDE = "2026-12-07";
 export const DIAS_DESEMPATE = 2;
 const mismoPromedio = (a, b) => Math.abs(a - b) < 1e-9;
 const masDias = (f, n) => {
@@ -117,7 +119,7 @@ export function rankingSemana({ comidas, puntajes, perfiles, fecha = fechaLocal(
   let plato = platos[0] || null;
   let desempate = null;
   let empatados = plato ? platos.filter((p) => mismoPromedio(p.promedio, plato.promedio)) : [];
-  const unAutor = empatados.length > 1 && empatados.every((p) => p.comida.usuario_id === plato.comida.usuario_id);
+  const unAutor = lunes >= RETADOR_DESDE && empatados.length > 1 &&empatados.every((p) => p.comida.usuario_id === plato.comida.usuario_id);
   const retador = unAutor ? platos.find((p) => p.comida.usuario_id !== plato.comida.usuario_id) : null;
   if (retador) empatados = [...empatados, { ...retador, retador: true }];
   if (desempates && empatados.length > 1) {

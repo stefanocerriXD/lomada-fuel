@@ -59,16 +59,23 @@ assert.equal(x.desempate, null);
 assert.equal(x.plato.comida.id, "c");
 
 // Todos los empatados del mismo: compite también el mejor plato de otro (el retador), y el dueño puede elegir.
+// Desde la semana del 7/12 (las de antes quedan como estaban).
 {
-  const cs = [plato("x1", "u1", "2026-11-10", "10"), plato("x2", "u1", "2026-11-11"), plato("y", "u2", "2026-11-12"), plato("z", "u3", "2026-11-13")];
+  const semana = (d) => [plato("x1", "u1", `${d}-08`, "10"), plato("x2", "u1", `${d}-09`), plato("y", "u2", `${d}-10`), plato("z", "u3", `${d}-11`)];
   const ps = votos([["x1", "u2", 5], ["x1", "u3", 5], ["x2", "u2", 5], ["x2", "u3", 5], ["y", "u1", 5], ["y", "u3", 4], ["z", "u1", 4], ["z", "u2", 4]]);
-  const rr = (desempates, hoy, yoId = "u1") => rankingSemana({ comidas: cs, puntajes: ps, perfiles, fecha: "2026-11-12", desempates, hoy, yoId }).desempate;
-  let d = rr([], "2026-11-16");
+  const elige12 = (u, comida) => ({ usuario_id: u, comida_id: comida, creado_en: "2026-12-14T10:00:00Z" });
+  const rr = (desempates, hoy, yoId = "u1") => rankingSemana({ comidas: semana("2026-12"), puntajes: ps, perfiles, fecha: "2026-12-09", desempates, hoy, yoId }).desempate;
+  let d = rr([], "2026-12-14");
   assert.deepEqual(d.finalistas.map((f) => [f.comida.id, Boolean(f.retador)]), [["x1", false], ["x2", false], ["y", true]], "entra el mejor de otro");
   assert.equal(d.puedoElegir, true, "el dueño elige al retador");
   assert.equal(d.pueden, 3);
-  assert.equal(rr([], "2026-11-18").ganador.comida.id, "x1", "nadie eligió: el de mejor promedio, no el retador");
-  assert.equal(rr([elige("u1", "y"), elige("u2", "x2"), elige("u3", "y")], "2026-11-16").ganador.comida.id, "y", "el retador puede ganar");
+  assert.equal(rr([], "2026-12-16").ganador.comida.id, "x1", "nadie eligió: el de mejor promedio, no el retador");
+  assert.equal(rr([elige12("u1", "y"), elige12("u2", "x2"), elige12("u3", "y")], "2026-12-14").ganador.comida.id, "y", "el retador puede ganar");
+  // La semana del 30/11 (ya cerrada): sin retador, como estaba.
+  const cs30 = [plato("x1", "u1", "2026-12-01", "10"), plato("x2", "u1", "2026-12-02"), plato("y", "u2", "2026-12-03"), plato("z", "u3", "2026-12-04")];
+  d = rankingSemana({ comidas: cs30, puntajes: ps, perfiles, fecha: "2026-12-02", desempates: [], hoy: "2026-12-07", yoId: "u1" }).desempate;
+  assert.deepEqual(d.finalistas.map((f) => f.comida.id), ["x1", "x2"], "semana anterior: sin retador");
+  assert.equal(d.puedoElegir, false);
 }
 console.log("desempate: cuentas ok");
 
