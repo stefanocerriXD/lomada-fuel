@@ -69,7 +69,7 @@ export default function EstrellasSemana() {
                 <span key={f.comida.id} className="ganador-foto">{fotos[f.comida.foto_path] ? <img src={fotos[f.comida.foto_path]} alt="" /> : null}</span>
               ))}
             </span>
-            <strong>{empate.estado === "abierto" ? "Desempate" : `Empate entre ${empate.finalistas.length}`}</strong>
+            <strong>{empate.estado === "abierto" ? "Desempate" : `Empate entre ${empate.finalistas.filter((f) => !f.retador).length}`}</strong>
             <span>
               {empate.estado === "abierto"
                 ? `${empate.eligieron} de ${empate.pueden} ya ${empate.eligieron === 1 ? "eligió" : "eligieron"}`

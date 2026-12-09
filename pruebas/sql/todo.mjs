@@ -933,7 +933,9 @@ assert.match(de52(await viaje52(await mas(10)), "https://p/2").titulo, /Hoy viaj
 // Los de la Lomada: mismo texto de siempre con Floripa.
 // Se copiaron los avisos de Floripa que ya habian salido; para probar, se limpian.
 const yaSalidos = (await filas("select clave from avisos_viaje")).map((r) => r.clave).sort();
-assert.deepEqual([...(await uno("select viaje_avisados from motivacion where usuario_id = $1", [U[0]])).viaje_avisados].sort(), yaSalidos);
+// Estan los copiados (puede haber alguno mas: las pruebas de arriba usan fechas desde hoy y pueden caer en un aviso de Floripa).
+const avisados52 = (await uno("select viaje_avisados from motivacion where usuario_id = $1", [U[0]])).viaje_avisados;
+assert.ok(yaSalidos.every((k) => avisados52.includes(k)), `${avisados52} / ${yaSalidos}`);
 await db.query("update motivacion set viaje_avisados = '{}' where usuario_id = any($1)", [[U[0], U[1]]]);
 const vispera = await viaje52("2026-12-25");
 assert.match(de52(vispera, "https://p/0").titulo, /Ma.ana te vas a Floripa/);
@@ -1912,4 +1914,40 @@ console.log("backup: pruebas pasadas");
   await db.query("delete from comidas where id = any($1)", [[a, b, c, d, planeada, fuera]]);
   await db.query("delete from grupos where id = $1", [g]);
   console.log("079: pruebas pasadas");
+}
+
+// ===== 080: desempate con retador (todos los empatados del mismo) =====
+{
+  const s080 = fs.readFileSync(raiz + "080_desempate_retador.sql", "utf8");
+  assert.ok(/^[\x01-\x7f]*$/.test(s080), "080 en ASCII");
+  console.log((await db.exec(s080)).at(-1).rows[0].resultado);
+  await db.exec(s080);
+  const [A, B, C] = (await filas("select id from perfiles order by id limit 3")).map((r) => r.id);
+  const g = (await uno("insert into grupos (nombre, codigo, con_bocha, creado_por) values ('Retador 80', 'retad80-1111', false, $1) returning id", [A])).id;
+  await db.query("insert into miembros_grupo (usuario_id, grupo_id) values ($1, $4), ($2, $4), ($3, $4) on conflict do nothing", [A, B, C, g]);
+  const plato = (u, fecha) => uno("insert into comidas (usuario_id, tipo, fecha, descripcion, calorias, foto_path, grupos) values ($1, 'almuerzo', $2, 'Plato', 600, 'x/r.jpg', array[$3::uuid]) returning id", [u, fecha, g]).then((r) => r.id);
+  // x1 y x2 de A con 5,0; y de B con 4,5 (el retador); z de C con 4,0.
+  const x1 = await plato(A, "2026-11-10"), x2 = await plato(A, "2026-11-11"), y = await plato(B, "2026-11-12"), z = await plato(C, "2026-11-13");
+  await db.query("insert into puntajes_comida (comida_id, usuario_id, estrellas) values ($1, $6, 5), ($1, $7, 5), ($2, $6, 5), ($2, $7, 5), ($3, $5, 5), ($3, $7, 4), ($4, $5, 4), ($4, $6, 4)", [x1, x2, y, z, A, B, C]);
+  await db.query("insert into suscripciones_push (endpoint, usuario_id, p256dh, auth) values ('https://r/A', $1, 'a', 'b'), ('https://r/B', $2, 'a', 'b'), ('https://r/C', $3, 'a', 'b')", [A, B, C]);
+  const quienes = async (tipo, hoy) => {
+    const r = (await uno("select public.destinos_desempate('secreta', $1, $2::date) r", [tipo, hoy])).r;
+    const nuestros = r.destinos.filter((x) => x.endpoint.startsWith("https://r/"));
+    return { eps: nuestros.map((x) => x.endpoint).sort(), cuerpos: nuestros.map((x) => x.cuerpo) };
+  };
+  // Lunes: le llega tambien a A (puede elegir al retador).
+  let x = await quienes("desempate", "2026-11-16");
+  assert.deepEqual(x.eps, ["https://r/A", "https://r/B", "https://r/C"]);
+  assert.ok(x.cuerpos.every((t) => t.startsWith("Empataron 2 platos con 5,0 estrellas.")), x.cuerpos.join(" | "));
+  // Martes: A eligio al retador, no se le recuerda.
+  await db.query("insert into desempate_plato (comida_id, usuario_id) values ($1, $2)", [y, A]);
+  assert.deepEqual((await quienes("desempate_recordatorio", "2026-11-17")).eps, ["https://r/B", "https://r/C"]);
+  // Sin plato de otro con 2 votos: no hay retador y a A no le llega.
+  await db.query("delete from desempate_plato where comida_id = $1", [y]);
+  await db.query("delete from puntajes_comida where comida_id = any($1)", [[y, z]]);
+  assert.deepEqual((await quienes("desempate", "2026-11-16")).eps, ["https://r/B", "https://r/C"]);
+  await db.query("delete from suscripciones_push where endpoint like 'https://r/%'");
+  await db.query("delete from comidas where id = any($1)", [[x1, x2, y, z]]);
+  await db.query("delete from grupos where id = $1", [g]);
+  console.log("080: pruebas pasadas");
 }
