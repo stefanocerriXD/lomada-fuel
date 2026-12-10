@@ -65,6 +65,15 @@ export function RatioComida({ comida, abierto = false }) {
   );
 }
 
+// El ratio sobre la foto (historia y foto abierta): chico, arriba, al lado de la X.
+export function ChipRatio({ puntaje, onClick }) {
+  return (
+    <button type="button" className="chip-ratio" onClick={onClick} aria-label={`Ver ratio: ${textoRatio(puntaje)} de 10, ${nivelRatio(puntaje)}`}>
+      <small>Ratio</small> <strong>{textoRatio(puntaje)}</strong>
+    </button>
+  );
+}
+
 export default function DetalleAlimentos({ alimentos, autorComida, tipo }) {
   const { usuario, perfiles, extras } = useDatos();
   const recetas = [...(extras.recetas || []), ...(extras.recetasGrupo || [])];

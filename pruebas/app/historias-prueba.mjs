@@ -115,10 +115,14 @@ let guardado = await p.evaluate(() => window.__db.puntajes_comida.find((x) => x.
 assert.equal(guardado?.estrellas, 4);
 assert.equal(await visor(p).locator(".estrella.llena").count(), 4);
 await p.screenshot({ path: "capturas/historias-estrellas.png" });
-// El ratio, entre las calorías y las estrellas.
-const alto = async (sel) => (await visor(p).locator(sel).first().boundingBox()).y;
-assert.match(await visor(p).locator(".hdia-ratio").innerText(), /Ratio \d+,\d · (Muy bueno|Bueno|Regular|Bajo)/);
-assert.ok((await alto(".hdia-kcal")) < (await alto(".hdia-ratio")) && (await alto(".hdia-ratio")) < (await alto(".hdia-puntaje")), "kcal, ratio, estrellas");
+// El ratio, arriba al lado de la X (no tapa la foto): al tocarlo se abre el detalle.
+assert.match(await visor(p).locator(".hdia-cabecera .chip-ratio").innerText(), /Ratio\s*\d+,\d/);
+assert.equal(await visor(p).locator(".hdia-pie .chip-ratio").count(), 0);
+await visor(p).locator(".chip-ratio").click();
+await p.locator(".hdia-panel .ratio-partes").waitFor();
+await p.waitForTimeout(400);
+await p.locator(".hdia-panel").getByRole("button", { name: "Cerrar detalle" }).click();
+await p.locator(".hdia-panel").waitFor({ state: "detached" });
 // Tocar la misma la saca.
 await visor(p).getByRole("radio", { name: "4 estrellas" }).click();
 await p.waitForTimeout(500);

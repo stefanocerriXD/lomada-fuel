@@ -10,8 +10,8 @@ import { promedioTexto, puntajesPorComida, votable } from "../lib/estrellas.js";
 import { Reacciones } from "./TarjetaComida.jsx";
 import { Avatar, BarraMacros, vibrar } from "./Base.jsx";
 import IconoComida from "./IconoComida.jsx";
-import DetalleAlimentos, { RatioComida, alimentosVisibles } from "./DetalleAlimentos.jsx";
-import { nivelRatio, ratioDe, textoRatio } from "../lib/ratio.js";
+import DetalleAlimentos, { ChipRatio, RatioComida, alimentosVisibles } from "./DetalleAlimentos.jsx";
+import { ratioDe } from "../lib/ratio.js";
 
 // Historias del día, como en Instagram: un círculo por comida (desayuno, almuerzo, merienda, cena y colación).
 // Adentro, lo que comió cada uno, una foto atrás de otra. Se pasan tocando, se pausan apretando,
@@ -113,6 +113,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
   const [vuelta, setVuelta] = useState(0);
   // Qué foto ya cargó (por su clave): así una que viene del caché no queda esperando.
   const [cargadaClave, setCargadaClave] = useState(null);
+  const [llenaClave, setLlenaClave] = useState(null);
   const [sostenido, setSostenido] = useState(false);
   const [detalle, setDetalle] = useState(false);
   const [verPostre, setVerPostre] = useState(false);
@@ -286,7 +287,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                 ) : (
                   <>
                     {url && !tapada && <div key={`f-${item.clave}`} className="hdia-fondo" style={{ backgroundImage: `url("${url}")` }} aria-hidden="true" />}
-                    {url && <img key={item.clave} className={tapada ? "hdia-foto foto-castigo" : "hdia-foto"} src={url} alt={titulo} onLoad={() => setCargadaClave(item.clave)} onError={() => setCargadaClave(item.clave)} draggable={false} />}
+                    {url && <img key={item.clave} className={["hdia-foto", tapada && "foto-castigo", llenaClave === item.clave && "llena-pantalla"].filter(Boolean).join(" ")} src={url} alt={titulo} onLoad={(e) => { setCargadaClave(item.clave); if (llenaLaPantalla(e.currentTarget)) setLlenaClave(item.clave); }} onError={() => setCargadaClave(item.clave)} draggable={false} />}
                     {tapada && <span className="foto-castigo-texto">Subí tu foto de hoy para ver las del grupo</span>}
                   </>
                 )
@@ -331,6 +332,8 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                   <small>{grupo.tipo.texto} · {comida.fecha === fechaLocal(new Date(comida.creado_en)) ? hora(comida.creado_en) : haceCuanto(comida.creado_en)}</small>
                 </span>
               </button>
+              {/* Arriba, para no tapar la foto; al tocarlo, el detalle con el ratio desplegado. */}
+              {ratio && <ChipRatio puntaje={ratio.puntaje} onClick={() => { vibrar(6); setDetalle(true); }} />}
               <button type="button" className="hdia-cerrar" onClick={onCerrar} aria-label="Cerrar historias"><X size={26} /></button>
             </header>
 
@@ -355,12 +358,6 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                   : <span>P {Math.round(comida.proteinas || 0)} · C {Math.round(comida.carbohidratos || 0)} · G {Math.round(comida.grasas || 0)}</span>}
                 <ChevronUp size={16} aria-hidden="true" />
               </button>
-              {/* Entre las calorías y las estrellas; al tocarlo, el detalle con el ratio desplegado. */}
-              {ratio && (
-                <button type="button" className="hdia-ratio" onClick={() => { vibrar(6); setDetalle(true); }} aria-label={`Ver ratio de ${titulo}: ${textoRatio(ratio.puntaje)} de 10`}>
-                  Ratio <strong>{textoRatio(ratio.puntaje)}</strong> · {nivelRatio(ratio.puntaje)}
-                </button>
-              )}
               {puntajes && votable(comida) && (
                 <div className="hdia-puntaje">
                   {propia ? (
@@ -480,6 +477,14 @@ function PanelPostre({ postre, url, sinFotos, tapada, onCerrar }) {
       </motion.section>
     </>
   );
+}
+
+// Una foto en formato historia (9:16) llena la pantalla, sin margen: en un celu más largo se pierde apenas el borde
+// de los costados. Si habría que cortar más de un cuarto (una foto común, una cuadrada), se muestra entera.
+function llenaLaPantalla(img) {
+  const foto = img.naturalWidth / img.naturalHeight;
+  const pantalla = img.clientWidth / img.clientHeight;
+  return foto < 0.7 && Math.min(foto / pantalla, pantalla / foto) >= 0.75;
 }
 
 // El plato abierto: calorías, macros, alimentos y quién lo puntuó.

@@ -2261,6 +2261,10 @@ a.accion { color: var(--sobre-acento-suave); text-decoration: none; }
 
 /* Varias fotos por comida */
 .fotos-extra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.miniatura-encuadrar { display: block; width: 100%; height: 100%; }
+.formato-foto { display: flex; gap: 6px; }
+.formato-foto button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 13px; border-radius: 999px; background: var(--superficie-2); color: var(--tinta-2); font-size: 0.82rem; font-weight: 650; }
+.formato-foto button[aria-pressed="true"] { background: var(--acento-suave); color: var(--sobre-acento-suave); }
 .fotos-extra small { color: var(--tinta-2); font-size: 0.8rem; }
 .miniatura.chica { width: 44px; height: 44px; border-radius: 12px; }
 .miniatura.chica .quitar-foto { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgb(0 0 0 / 60%); color: #fff; }
@@ -3026,6 +3030,7 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .hdia-medio { position: absolute; inset: 0; display: grid; place-items: center; }
 .hdia-fondo { position: absolute; inset: -40px; background-position: center; background-size: cover; filter: blur(30px) brightness(0.5) saturate(1.2); }
 .hdia-foto { position: relative; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.hdia-foto.llena-pantalla { object-fit: cover; }
 .hdia-sombra { position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none; }
 .hdia-sombra.arriba { top: 0; height: 140px; background: linear-gradient(rgb(0 0 0 / 55%), transparent); }
 .hdia-sombra.abajo { bottom: 0; height: 48%; background: linear-gradient(transparent, rgb(0 0 0 / 78%)); }
@@ -3049,8 +3054,11 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .hdia-pie { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; justify-items: center; gap: 10px; padding: 0 16px calc(env(safe-area-inset-bottom) + 18px); text-align: center; transition: opacity 0.2s; }
 .hdia-titulo { max-width: 100%; margin: 0; font-size: 1.12rem; font-weight: 750; line-height: 1.25; text-shadow: 0 1px 4px rgb(0 0 0 / 55%); }
 .hdia-kcal { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px 6px 16px; border: 1px solid rgb(255 255 255 / 25%); border-radius: 999px; background: rgb(255 255 255 / 15%); color: #fff; font-size: 0.88rem; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.hdia-ratio { min-height: 28px; padding: 0 12px; color: rgb(255 255 255 / 85%); font-size: 0.86rem; text-shadow: 0 1px 3px rgb(0 0 0 / 55%); }
-.hdia-ratio strong { color: #fff; font-size: 0.98rem; }
+.chip-ratio { display: inline-flex; align-items: baseline; gap: 5px; flex: none; margin-left: auto; padding: 5px 11px; border-radius: 999px; background: rgb(0 0 0 / 38%); color: #fff; white-space: nowrap; }
+.chip-ratio small { font-size: 0.72rem; opacity: 0.85; }
+.chip-ratio strong { font-size: 0.92rem; }
+.chip-ratio + .hdia-cerrar { flex: none; margin-left: 0; }
+.visor-cabecera .chip-ratio strong, .visor-cabecera .chip-ratio small { text-shadow: none; }
 .hdia-kcal strong { font-size: 1.05rem; }
 .hdia-kcal span { font-size: 0.8rem; opacity: 0.8; }
 .hdia-puntaje { display: grid; justify-items: center; gap: 0; }

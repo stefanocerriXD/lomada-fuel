@@ -14,6 +14,10 @@ assert.deepEqual([e.dx, e.origen.x], [150, 0], "no se puede correr más allá de
 e = encuadre({ w: 800, h: 400, lado: 300, zoom: 2, dy: -500 });
 assert.deepEqual([e.dy, e.origen.lado, e.origen.y], [-150, 200, 200], "acercada: abajo de todo");
 assert.equal(encuadre({ w: 100, h: 100, lado: 300, zoom: 9 }).zoom, 4, "zoom con tope");
+// Formato historia (9:16): una foto 3:4 tapa todo el alto y se corta a los costados.
+e = encuadre({ w: 3000, h: 4000, lado: 225, altura: 400 });
+assert.deepEqual(e.origen, { x: 375, y: 0, lado: 2250, alto: 4000 });
+assert.equal(encuadre({ w: 3000, h: 4000, lado: 225, altura: 400, dx: 900 }).origen.x, 0, "no pasa del borde");
 
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
