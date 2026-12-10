@@ -57,10 +57,11 @@ export function RatioComida({ comida, abierto = false }) {
         <ul className="ratio-partes">
           <Parte nombre="Volumen" valor={r.partes.volumen} texto={r.densidad === null ? "Faltan los gramos" : `${r.densidad.toLocaleString("es-AR", { maximumFractionDigits: 1 })} kcal por gramo`} />
           <Parte nombre="Proteína" valor={r.partes.proteina} texto={`${porciento(r.parteProteina)} de las calorías`} />
+          <Parte nombre="Carbos" valor={r.partes.carbos} texto={`${porciento(r.parteCarbos)} de las calorías`} />
           <Parte nombre="Grasas" valor={r.partes.grasas} texto={`${porciento(r.parteGrasa)} de las calorías`} />
         </ul>
       )}
-      <p className="ratio-nota">Cuánta comida y cuánta proteína te da cada caloría (cada barra es cuánto suma). No tiene en cuenta el sabor.{!r.casiNada && r.densidad === null ? " Sin los gramos sale solo de proteína y grasas." : ""}</p>
+      <p className="ratio-nota">Cuánta comida y cuánta proteína te da cada caloría (cada barra es cuánto suma). No tiene en cuenta el sabor.{!r.casiNada && r.densidad === null ? " Sin los gramos sale solo de los macros." : ""}</p>
     </details>
   );
 }

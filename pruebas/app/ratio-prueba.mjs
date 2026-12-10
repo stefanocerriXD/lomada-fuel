@@ -1,4 +1,4 @@
-// El ratio de una comida (src/lib/ratio.js): volumen, proteína y grasas por caloría, sin el sabor.
+// El ratio de una comida (src/lib/ratio.js): volumen, proteína, carbos y grasas por caloría, sin el sabor.
 import assert from "node:assert/strict";
 import { nivelRatio, ratioComida, ratioDe, textoRatio } from "../../src/lib/ratio.js";
 
@@ -26,7 +26,14 @@ assert.equal(nivelRatio(solomillo.puntaje), "Muy bueno");
 assert.equal(nivelRatio(torta.puntaje), "Bajo");
 assert.equal(textoRatio(9), "9,0");
 
-// Sin gramos no se sabe el volumen: sale de proteína y grasas, y lo avisa.
+// Los carbos: arroz solo (86% de las calorías de carbos) suma menos que la misma cantidad con pollo.
+const arroz = ratioComida([item("Arroz blanco", 300, 130, 2.7, 28, 0.3)], "almuerzo");
+const arrozConPollo = ratioComida([item("Arroz blanco", 200, 130, 2.7, 28, 0.3), item("Pechuga de pollo", 150, 165, 31, 0, 3.6)], "almuerzo");
+assert.equal(arroz.partes.carbos, 0);
+assert.equal(solomillo.partes.carbos, 1, "con 38% de carbos, nada que restar");
+assert.ok(arroz.puntaje < 6 && arrozConPollo.puntaje >= 8, `${arroz.puntaje} ${arrozConPollo.puntaje}`);
+
+// Sin gramos no se sabe el volumen: sale de los macros, y lo avisa.
 const sinGramos = ratioComida([{ nombre: "Milanesa con puré", kcal: 700, p: 40, c: 60, g: 30 }], "almuerzo");
 assert.equal(sinGramos.densidad, null);
 assert.equal(sinGramos.partes.volumen, null);
@@ -35,8 +42,9 @@ assert.ok(sinGramos.puntaje > 0 && sinGramos.puntaje <= 10);
 // Con las calorías y macros ajustados a mano, el ratio sale de esos.
 const base = { tipo: "cena", alimentos: [item("Pizza muzzarella", 300, 266, 11, 33, 10)] };
 assert.equal(ratioDe(base).puntaje, pizza.puntaje);
-const ajustada = ratioDe({ ...base, macros_editados: true, calorias: 400, proteinas: 40, grasas: 10 });
+const ajustada = ratioDe({ ...base, macros_editados: true, calorias: 400, proteinas: 40, carbohidratos: 37, grasas: 10 });
 assert.equal(ajustada.kcal, 400);
+assert.equal(ajustada.parteCarbos, 0.37);
 assert.ok(Math.abs(ajustada.densidad - 400 / 300) < 1e-9);
 assert.ok(ajustada.puntaje > pizza.puntaje);
 

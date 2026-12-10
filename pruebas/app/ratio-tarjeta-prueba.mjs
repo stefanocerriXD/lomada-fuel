@@ -27,7 +27,7 @@ assert.match(await ratio.locator("summary").innerText(), /Ratio\s*\d+,\d\s*de 10
 assert.equal(await ratio.locator(".ratio-partes").isVisible(), false, "plegado de entrada");
 await ratio.locator("summary").click();
 await p.waitForTimeout(300);
-assert.equal(await ratio.locator(".ratio-partes li").count(), 3);
+assert.equal(await ratio.locator(".ratio-partes li").count(), 4);
 await ratio.evaluate((e) => e.scrollIntoView({ block: "center" }));
 await p.waitForTimeout(300);
 await p.screenshot({ path: "capturas/ratio-tarjeta.png" });
