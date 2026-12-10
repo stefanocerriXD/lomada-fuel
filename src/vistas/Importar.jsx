@@ -144,7 +144,7 @@ function Revisar({ fecha, filas, setFilas, aviso, onVolver, onGuardadas }) {
               </span>
             </p>
           )}
-          {f.alimentos?.length > 0 && <DetalleAlimentos alimentos={f.alimentos} conRatio={false} />}
+          {f.alimentos?.length > 0 && <DetalleAlimentos alimentos={f.alimentos} />}
         </section>
       ))}
       {error && <p className="error" role="alert">{error}</p>}

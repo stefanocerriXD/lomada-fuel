@@ -13,7 +13,7 @@ import { marcaDelNombre } from "../lib/multas.js";
 import { MarcaFiesta } from "./MarcaFiesta.jsx";
 import { IconoGol, IconoTrago } from "./IconosFiesta.jsx";
 import { Avatar, Hoja, vibrar } from "./Base.jsx";
-import DetalleAlimentos, { alimentosVisibles } from "./DetalleAlimentos.jsx";
+import DetalleAlimentos, { RatioComida, alimentosVisibles } from "./DetalleAlimentos.jsx";
 import IconoComida from "./IconoComida.jsx";
 import CompartirInstagram from "./CompartirInstagram.jsx";
 
@@ -222,6 +222,7 @@ export default function TarjetaComida({ comida, perfil, foto, propia, indice, on
             <li className="comida-editado"><PenLine size={12} /> ajustado</li>
           )}
         </ul>}
+        {!soloFoto && !esFiesta && <RatioComida alimentos={alimentos} tipo={comida.tipo} />}
         {!soloFoto && conDetalle && !esFiesta && (
           <>
             <button className="boton-texto ver-alimentos" onClick={() => setDetalle(!detalle)} aria-expanded={detalle}>

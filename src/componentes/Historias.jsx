@@ -10,7 +10,7 @@ import { promedioTexto, puntajesPorComida, votable } from "../lib/estrellas.js";
 import { Reacciones } from "./TarjetaComida.jsx";
 import { Avatar, BarraMacros, vibrar } from "./Base.jsx";
 import IconoComida from "./IconoComida.jsx";
-import DetalleAlimentos, { alimentosVisibles } from "./DetalleAlimentos.jsx";
+import DetalleAlimentos, { RatioComida, alimentosVisibles } from "./DetalleAlimentos.jsx";
 
 // Historias del día, como en Instagram: un círculo por comida (desayuno, almuerzo, merienda, cena y colación).
 // Adentro, lo que comió cada uno, una foto atrás de otra. Se pasan tocando, se pausan apretando,
@@ -509,6 +509,7 @@ function PanelDetalle({ comida, puntaje, propia, onCerrar }) {
         </header>
         <p className="hdia-panel-kcal"><strong>{Math.round(total.kcal).toLocaleString("es-AR")}</strong> kcal{desglose ? " en total" : ""}</p>
         <BarraMacros total={total} />
+        <RatioComida alimentos={comida.alimentos} tipo={comida.tipo} />
         {desglose && (
           <ul className="hdia-panel-desglose" aria-label="Comida y postre por separado">
             {[["Comida", desglose.comida, ""], [`Postre${desglose.postre.nombre ? ` · ${desglose.postre.nombre}` : ""}`, desglose.postre, "es-postre"]].map(([nombre, m, clase]) => (

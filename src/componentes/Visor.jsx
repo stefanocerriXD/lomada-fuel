@@ -7,7 +7,7 @@ import { useDatos } from "../lib/datos.jsx";
 import { haceCuanto } from "../lib/fechas.js";
 import { tipoInfo, llevaPostre } from "../lib/macros.js";
 import { Avatar } from "./Base.jsx";
-import DetalleAlimentos, { alimentosVisibles } from "./DetalleAlimentos.jsx";
+import DetalleAlimentos, { RatioComida, alimentosVisibles } from "./DetalleAlimentos.jsx";
 import { Reacciones } from "./TarjetaComida.jsx";
 import CompartirInstagram from "./CompartirInstagram.jsx";
 import ImagenZoom from "./ImagenZoom.jsx";
@@ -128,6 +128,7 @@ export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar, onF
         <p className="visor-datos">
           {soloFoto ? "Contada en el total del día" : `${(comida.calorias || 0).toLocaleString("es-AR")} kcal · P ${Math.round(comida.proteinas || 0)} · C ${Math.round(comida.carbohidratos || 0)} · G ${Math.round(comida.grasas || 0)}`}
         </p>
+        {!soloFoto && <RatioComida alimentos={comida.alimentos} tipo={comida.tipo} />}
         {alimentosVisibles(comida.alimentos).length > 0 && (
           <details className="visor-alimentos">
             <summary>Ver alimentos</summary>

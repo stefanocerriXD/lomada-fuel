@@ -38,7 +38,7 @@ function Parte({ nombre, valor, texto }) {
   );
 }
 
-// El ratio de la comida, chico y plegado: al tocarlo se ve de dónde sale.
+// El ratio de la comida, a la vista debajo de las calorías y los macros: al tocarlo se ve de dónde sale.
 export function RatioComida({ alimentos, tipo }) {
   const r = ratioComida(alimentos, tipo);
   if (!r) return null;
@@ -64,11 +64,10 @@ export function RatioComida({ alimentos, tipo }) {
   );
 }
 
-export default function DetalleAlimentos({ alimentos, autorComida, tipo, conRatio = true }) {
+export default function DetalleAlimentos({ alimentos, autorComida, tipo }) {
   const { usuario, perfiles, extras } = useDatos();
   const recetas = [...(extras.recetas || []), ...(extras.recetasGrupo || [])];
   return (
-    <>
     <ul className="detalle-alimentos">
       {conPostreAlFinal(alimentosVisibles(alimentos), tipo).map((a, i, todos) => {
         const m = macrosDeItem(a);
@@ -100,7 +99,5 @@ export default function DetalleAlimentos({ alimentos, autorComida, tipo, conRati
         );
       })}
     </ul>
-    {conRatio && <RatioComida alimentos={alimentos} tipo={tipo} />}
-    </>
   );
 }

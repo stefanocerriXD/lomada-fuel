@@ -16,9 +16,13 @@ await p.waitForTimeout(500);
 await p.getByRole("button", { name: /^Desayuno/ }).click();
 await p.waitForTimeout(800);
 const tarjeta = p.locator(".comida", { hasText: "Yogur con granola" });
-await tarjeta.getByRole("button", { name: "Ver alimentos" }).click();
-await p.waitForTimeout(500);
+// A la vista debajo de las calorías y los macros, sin abrir "Ver alimentos".
 const ratio = tarjeta.locator(".ratio-comida");
+assert.equal(await ratio.isVisible(), true, "se ve sin desplegar nada");
+assert.equal(await tarjeta.locator(".detalle-alimentos").count(), 0);
+await ratio.evaluate((e) => e.scrollIntoView({ block: "center" }));
+await p.waitForTimeout(300);
+await p.screenshot({ path: "capturas/ratio-cerrado.png" });
 assert.match(await ratio.locator("summary").innerText(), /Ratio\s*\d+,\d\s*de 10 · (Muy bueno|Bueno|Regular|Bajo)/);
 assert.equal(await ratio.locator(".ratio-partes").isVisible(), false, "plegado de entrada");
 await ratio.locator("summary").click();
