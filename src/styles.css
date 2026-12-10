@@ -939,7 +939,24 @@ select { width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radiu
 .detalle-receta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; margin: 1px 0; color: var(--tinta-2); font-size: 0.72rem; font-weight: 600; }
 .detalle-receta svg { color: var(--acento); }
 .detalle-receta-link { display: inline-flex; align-items: center; gap: 1px; min-height: 24px; margin-left: 4px; padding: 0 2px; color: var(--acento); font-size: 0.72rem; font-weight: 800; }
-.visor-alimentos summary { min-height: 36px; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+.ratio-comida { margin: 2px 0 4px; padding-top: 6px; border-top: 1px solid var(--borde); font-size: 0.82rem; }
+.ratio-comida summary { display: flex; align-items: baseline; gap: 6px; min-height: 32px; padding: 6px 0 2px; list-style: none; cursor: pointer; }
+.ratio-comida summary::-webkit-details-marker { display: none; }
+.ratio-comida summary > span { color: var(--tinta-2); font-weight: 600; }
+.ratio-comida summary > small { color: var(--tinta-2); font-size: 0.75rem; }
+.ratio-flecha { align-self: center; margin-left: auto; color: var(--tinta-2); transition: transform 0.2s; }
+.ratio-comida[open] .ratio-flecha { transform: rotate(180deg); }
+.ratio-partes { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 2px; }
+.ratio-partes li { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 2px 8px; }
+.ratio-partes small { grid-column: 2; color: var(--tinta-2); font-size: 0.72rem; }
+.ratio-parte-nombre { font-size: 0.78rem; font-weight: 600; }
+.ratio-barra { height: 5px; overflow: hidden; border-radius: 3px; background: var(--superficie-2); }
+.ratio-barra i { display: block; height: 100%; border-radius: 3px; background: var(--acento); }
+.ratio-nota { margin: 6px 0 2px; color: var(--tinta-2); font-size: 0.72rem; line-height: 1.35; }
+.visor-alimentos .ratio-comida { border-top-color: rgb(255 255 255 / 20%); }
+.visor-alimentos .ratio-comida summary > span, .visor-alimentos .ratio-comida summary > small, .visor-alimentos .ratio-nota, .visor-alimentos .ratio-flecha { color: rgb(255 255 255 / 76%); }
+.visor-alimentos .ratio-barra { background: rgb(255 255 255 / 20%); }
+.visor-alimentos > summary { min-height: 36px; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
 .visor-alimentos .detalle-alimentos { max-height: 30dvh; overflow-y: auto; }
 .visor-alimentos small { color: rgb(255 255 255 / 76%); }
 .visor-alimentos li { border-top-color: rgb(255 255 255 / 20%); }

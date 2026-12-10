@@ -1,5 +1,6 @@
-import { ChefHat, ChevronRight } from "lucide-react";
+import { ChefHat, ChevronDown, ChevronRight } from "lucide-react";
 import { conPostreAlFinal, macrosDeItem } from "../lib/macros.js";
+import { nivelRatio, ratioComida, textoRatio } from "../lib/ratio.js";
 import { mostrarCantidad } from "../lib/unidades.js";
 import { useDatos } from "../lib/datos.jsx";
 import { irARecetas } from "../lib/navegar.js";
@@ -25,10 +26,49 @@ function autorDeReceta(a, recetas, perfiles, yoId, autorComida) {
   return a.marca?.startsWith("Receta de ") ? a.marca.slice(10) : null;
 }
 
-export default function DetalleAlimentos({ alimentos, autorComida, tipo }) {
+const porciento = (x) => `${Math.round(x * 100)}%`;
+
+function Parte({ nombre, valor, texto }) {
+  return (
+    <li>
+      <span className="ratio-parte-nombre">{nombre}</span>
+      <span className="ratio-barra" aria-hidden="true"><i style={{ width: `${Math.round((valor ?? 0) * 100)}%` }} /></span>
+      <small>{texto}</small>
+    </li>
+  );
+}
+
+// El ratio de la comida, chico y plegado: al tocarlo se ve de dónde sale.
+export function RatioComida({ alimentos, tipo }) {
+  const r = ratioComida(alimentos, tipo);
+  if (!r) return null;
+  return (
+    <details className="ratio-comida" onClick={(e) => e.stopPropagation()}>
+      <summary>
+        <span>Ratio</span>
+        <strong>{textoRatio(r.puntaje)}</strong>
+        <small>de 10 · {nivelRatio(r.puntaje)}</small>
+        <ChevronDown size={14} className="ratio-flecha" aria-hidden="true" />
+      </summary>
+      {r.casiNada ? (
+        <p className="ratio-nota">Casi sin calorías ({Math.round(r.kcal)} kcal): no suma nada, así que el ratio es perfecto.</p>
+      ) : (
+        <ul className="ratio-partes">
+          <Parte nombre="Volumen" valor={r.partes.volumen} texto={r.densidad === null ? "Faltan los gramos" : `${r.densidad.toLocaleString("es-AR", { maximumFractionDigits: 1 })} kcal por gramo`} />
+          <Parte nombre="Proteína" valor={r.partes.proteina} texto={`${porciento(r.parteProteina)} de las calorías`} />
+          <Parte nombre="Grasas" valor={r.partes.grasas} texto={`${porciento(r.parteGrasa)} de las calorías`} />
+        </ul>
+      )}
+      <p className="ratio-nota">Cuánta comida y cuánta proteína te da cada caloría (cada barra es cuánto suma). No tiene en cuenta el sabor.{!r.casiNada && r.densidad === null ? " Sin los gramos sale solo de proteína y grasas." : ""}</p>
+    </details>
+  );
+}
+
+export default function DetalleAlimentos({ alimentos, autorComida, tipo, conRatio = true }) {
   const { usuario, perfiles, extras } = useDatos();
   const recetas = [...(extras.recetas || []), ...(extras.recetasGrupo || [])];
   return (
+    <>
     <ul className="detalle-alimentos">
       {conPostreAlFinal(alimentosVisibles(alimentos), tipo).map((a, i, todos) => {
         const m = macrosDeItem(a);
@@ -60,5 +100,7 @@ export default function DetalleAlimentos({ alimentos, autorComida, tipo }) {
         );
       })}
     </ul>
+    {conRatio && <RatioComida alimentos={alimentos} tipo={tipo} />}
+    </>
   );
 }

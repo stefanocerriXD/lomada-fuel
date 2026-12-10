@@ -193,7 +193,7 @@ for (const [etiqueta, viewport, esquema] of [["m", { width: 390, height: 844 }, 
   await r("perfil-dia");
   await p.locator(".perfil-miniatura").first().click();
   await p.locator(".visor-foto").waitFor();
-  await p.locator(".visor-alimentos summary").click();
+  await p.locator(".visor-alimentos > summary").click();
   await p.locator(".visor-alimentos li").first().waitFor();
   await r("visor-alimentos");
   await p.getByRole("button", { name: "Cerrar foto" }).click();
