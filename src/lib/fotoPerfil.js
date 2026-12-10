@@ -31,6 +31,21 @@ export function recortar(img, cuadro, lado = LADO_FOTO, calidad = 0.86) {
   });
 }
 
+// Formato historia (9:16), para la foto de una comida. Pesa parecido a una foto común (1280 de alto y 960 de ancho).
+const ANCHO_HISTORIA = 900;
+export function recortarHistoria(img, cuadro) {
+  const { origen } = cuadro;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.min(ANCHO_HISTORIA, Math.round(origen.lado));
+  canvas.height = Math.round((canvas.width * 16) / 9);
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, origen.x, origen.y, origen.lado, origen.alto, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolver, rechazar) => {
+    canvas.toBlob((blob) => (blob ? resolver(blob) : rechazar(new Error("No se pudo preparar la foto"))), "image/jpeg", 0.82);
+  });
+}
+
 const sinColumna = (error) => /foto_path|PGRST204|42703/.test(`${error?.code || ""} ${error?.message || ""}`);
 
 // Sube la nueva, la pone en el perfil y borra la anterior. Siempre un archivo nuevo: así no queda la vieja en caché.

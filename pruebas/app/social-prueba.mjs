@@ -193,8 +193,11 @@ for (const [etiqueta, viewport, esquema] of [["m", { width: 390, height: 844 }, 
   await r("perfil-dia");
   await p.locator(".perfil-miniatura").first().click();
   await p.locator(".visor-foto").waitFor();
-  await p.locator(".visor-alimentos summary").click();
+  await p.locator(".visor-alimentos > summary").click();
   await p.locator(".visor-alimentos li").first().waitFor();
+  await p.locator(".visor-pie .ratio-partes").waitFor();
+  const pie = await p.locator(".visor-abajo").boundingBox();
+  assert.ok(pie.y >= 0 && pie.y + pie.height <= p.viewportSize().height + 1, "el detalle abierto entra en la pantalla");
   await r("visor-alimentos");
   await p.getByRole("button", { name: "Cerrar foto" }).click();
   await p.waitForTimeout(300);

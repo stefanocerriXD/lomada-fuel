@@ -5,19 +5,22 @@ import { AnimatePresence, motion } from "motion/react";
 import { Camera, Trash2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Avatar, Hoja, resorte, vibrar } from "./Base.jsx";
 import { useDatos } from "../lib/datos.jsx";
-import { encuadre, guardarFotoPerfil, leerImagen, quitarFotoPerfil, recortar, ZOOM_MAXIMO } from "../lib/fotoPerfil.js";
+import { encuadre, guardarFotoPerfil, leerImagen, quitarFotoPerfil, recortar, recortarHistoria, ZOOM_MAXIMO } from "../lib/fotoPerfil.js";
 
 const distancia = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // La hoja para encuadrar: lo que queda dentro del círculo es lo que se ve en el avatar.
-export function RecortarFoto({ archivo, perfil, guardando, onCerrar, onListo }) {
+// Con "historia", la foto de una comida en vertical (9:16), como una historia.
+export function RecortarFoto({ archivo, perfil, guardando, historia = false, onCerrar, onListo }) {
   const [foto, setFoto] = useState(null); // { img, url }
   const [error, setError] = useState("");
   const [cuadro, setCuadro] = useState({ zoom: 1, dx: 0, dy: 0 });
   const [vista, setVista] = useState(null);
   const dedos = useRef(new Map());
   const gesto = useRef(null);
-  const lado = Math.max(200, Math.min(300, (typeof window !== "undefined" ? window.innerWidth : 360) - 72));
+  const altoHistoria = Math.max(240, Math.min(460, window.innerHeight * 0.5));
+  const lado = historia ? Math.round((altoHistoria * 9) / 16) : Math.max(200, Math.min(300, window.innerWidth - 72));
+  const altura = historia ? (lado * 16) / 9 : lado;
 
   useEffect(() => {
     if (!archivo) return undefined;
@@ -32,18 +35,18 @@ export function RecortarFoto({ archivo, perfil, guardando, onCerrar, onListo }) 
     return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
   }, [archivo]);
 
-  const medida = foto ? encuadre({ w: foto.img.naturalWidth, h: foto.img.naturalHeight, lado, ...cuadro }) : null;
+  const medida = foto ? encuadre({ w: foto.img.naturalWidth, h: foto.img.naturalHeight, lado, altura, ...cuadro }) : null;
   const mover = useCallback((cambio) => {
     if (!foto) return;
     setCuadro((c) => {
-      const n = encuadre({ w: foto.img.naturalWidth, h: foto.img.naturalHeight, lado, ...c, ...cambio(c) });
+      const n = encuadre({ w: foto.img.naturalWidth, h: foto.img.naturalHeight, lado, altura, ...c, ...cambio(c) });
       return { zoom: n.zoom, dx: n.dx, dy: n.dy };
     });
-  }, [foto, lado]);
+  }, [foto, lado, altura]);
 
   // La vista previa dentro del marco de tu nivel, apenas se suelta la foto.
   useEffect(() => {
-    if (!foto || !medida) return undefined;
+    if (!foto || !medida || historia) return undefined;
     let url = null;
     const t = setTimeout(() => {
       recortar(foto.img, medida, 192, 0.8).then((b) => { url = URL.createObjectURL(b); setVista(url); }).catch(() => {});
@@ -83,7 +86,7 @@ export function RecortarFoto({ archivo, perfil, guardando, onCerrar, onListo }) 
   async function usar() {
     if (!foto || !medida) return;
     try {
-      onListo(await recortar(foto.img, medida));
+      onListo(await (historia ? recortarHistoria : recortar)(foto.img, medida));
     } catch (e) {
       setError(e.message);
     }
@@ -94,7 +97,7 @@ export function RecortarFoto({ archivo, perfil, guardando, onCerrar, onListo }) 
     <Hoja
       abierta={Boolean(archivo)}
       onCerrar={guardando ? () => {} : onCerrar}
-      titulo="Tu foto de perfil"
+      titulo={historia ? "Formato historia" : "Tu foto de perfil"}
       pie={
         <button className="boton boton-grande" onClick={usar} disabled={!foto || guardando}>
           {guardando ? "Guardando…" : "Usar esta foto"}
@@ -102,10 +105,10 @@ export function RecortarFoto({ archivo, perfil, guardando, onCerrar, onListo }) 
       }
     >
       <div className="recorte-contenido">
-        <p className="recorte-ayuda">Mové la foto con el dedo y pellizcá para acercar. Lo que queda en el círculo es lo que ven todos.</p>
+        <p className="recorte-ayuda">Mové la foto con el dedo y pellizcá para acercar. {historia ? "Así llena la pantalla en la historia." : "Lo que queda en el círculo es lo que ven todos."}</p>
         <div
           className="recorte"
-          style={{ width: lado, height: lado }}
+          style={{ width: lado, height: altura }}
           onPointerDown={bajar}
           onPointerMove={moverDedo}
           onPointerUp={soltar}
@@ -119,10 +122,10 @@ export function RecortarFoto({ archivo, perfil, guardando, onCerrar, onListo }) 
               src={foto.url}
               alt=""
               draggable={false}
-              style={{ width: medida.ancho, height: medida.alto, left: lado / 2 - medida.ancho / 2 + medida.dx, top: lado / 2 - medida.alto / 2 + medida.dy }}
+              style={{ width: medida.ancho, height: medida.alto, left: lado / 2 - medida.ancho / 2 + medida.dx, top: altura / 2 - medida.alto / 2 + medida.dy }}
             />
           )}
-          <span className="recorte-circulo" aria-hidden="true" />
+          {!historia && <span className="recorte-circulo" aria-hidden="true" />}
           {!foto && !error && <span className="recorte-cargando">Abriendo la foto…</span>}
         </div>
         <label className="recorte-zoom">
@@ -130,11 +133,13 @@ export function RecortarFoto({ archivo, perfil, guardando, onCerrar, onListo }) 
           <input type="range" min="1" max={ZOOM_MAXIMO} step="0.01" value={cuadro.zoom} onChange={(e) => zoomA(Number(e.target.value))} aria-label="Acercar la foto" disabled={!foto} />
           <ZoomIn size={18} aria-hidden="true" />
         </label>
-        <div className="recorte-vista" aria-label="Así se ve">
-          <Avatar perfil={{ ...perfil, foto: vista }} tam={64} />
-          <Avatar perfil={{ ...perfil, foto: vista }} tam={36} />
-          <small>Así se ve con tu marco</small>
-        </div>
+        {!historia && (
+          <div className="recorte-vista" aria-label="Así se ve">
+            <Avatar perfil={{ ...perfil, foto: vista }} tam={64} />
+            <Avatar perfil={{ ...perfil, foto: vista }} tam={36} />
+            <small>Así se ve con tu marco</small>
+          </div>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
       </div>
     </Hoja>,

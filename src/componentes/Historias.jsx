@@ -10,7 +10,8 @@ import { promedioTexto, puntajesPorComida, votable } from "../lib/estrellas.js";
 import { Reacciones } from "./TarjetaComida.jsx";
 import { Avatar, BarraMacros, vibrar } from "./Base.jsx";
 import IconoComida from "./IconoComida.jsx";
-import DetalleAlimentos, { alimentosVisibles } from "./DetalleAlimentos.jsx";
+import DetalleAlimentos, { ChipRatio, RatioComida, alimentosVisibles } from "./DetalleAlimentos.jsx";
+import { ratioDe } from "../lib/ratio.js";
 
 // Historias del día, como en Instagram: un círculo por comida (desayuno, almuerzo, merienda, cena y colación).
 // Adentro, lo que comió cada uno, una foto atrás de otra. Se pasan tocando, se pausan apretando,
@@ -112,6 +113,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
   const [vuelta, setVuelta] = useState(0);
   // Qué foto ya cargó (por su clave): así una que viene del caché no queda esperando.
   const [cargadaClave, setCargadaClave] = useState(null);
+  const [llenaClave, setLlenaClave] = useState(null);
   const [sostenido, setSostenido] = useState(false);
   const [detalle, setDetalle] = useState(false);
   const [verPostre, setVerPostre] = useState(false);
@@ -256,6 +258,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
   const kcal = Math.round(comida.calorias || 0);
   const desglose = desglosePostre(comida);
   const postre = postreDe(comida);
+  const ratio = ratioDe(comida);
   const numero = (n) => Math.round(n).toLocaleString("es-AR");
 
   return createPortal(
@@ -284,7 +287,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                 ) : (
                   <>
                     {url && !tapada && <div key={`f-${item.clave}`} className="hdia-fondo" style={{ backgroundImage: `url("${url}")` }} aria-hidden="true" />}
-                    {url && <img key={item.clave} className={tapada ? "hdia-foto foto-castigo" : "hdia-foto"} src={url} alt={titulo} onLoad={() => setCargadaClave(item.clave)} onError={() => setCargadaClave(item.clave)} draggable={false} />}
+                    {url && <img key={item.clave} className={["hdia-foto", tapada && "foto-castigo", llenaClave === item.clave && "llena-pantalla"].filter(Boolean).join(" ")} src={url} alt={titulo} onLoad={(e) => { setCargadaClave(item.clave); if (llenaLaPantalla(e.currentTarget)) setLlenaClave(item.clave); }} onError={() => setCargadaClave(item.clave)} draggable={false} />}
                     {tapada && <span className="foto-castigo-texto">Subí tu foto de hoy para ver las del grupo</span>}
                   </>
                 )
@@ -329,6 +332,8 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                   <small>{grupo.tipo.texto} · {comida.fecha === fechaLocal(new Date(comida.creado_en)) ? hora(comida.creado_en) : haceCuanto(comida.creado_en)}</small>
                 </span>
               </button>
+              {/* Arriba, para no tapar la foto; al tocarlo, el detalle con el ratio desplegado. */}
+              {ratio && <ChipRatio puntaje={ratio.puntaje} onClick={() => { vibrar(6); setDetalle(true); }} />}
               <button type="button" className="hdia-cerrar" onClick={onCerrar} aria-label="Cerrar historias"><X size={26} /></button>
             </header>
 
@@ -474,6 +479,14 @@ function PanelPostre({ postre, url, sinFotos, tapada, onCerrar }) {
   );
 }
 
+// Una foto en formato historia (9:16) llena la pantalla, sin margen: en un celu más largo se pierde apenas el borde
+// de los costados. Si habría que cortar más de un cuarto (una foto común, una cuadrada), se muestra entera.
+function llenaLaPantalla(img) {
+  const foto = img.naturalWidth / img.naturalHeight;
+  const pantalla = img.clientWidth / img.clientHeight;
+  return foto < 0.7 && Math.min(foto / pantalla, pantalla / foto) >= 0.75;
+}
+
 // El plato abierto: calorías, macros, alimentos y quién lo puntuó.
 function PanelDetalle({ comida, puntaje, propia, onCerrar }) {
   const { perfiles, usuario } = useDatos();
@@ -509,6 +522,7 @@ function PanelDetalle({ comida, puntaje, propia, onCerrar }) {
         </header>
         <p className="hdia-panel-kcal"><strong>{Math.round(total.kcal).toLocaleString("es-AR")}</strong> kcal{desglose ? " en total" : ""}</p>
         <BarraMacros total={total} />
+        <RatioComida comida={comida} abierto />
         {desglose && (
           <ul className="hdia-panel-desglose" aria-label="Comida y postre por separado">
             {[["Comida", desglose.comida, ""], [`Postre${desglose.postre.nombre ? ` · ${desglose.postre.nombre}` : ""}`, desglose.postre, "es-postre"]].map(([nombre, m, clase]) => (

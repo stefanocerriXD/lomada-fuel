@@ -7,7 +7,8 @@ import { useDatos } from "../lib/datos.jsx";
 import { haceCuanto } from "../lib/fechas.js";
 import { tipoInfo, llevaPostre } from "../lib/macros.js";
 import { Avatar } from "./Base.jsx";
-import DetalleAlimentos, { alimentosVisibles } from "./DetalleAlimentos.jsx";
+import DetalleAlimentos, { ChipRatio, RatioComida, alimentosVisibles } from "./DetalleAlimentos.jsx";
+import { ratioDe } from "../lib/ratio.js";
 import { Reacciones } from "./TarjetaComida.jsx";
 import CompartirInstagram from "./CompartirInstagram.jsx";
 import ImagenZoom from "./ImagenZoom.jsx";
@@ -21,6 +22,7 @@ export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar, onF
   const [cual, setCual] = useState(inicioFoto);
   const [instagram, setInstagram] = useState(false);
   const [agrandada, setAgrandada] = useState(false);
+  const [verAlimentos, setVerAlimentos] = useState(false);
   const comida = lista[indice];
   // Al pasar a otra comida vuelve a su primera foto (al abrir, la que tocaste).
   const anterior = useRef(indice);
@@ -52,6 +54,7 @@ export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar, onF
   const tipo = tipoInfo(comida.tipo);
   const titulo = comida.descripcion || tipo.texto;
   const soloFoto = comida.alimentos?.[0]?.fuente === "foto" && !comida.calorias;
+  const ratio = soloFoto ? null : ratioDe(comida);
   const rutas = [comida.foto_path, ...(comida.fotos_extra || []), comida.postre_foto].filter(Boolean);
   const ruta = rutas[Math.min(cual, rutas.length - 1)];
   const esPostre = Boolean(comida.postre_foto) && ruta === comida.postre_foto;
@@ -75,6 +78,7 @@ export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar, onF
             <small>{tipo.texto} · {haceCuanto(comida.creado_en)}{comida.privada && <> · <Lock size={12} /> Solo vos</>}</small>
           </span>
         </button>
+        {ratio && !agrandada && <ChipRatio puntaje={ratio.puntaje} onClick={() => setVerAlimentos((v) => !v)} />}
         <button className="boton-icono" onClick={onCerrar} aria-label="Cerrar foto"><X size={22} /></button>
       </header>
 
@@ -120,16 +124,17 @@ export default function Visor({ lista, inicio = 0, inicioFoto = 0, onCerrar, onF
             <Pin size={14} fill={esFijada?.(comida) ? "currentColor" : "none"} /> {esFijada?.(comida) ? "Soltar del perfil" : "Fijar arriba de tu perfil"}
           </button>
         )}
-        {/* Las estrellas del plato (en la grilla del perfil no se muestran; acá sí). */}
-        {estrellasPorComida.get(comida.id)?.votos > 0 && (
-          <p className="visor-estrellas"><Star size={14} fill="currentColor" aria-hidden="true" /> {promedioTexto(estrellasPorComida.get(comida.id).promedio)} · {estrellasPorComida.get(comida.id).votos} {estrellasPorComida.get(comida.id).votos === 1 ? "voto" : "votos"}</p>
-        )}
         {llevaPostre(comida.tipo) && (comida.postre_nombre || comida.postre_foto) && <p className="visor-datos">🍮 Postre{comida.postre_nombre ? `: ${comida.postre_nombre}` : ""}</p>}
         <p className="visor-datos">
           {soloFoto ? "Contada en el total del día" : `${(comida.calorias || 0).toLocaleString("es-AR")} kcal · P ${Math.round(comida.proteinas || 0)} · C ${Math.round(comida.carbohidratos || 0)} · G ${Math.round(comida.grasas || 0)}`}
         </p>
+        {!soloFoto && verAlimentos && <RatioComida comida={comida} abierto />}
+        {/* Las estrellas del plato (en la grilla del perfil no se muestran; acá sí). */}
+        {estrellasPorComida.get(comida.id)?.votos > 0 && (
+          <p className="visor-estrellas"><Star size={14} fill="currentColor" aria-hidden="true" /> {promedioTexto(estrellasPorComida.get(comida.id).promedio)} · {estrellasPorComida.get(comida.id).votos} {estrellasPorComida.get(comida.id).votos === 1 ? "voto" : "votos"}</p>
+        )}
         {alimentosVisibles(comida.alimentos).length > 0 && (
-          <details className="visor-alimentos">
+          <details className="visor-alimentos" open={verAlimentos} onToggle={(e) => { if (e.target === e.currentTarget) setVerAlimentos(e.currentTarget.open); }}>
             <summary>Ver alimentos</summary>
             <DetalleAlimentos alimentos={comida.alimentos} autorComida={comida.usuario_id} tipo={comida.tipo} />
           </details>
