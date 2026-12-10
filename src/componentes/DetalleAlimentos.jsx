@@ -1,6 +1,6 @@
 import { ChefHat, ChevronDown, ChevronRight } from "lucide-react";
 import { conPostreAlFinal, macrosDeItem } from "../lib/macros.js";
-import { nivelRatio, ratioComida, textoRatio } from "../lib/ratio.js";
+import { nivelRatio, ratioDe, textoRatio } from "../lib/ratio.js";
 import { mostrarCantidad } from "../lib/unidades.js";
 import { useDatos } from "../lib/datos.jsx";
 import { irARecetas } from "../lib/navegar.js";
@@ -39,11 +39,12 @@ function Parte({ nombre, valor, texto }) {
 }
 
 // El ratio de la comida, a la vista debajo de las calorías y los macros: al tocarlo se ve de dónde sale.
-export function RatioComida({ alimentos, tipo }) {
-  const r = ratioComida(alimentos, tipo);
+// Con "abierto" (cuando se abre el detalle de la comida) ya viene desplegado.
+export function RatioComida({ comida, abierto = false }) {
+  const r = ratioDe(comida);
   if (!r) return null;
   return (
-    <details className="ratio-comida" onClick={(e) => e.stopPropagation()}>
+    <details className="ratio-comida" open={abierto} onClick={(e) => e.stopPropagation()}>
       <summary>
         <span>Ratio</span>
         <strong>{textoRatio(r.puntaje)}</strong>

@@ -1,6 +1,6 @@
 // El ratio de una comida (src/lib/ratio.js): volumen, proteína y grasas por caloría, sin el sabor.
 import assert from "node:assert/strict";
-import { nivelRatio, ratioComida, textoRatio } from "../../src/lib/ratio.js";
+import { nivelRatio, ratioComida, ratioDe, textoRatio } from "../../src/lib/ratio.js";
 
 const item = (nombre, gramos, kcal, p, c, g) => ({ nombre, gramos, por100: { kcal, p, c, g } });
 
@@ -31,6 +31,14 @@ const sinGramos = ratioComida([{ nombre: "Milanesa con puré", kcal: 700, p: 40,
 assert.equal(sinGramos.densidad, null);
 assert.equal(sinGramos.partes.volumen, null);
 assert.ok(sinGramos.puntaje > 0 && sinGramos.puntaje <= 10);
+
+// Con las calorías y macros ajustados a mano, el ratio sale de esos.
+const base = { tipo: "cena", alimentos: [item("Pizza muzzarella", 300, 266, 11, 33, 10)] };
+assert.equal(ratioDe(base).puntaje, pizza.puntaje);
+const ajustada = ratioDe({ ...base, macros_editados: true, calorias: 400, proteinas: 40, grasas: 10 });
+assert.equal(ajustada.kcal, 400);
+assert.ok(Math.abs(ajustada.densidad - 400 / 300) < 1e-9);
+assert.ok(ajustada.puntaje > pizza.puntaje);
 
 // Fiesta, todo el día o sin alimentos: no hay ratio.
 assert.equal(ratioComida([item("Fernet", 200, 100, 0, 10, 0)], "fiesta"), null);

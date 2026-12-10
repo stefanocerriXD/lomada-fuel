@@ -957,7 +957,12 @@ select { width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radiu
 .visor-pie .ratio-comida summary { min-height: 28px; padding: 0; }
 .visor-pie .ratio-comida summary > span, .visor-pie .ratio-comida summary > small, .visor-pie .ratio-partes small, .visor-pie .ratio-nota, .visor-pie .ratio-flecha { color: rgb(255 255 255 / 76%); }
 .visor-pie .ratio-flecha { margin-left: 2px; }
-.visor-pie .ratio-barra { background: rgb(255 255 255 / 20%); }
+.visor-pie .ratio-barra { background: rgb(255 255 255 / 25%); }
+.visor-pie .ratio-barra i { background: #fff; }
+.visor-pie .ratio-partes li { grid-template-columns: 64px 1fr 128px; }
+.visor-pie .ratio-partes small { grid-column: 3; }
+/* Con el detalle abierto, la foto se oscurece atrás para que se lea. */
+.visor-abajo:has(details[open]) { background: linear-gradient(to top, rgb(0 0 0 / 88%), rgb(0 0 0 / 78%) calc(100% - 56px), rgb(0 0 0 / 0)); }
 .visor-alimentos > summary { min-height: 36px; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
 .visor-alimentos .detalle-alimentos { max-height: 30dvh; overflow-y: auto; }
 .visor-alimentos small { color: rgb(255 255 255 / 76%); }
@@ -3044,6 +3049,8 @@ button.planeada-datos { padding: 0; background: none; color: inherit; text-align
 .hdia-pie { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; justify-items: center; gap: 10px; padding: 0 16px calc(env(safe-area-inset-bottom) + 18px); text-align: center; transition: opacity 0.2s; }
 .hdia-titulo { max-width: 100%; margin: 0; font-size: 1.12rem; font-weight: 750; line-height: 1.25; text-shadow: 0 1px 4px rgb(0 0 0 / 55%); }
 .hdia-kcal { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px 6px 16px; border: 1px solid rgb(255 255 255 / 25%); border-radius: 999px; background: rgb(255 255 255 / 15%); color: #fff; font-size: 0.88rem; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.hdia-ratio { min-height: 28px; padding: 0 12px; color: rgb(255 255 255 / 85%); font-size: 0.86rem; text-shadow: 0 1px 3px rgb(0 0 0 / 55%); }
+.hdia-ratio strong { color: #fff; font-size: 0.98rem; }
 .hdia-kcal strong { font-size: 1.05rem; }
 .hdia-kcal span { font-size: 0.8rem; opacity: 0.8; }
 .hdia-puntaje { display: grid; justify-items: center; gap: 0; }

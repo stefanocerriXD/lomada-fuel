@@ -11,6 +11,7 @@ import { Reacciones } from "./TarjetaComida.jsx";
 import { Avatar, BarraMacros, vibrar } from "./Base.jsx";
 import IconoComida from "./IconoComida.jsx";
 import DetalleAlimentos, { RatioComida, alimentosVisibles } from "./DetalleAlimentos.jsx";
+import { nivelRatio, ratioDe, textoRatio } from "../lib/ratio.js";
 
 // Historias del día, como en Instagram: un círculo por comida (desayuno, almuerzo, merienda, cena y colación).
 // Adentro, lo que comió cada uno, una foto atrás de otra. Se pasan tocando, se pausan apretando,
@@ -256,6 +257,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
   const kcal = Math.round(comida.calorias || 0);
   const desglose = desglosePostre(comida);
   const postre = postreDe(comida);
+  const ratio = ratioDe(comida);
   const numero = (n) => Math.round(n).toLocaleString("es-AR");
 
   return createPortal(
@@ -353,6 +355,12 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                   : <span>P {Math.round(comida.proteinas || 0)} · C {Math.round(comida.carbohidratos || 0)} · G {Math.round(comida.grasas || 0)}</span>}
                 <ChevronUp size={16} aria-hidden="true" />
               </button>
+              {/* Entre las calorías y las estrellas; al tocarlo, el detalle con el ratio desplegado. */}
+              {ratio && (
+                <button type="button" className="hdia-ratio" onClick={() => { vibrar(6); setDetalle(true); }} aria-label={`Ver ratio de ${titulo}: ${textoRatio(ratio.puntaje)} de 10`}>
+                  Ratio <strong>{textoRatio(ratio.puntaje)}</strong> · {nivelRatio(ratio.puntaje)}
+                </button>
+              )}
               {puntajes && votable(comida) && (
                 <div className="hdia-puntaje">
                   {propia ? (
@@ -509,7 +517,7 @@ function PanelDetalle({ comida, puntaje, propia, onCerrar }) {
         </header>
         <p className="hdia-panel-kcal"><strong>{Math.round(total.kcal).toLocaleString("es-AR")}</strong> kcal{desglose ? " en total" : ""}</p>
         <BarraMacros total={total} />
-        <RatioComida alimentos={comida.alimentos} tipo={comida.tipo} />
+        <RatioComida comida={comida} abierto />
         {desglose && (
           <ul className="hdia-panel-desglose" aria-label="Comida y postre por separado">
             {[["Comida", desglose.comida, ""], [`Postre${desglose.postre.nombre ? ` · ${desglose.postre.nombre}` : ""}`, desglose.postre, "es-postre"]].map(([nombre, m, clase]) => (

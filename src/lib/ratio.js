@@ -17,7 +17,7 @@ const PESOS = { volumen: 0.5, proteina: 0.35, grasas: 0.15 };
 
 const entre01 = (x) => Math.min(1, Math.max(0, x));
 
-export function ratioComida(alimentos = [], tipo) {
+export function ratioComida(alimentos = [], tipo, ajuste = null) {
   if (tipo === "fiesta" || tipo === "resumen" || !Array.isArray(alimentos) || !alimentos.length) return null;
   let kcal = 0;
   let p = 0;
@@ -34,6 +34,11 @@ export function ratioComida(alimentos = [], tipo) {
       gramos += peso;
       kcalConGramos += m.kcal;
     }
+  }
+  // Con las calorías y macros ajustados a mano mandan esos, que son los que se ven al lado del ratio.
+  if (ajuste) {
+    kcalConGramos = kcal > 0 ? (kcalConGramos * ajuste.kcal) / kcal : 0;
+    ({ kcal, p, g } = ajuste);
   }
   if (kcal < CASI_NADA) return kcal > 0 || gramos > 0 ? { puntaje: 10, casiNada: true, kcal } : null;
 
@@ -57,6 +62,10 @@ export function ratioComida(alimentos = [], tipo) {
     partes: { volumen, proteina, grasas },
   };
 }
+
+export const ratioDe = (c) => ratioComida(c.alimentos, c.tipo, c.macros_editados
+  ? { kcal: Number(c.calorias) || 0, p: Number(c.proteinas) || 0, g: Number(c.grasas) || 0 }
+  : null);
 
 export function nivelRatio(puntaje) {
   if (puntaje >= 8) return "Muy bueno";
