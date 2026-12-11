@@ -4,7 +4,8 @@ import { FIBRA_AZUCAR, fibraAzucarTipico } from "../data/fibraAzucar.js";
 // Ratio de una comida (0 a 10): cuánta comida te da cada caloría y qué tan buena es. No mira el sabor.
 //  - Volumen (45%): calorías por gramo. Un plato de carne con papas y verduras (~1 kcal/g) es mucha comida
 //    por caloría; una torta (~4 kcal/g) es poca. Las bebidas no suman volumen: sus calorías no llenan.
-//  - Proteína (30%): qué parte de las calorías es proteína (30% o más es lo máximo).
+//  - Proteína (30%): cuántas calorías trae cada gramo de proteína. Hasta 10 kcal por gramo (pollo, atún, huevo:
+//    la proteína es casi todo) es lo máximo; desde 40 (una torta, un arroz solo) no suma nada.
 //  - Calidad (25%): el promedio de lo que se sepa de:
 //      Fibra: cuánta fibra traen los carbos que no son azúcar (harinas, arroz, papa): 1 g cada 10 g, como
 //             un integral, es lo máximo. Si casi no hay de esos carbos (una carne, un yogur), no cuenta.
@@ -99,7 +100,9 @@ export function ratioComida(alimentos = [], tipo, ajuste = null) {
   const parteGrasa = (g * 9) / kcal;
   const densidad = gramos > 0 && kcalConGramos >= kcal * CUBRE ? kcalConGramos / gramos : null;
   const volumen = densidad === null ? null : escala(densidad, 0.6, 4.5);
-  const proteina = entre01(parteProteina / 0.3);
+  // Calorías por gramo de proteína: cuanto menos, mejor. Sin proteína, nada.
+  const kcalPorProteina = p > 0 ? kcal / p : null;
+  const proteina = kcalPorProteina === null ? 0 : escala(kcalPorProteina, 10, 40);
 
   // La calidad: lo que se sepa de fibra, azúcar y grasas.
   const calidad = [];
@@ -133,6 +136,7 @@ export function ratioComida(alimentos = [], tipo, ajuste = null) {
     kcal,
     densidad,
     parteProteina,
+    kcalPorProteina,
     parteCarbos,
     parteGrasa,
     calidad: notaCalidad,
@@ -140,7 +144,7 @@ export function ratioComida(alimentos = [], tipo, ajuste = null) {
     sinFibraNiAzucar: extras.fib === undefined && extras.az === undefined,
     partes: [
       { clave: "volumen", nombre: "Volumen", valor: volumen, texto: densidad === null ? "Faltan los gramos" : `${unDecimal(densidad)} kcal por gramo` },
-      { clave: "proteina", nombre: "Proteína", valor: proteina, texto: `${porciento(parteProteina)} de las calorías` },
+      { clave: "proteina", nombre: "Proteína", valor: proteina, texto: kcalPorProteina === null || kcalPorProteina > 999 ? "Sin proteína" : `${Math.round(kcalPorProteina)} kcal por gramo de proteína` },
       ...calidad,
     ],
   };

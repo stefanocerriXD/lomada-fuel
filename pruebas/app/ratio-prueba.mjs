@@ -1,4 +1,4 @@
-// El ratio de una comida (src/lib/ratio.js): volumen, proteína y calidad (fibra, azúcar, grasas) por caloría, sin el sabor.
+// El ratio de una comida (src/lib/ratio.js): volumen, proteína (kcal por gramo de proteína) y calidad (fibra, azúcar, grasas) por caloría, sin el sabor.
 import assert from "node:assert/strict";
 import { esBebida, nivelRatio, ratioComida, ratioDe, sumarExtras, textoRatio } from "../../src/lib/ratio.js";
 import { buscarTipicos } from "../../src/data/alimentos-ar.js";
@@ -93,3 +93,7 @@ assert.equal(r([item("Fernet", 200, 100, 0, 10, 0)], "fiesta"), null);
 assert.equal(r([{ nombre: "Importado", kcal: 2000, p: 100, c: 200, g: 70 }], "resumen"), null);
 assert.equal(r([], "cena"), null);
 console.log("ratio: pasaron");
+// La proteína se mide en calorías por gramo de proteína.
+assert.equal(lomo.partes[1].texto, `${Math.round(lomo.kcalPorProteina)} kcal por gramo de proteína`);
+assert.ok(lomo.kcalPorProteina < 10 && lomo.partes[1].valor === 1, "carne magra: lo máximo");
+assert.equal(caramelos.partes[1].texto, "Sin proteína");
