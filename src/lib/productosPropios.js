@@ -39,12 +39,14 @@ export function buscarProductoPropio(codigo, comidas = []) {
 // ---------- Catálogo compartido de la app (SQL 054) ----------
 const CAMPOS = "id, codigo, nombre, marca, por100, porcion, fuente, veces, usuarios";
 const numero = (v) => Number(v) || 0;
+// Fibra, azúcar y saturadas, si el producto los trae (para el ratio de la comida).
+const extrasGuardados = (p) => Object.fromEntries(["fib", "azt", "az", "sat"].filter((k) => p?.[k] != null && Number.isFinite(Number(p[k]))).map((k) => [k, Number(p[k])]));
 const aAlimento = (r) => ({
   id: `app-${r.id}`,
   nombre: r.nombre,
   marca: r.marca || "",
   fuente: "app",
-  por100: { kcal: numero(r.por100?.kcal), p: numero(r.por100?.p), c: numero(r.por100?.c), g: numero(r.por100?.g) },
+  por100: { kcal: numero(r.por100?.kcal), p: numero(r.por100?.p), c: numero(r.por100?.c), g: numero(r.por100?.g), ...extrasGuardados(r.por100) },
   porcion: r.porcion || null,
   ...(r.codigo ? { codigo: r.codigo } : {}),
   usuarios: r.usuarios || 1,

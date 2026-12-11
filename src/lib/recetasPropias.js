@@ -1,6 +1,7 @@
 // Recetas propias: un budín, una tarta o un guiso que cada uno arma una vez con sus ingredientes
 // y después carga por porción. La receta se convierte en un alimento más de la búsqueda.
 import { macrosDeItem } from "./macros.js";
+import { sumarExtras } from "./ratio.js";
 
 const normal = (t) => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
@@ -25,7 +26,8 @@ export function recetaComoAlimento(receta, autor = null) {
   const total = totalesDeReceta(receta.ingredientes);
   const porciones = Math.max(1, Number(receta.porciones) || 1);
   const peso = pesoDeReceta(receta);
-  const por100 = Object.fromEntries(["kcal", "p", "c", "g"].map((k) => [k, Math.round((total[k] / peso) * 1000) / 10]));
+  const extras = sumarExtras(receta.ingredientes || []);
+  const por100 = Object.fromEntries([...["kcal", "p", "c", "g"].map((k) => [k, total[k]]), ...Object.entries(extras)].map(([k, v]) => [k, Math.round((v / peso) * 1000) / 10]));
   const porcion = Math.round((peso / porciones) * 10) / 10;
   return {
     id: `receta-${receta.id}`,

@@ -951,6 +951,7 @@ select { width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radiu
 .ratio-partes small { grid-column: 2; color: var(--tinta-2); font-size: 0.72rem; }
 .ratio-parte-nombre { font-size: 0.78rem; font-weight: 600; }
 .ratio-barra { height: 5px; overflow: hidden; border-radius: 3px; background: var(--superficie-2); }
+.ratio-barra.no-cuenta { opacity: 0.35; }
 .ratio-barra i { display: block; height: 100%; border-radius: 3px; background: var(--acento); }
 .ratio-nota { margin: 6px 0 2px; color: var(--tinta-2); font-size: 0.72rem; line-height: 1.35; }
 .visor-pie .ratio-comida { color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 55%); }
@@ -2261,10 +2262,22 @@ a.accion { color: var(--sobre-acento-suave); text-decoration: none; }
 
 /* Varias fotos por comida */
 .fotos-extra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.miniatura-encuadrar { display: block; width: 100%; height: 100%; }
-.formato-foto { display: flex; gap: 6px; }
-.formato-foto button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 13px; border-radius: 999px; background: var(--superficie-2); color: var(--tinta-2); font-size: 0.82rem; font-weight: 650; }
-.formato-foto button[aria-pressed="true"] { background: var(--acento-suave); color: var(--sobre-acento-suave); }
+.boton-vertical { display: inline-flex; align-self: flex-start; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border-radius: 999px; background: var(--acento-suave); color: var(--sobre-acento-suave); font-size: 0.84rem; font-weight: 650; }
+.camara-historia { position: fixed; inset: 0 0 auto; z-index: 120; height: var(--alto-visible, 100dvh); overflow: hidden; background: #000; color: #fff; }
+.camara-vista { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.camara-vista.espejo { transform: scaleX(-1); }
+.camara-arriba, .camara-abajo { position: absolute; left: 0; right: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; }
+.camara-arriba { top: calc(env(safe-area-inset-top) + 12px); }
+.camara-abajo { bottom: calc(env(safe-area-inset-bottom) + 26px); }
+.camara-boton { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: rgb(0 0 0 / 40%); color: #fff; cursor: pointer; }
+.camara-boton input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.camara-hueco { width: 48px; }
+.camara-disparo { width: 76px; height: 76px; border: 5px solid #fff; border-radius: 50%; background: rgb(255 255 255 / 30%); box-shadow: 0 0 0 2px rgb(0 0 0 / 25%); }
+.camara-disparo:active { background: #fff; transform: scale(0.94); }
+.camara-disparo:disabled { opacity: 0.4; }
+.camara-accion { display: inline-flex; align-items: center; gap: 7px; min-height: 48px; padding: 0 20px; border-radius: 999px; background: rgb(0 0 0 / 50%); color: #fff; font-weight: 700; }
+.camara-accion.principal { background: var(--acento); color: var(--sobre-acento); }
+.camara-error { position: absolute; top: 40%; left: 24px; right: 24px; z-index: 1; margin: 0; padding: 14px 16px; border-radius: 14px; background: rgb(255 255 255 / 12%); text-align: center; line-height: 1.4; }
 .fotos-extra small { color: var(--tinta-2); font-size: 0.8rem; }
 .miniatura.chica { width: 44px; height: 44px; border-radius: 12px; }
 .miniatura.chica .quitar-foto { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgb(0 0 0 / 60%); color: #fff; }
