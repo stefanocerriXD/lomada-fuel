@@ -32,7 +32,7 @@ function Parte({ nombre, valor, texto }) {
   return (
     <li>
       <span className="ratio-parte-nombre">{nombre}</span>
-      <span className="ratio-barra" aria-hidden="true"><i style={{ width: `${Math.round((valor ?? 0) * 100)}%` }} /></span>
+      <span className={valor === null ? "ratio-barra no-cuenta" : "ratio-barra"} aria-hidden="true"><i style={{ width: `${Math.round((valor ?? 0) * 100)}%` }} /></span>
       <small>{texto}</small>
     </li>
   );
@@ -55,13 +55,14 @@ export function RatioComida({ comida, abierto = false }) {
         <p className="ratio-nota">Casi sin calorías ({Math.round(r.kcal)} kcal): no suma nada, así que el ratio es perfecto.</p>
       ) : (
         <ul className="ratio-partes">
-          <Parte nombre="Volumen" valor={r.partes.volumen} texto={r.densidad === null ? "Faltan los gramos" : `${r.densidad.toLocaleString("es-AR", { maximumFractionDigits: 1 })} kcal por gramo`} />
-          <Parte nombre="Proteína" valor={r.partes.proteina} texto={`${porciento(r.parteProteina)} de las calorías`} />
-          <Parte nombre="Carbos" valor={r.partes.carbos} texto={`${porciento(r.parteCarbos)} de las calorías`} />
-          <Parte nombre="Grasas" valor={r.partes.grasas} texto={`${porciento(r.parteGrasa)} de las calorías`} />
+          {r.partes.map((x) => <Parte key={x.clave} nombre={x.nombre} valor={x.valor} texto={x.texto} />)}
         </ul>
       )}
-      <p className="ratio-nota">Cuánta comida y cuánta proteína te da cada caloría (cada barra es cuánto suma). No tiene en cuenta el sabor.{!r.casiNada && r.densidad === null ? " Sin los gramos sale solo de los macros." : ""}</p>
+      <p className="ratio-nota">
+        Volumen 45%, proteína 30% y lo demás 25% (cada barra es cuánto suma). No tiene en cuenta el sabor.
+        {!r.casiNada && r.densidad === null ? " Sin los gramos, el volumen no cuenta." : ""}
+        {!r.casiNada && r.sinFibraNiAzucar ? " Sin datos de fibra ni azúcar, cuentan los carbos." : ""}
+      </p>
     </details>
   );
 }

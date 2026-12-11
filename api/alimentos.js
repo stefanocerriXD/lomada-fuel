@@ -59,6 +59,17 @@ function validar(kcal, p, c, g) {
   return { kcal: Math.round(kcal), p: macros[0], c: macros[1], g: macros[2] };
 }
 
+// Fibra, azúcares (totales y agregados) y grasas saturadas (g cada 100 g) para el ratio de la comida: solo los que vienen y tienen sentido.
+function conExtras(por100, extras) {
+  if (!por100) return null;
+  const r = { ...por100 };
+  for (const [k, v] of Object.entries(extras)) {
+    const tope = k === "sat" ? por100.g : por100.c;
+    if (v != null && v >= 0 && v <= tope + 0.5) r[k] = Math.round(v * 10) / 10;
+  }
+  return r;
+}
+
 // La yerba, el café molido y el té en hebras traen los valores del producto seco: tomarlos no suma esas calorías.
 const SE_TOMA_SIN_CALORIAS = /\byerba\b|cafe (molido|en grano|torrado|tostado)|te en hebras/i;
 
@@ -66,7 +77,12 @@ function desdeOFF(prod) {
   const n = prod.nutriments || {};
   const kj = numero(n.energy_100g);
   const kcal = numero(n["energy-kcal_100g"]) ?? (kj != null ? kj / 4.184 : null);
-  const por100 = validar(kcal, numero(n.proteins_100g), numero(n.carbohydrates_100g), numero(n.fat_100g));
+  const por100 = conExtras(validar(kcal, numero(n.proteins_100g), numero(n.carbohydrates_100g), numero(n.fat_100g)), {
+    fib: numero(n.fiber_100g),
+    azt: numero(n.sugars_100g),
+    az: numero(n["added-sugars_100g"]),
+    sat: numero(n["saturated-fat_100g"]),
+  });
   const marca = arreglarTexto([].concat(prod.brands || []).join(",").split(",")[0]);
   // Algunos productos están cargados sin nombre pero con marca y valores completos.
   const nombre = (typeof prod.product_name === "string" && arreglarTexto(prod.product_name)) || marca;
@@ -119,7 +135,12 @@ async function buscarUSDA(q) {
     .map((f) => {
       const valor = (nombre, unidad) =>
         (f.foodNutrients || []).find((x) => x.nutrientName?.startsWith(nombre) && (!unidad || x.unitName === unidad))?.value ?? null;
-      const por100 = validar(valor("Energy", "KCAL"), valor("Protein"), valor("Carbohydrate"), valor("Total lipid"));
+      const por100 = conExtras(validar(valor("Energy", "KCAL"), valor("Protein"), valor("Carbohydrate"), valor("Total lipid")), {
+        fib: valor("Fiber, total dietary"),
+        azt: valor("Sugars, total") ?? valor("Total Sugars"),
+        az: valor("Sugars, added"),
+        sat: valor("Fatty acids, total saturated"),
+      });
       return por100 ? { id: `usda-${f.fdcId}`, nombre: f.description, marca: "", fuente: "usda", verificado: true, calidad: 1, escaneos: 0, por100, porcion: null } : null;
     })
     .filter(Boolean);

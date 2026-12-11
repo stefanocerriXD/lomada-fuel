@@ -951,6 +951,7 @@ select { width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radiu
 .ratio-partes small { grid-column: 2; color: var(--tinta-2); font-size: 0.72rem; }
 .ratio-parte-nombre { font-size: 0.78rem; font-weight: 600; }
 .ratio-barra { height: 5px; overflow: hidden; border-radius: 3px; background: var(--superficie-2); }
+.ratio-barra.no-cuenta { opacity: 0.35; }
 .ratio-barra i { display: block; height: 100%; border-radius: 3px; background: var(--acento); }
 .ratio-nota { margin: 6px 0 2px; color: var(--tinta-2); font-size: 0.72rem; line-height: 1.35; }
 .visor-pie .ratio-comida { color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 55%); }

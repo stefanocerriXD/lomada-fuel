@@ -1,3 +1,5 @@
+import { fibraAzucarTipico } from "./fibraAzucar.js";
+
 // Comidas típicas y alimentos básicos con valores de referencia aproximados por 100 g (cocidos, salvo que diga lo contrario).
 // Sirven para cargar rápido lo casero; cada plato real varía según la receta.
 // Formato: [nombre, kcal, proteínas, carbohidratos, grasas, medidas, otros términos de búsqueda, estado]
@@ -421,7 +423,8 @@ const BASE = FILAS.map(([nombre, kcal, p, c, g, medidas, otros = "", estado]) =>
     nombre,
     marca: "",
     fuente: "tipico",
-    por100: { kcal, p, c, g },
+    // Fibra y azúcar, para el ratio de la comida.
+    por100: { kcal, p, c, g, ...fibraAzucarTipico(nombre, c) },
     medidas: lista,
     porcion: { nombre: `1 ${lista[0].nombre}`, g: lista[0].g },
     indice: normalizar(`${nombre} ${otros}`),

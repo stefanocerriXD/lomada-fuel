@@ -1,24 +1,67 @@
 import { macrosDeItem } from "./macros.js";
+import { FIBRA_AZUCAR, fibraAzucarTipico } from "../data/fibraAzucar.js";
 
-// Ratio de una comida (0 a 10): cuánta comida y cuánta proteína te da cada caloría. No mira el sabor.
+// Ratio de una comida (0 a 10): cuánta comida te da cada caloría y qué tan buena es. No mira el sabor.
 //  - Volumen (45%): calorías por gramo. Un plato de carne con papas y verduras (~1 kcal/g) es mucha comida
-//    por caloría; una torta (~4 kcal/g) es poca.
-//  - Proteína (30%): qué parte de las calorías viene de la proteína (30% o más es lo máximo).
-//  - Grasas (12,5%): hasta 30% de las calorías está bien; desde 70% no suma nada.
-//  - Carbos (12,5%): hasta 40% de las calorías está bien; desde 75% (arroz o pan solos, golosinas) no suma nada.
+//    por caloría; una torta (~4 kcal/g) es poca. Las bebidas no suman volumen: sus calorías no llenan.
+//  - Proteína (30%): qué parte de las calorías es proteína (30% o más es lo máximo).
+//  - Calidad (25%): el promedio de lo que se sepa de:
+//      Fibra: cuánta fibra traen los carbos que no son azúcar (harinas, arroz, papa): 1 g cada 10 g, como
+//             un integral, es lo máximo. Si casi no hay de esos carbos (una carne, un yogur), no cuenta.
+//      Azúcar agregado (el de golosinas, gaseosas, jugos, dulces; el de la fruta y la leche no resta): hasta 5%
+//             de las calorías está bien; desde 35% no suma nada.
+//      Grasas saturadas: hasta 10% de las calorías está bien; desde 25%, nada. Si no se saben, las grasas
+//             totales: hasta 30% bien, desde 70% nada.
+//    Sin datos de fibra ni de azúcar (algo cargado a mano, la IA, MyFitnessPal), en su lugar van los carbos:
+//    hasta 40% de las calorías bien, desde 75% nada.
 // Si casi no tiene calorías (una salsa 0 kcal, un café), el ratio es 10. Si faltan los gramos de buena parte
-// de la comida no se sabe el volumen: el ratio sale solo de los macros, y se avisa.
+// de la comida no se sabe el volumen: el ratio sale del resto, y se avisa.
 const CASI_NADA = 40; // kcal
-const DENSIDAD_TOPE = 0.6; // kcal/g: de acá para abajo, volumen al máximo
-const DENSIDAD_PISO = 4.5; // kcal/g: de acá para arriba, volumen cero
-const PROTEINA_TOPE = 0.3;
-const GRASA_BIEN = 0.3;
-const GRASA_MAL = 0.7;
-const CARBOS_BIEN = 0.4;
-const CARBOS_MAL = 0.75;
-const PESOS = { volumen: 0.45, proteina: 0.3, grasas: 0.125, carbos: 0.125 };
+const CUBRE = 0.7; // un dato cuenta si lo tienen los alimentos que suman al menos el 70% de las calorías
+const PESOS = { volumen: 0.45, proteina: 0.3, calidad: 0.25 };
 
 const entre01 = (x) => Math.min(1, Math.max(0, x));
+// 1 hasta "bien", 0 desde "mal", en el medio, una recta.
+const escala = (x, bien, mal) => entre01((mal - x) / (mal - bien));
+const esNumero = (x) => x !== null && x !== undefined && x !== "" && Number.isFinite(Number(x));
+const normal = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+const BEBIDA = /\b(gaseosa|cola|coca|pepsi|sprite|fanta|7 ?up|jugo|licuado|cerveza|vino|espumante|champagne|sidra|fernet|gin|vodka|whisky|ron|aperol|trago|isotonica|gatorade|powerade|energizante|speed|red bull|monster|agua saborizada|levite|cepita|tonica|chocolatada|yogur bebible|batido|smoothie)\b/;
+export const esBebida = (a) => BEBIDA.test(normal(a?.nombre));
+
+// Fibra (fib), azúcares totales (azt), azúcar agregado (az) y saturadas (sat).
+const EXTRAS = ["fib", "azt", "az", "sat"];
+
+// Fibra, azúcar y saturadas de un alimento (en gramos, para lo que comió), lo que se sepa.
+// Las comidas típicas de la app los tienen aunque se hayan cargado antes de que existieran.
+function extrasDeItem(a) {
+  if (!a.por100) return {};
+  const f = (Number(a.gramos) || 0) / 100;
+  let valores = a.por100;
+  if (!esNumero(valores.fib) && (a.fuente === "tipico" || FIBRA_AZUCAR[a.nombre])) valores = { ...valores, ...fibraAzucarTipico(a.nombre, Number(valores.c) || 0) };
+  return Object.fromEntries(EXTRAS.filter((k) => esNumero(valores[k])).map((k) => [k, Number(valores[k]) * f]));
+}
+
+// Fibra, azúcar y saturadas de una lista de alimentos: cada uno, solo si lo tienen casi todos (por calorías).
+export function sumarExtras(alimentos = []) {
+  let kcal = 0;
+  const suma = Object.fromEntries(EXTRAS.map((k) => [k, 0]));
+  const cubierto = Object.fromEntries(EXTRAS.map((k) => [k, 0]));
+  for (const a of alimentos) {
+    const m = macrosDeItem(a);
+    kcal += m.kcal;
+    const e = extrasDeItem(a);
+    for (const k of Object.keys(suma)) {
+      if (e[k] === undefined) continue;
+      suma[k] += e[k];
+      cubierto[k] += m.kcal;
+    }
+  }
+  return Object.fromEntries(Object.keys(suma).filter((k) => kcal > 0 && cubierto[k] >= kcal * CUBRE).map((k) => [k, suma[k]]));
+}
+
+const porciento = (x) => `${Math.round(x * 100)}%`;
+const unDecimal = (x) => x.toLocaleString("es-AR", { maximumFractionDigits: 1 });
 
 export function ratioComida(alimentos = [], tipo, ajuste = null) {
   if (tipo === "fiesta" || tipo === "resumen" || !Array.isArray(alimentos) || !alimentos.length) return null;
@@ -35,39 +78,71 @@ export function ratioComida(alimentos = [], tipo, ajuste = null) {
     c += m.c;
     g += m.g;
     const peso = Number(a.gramos) || 0;
-    if (peso > 0) {
-      gramos += peso;
+    // Lo que se toma suma calorías pero no volumen.
+    if (peso > 0 || esBebida(a)) {
+      if (!esBebida(a)) gramos += peso;
       kcalConGramos += m.kcal;
     }
   }
+  const extras = sumarExtras(alimentos);
   // Con las calorías y macros ajustados a mano mandan esos, que son los que se ven al lado del ratio.
   if (ajuste) {
-    kcalConGramos = kcal > 0 ? (kcalConGramos * ajuste.kcal) / kcal : 0;
+    const f = kcal > 0 ? ajuste.kcal / kcal : 0;
+    kcalConGramos *= f;
+    for (const k of Object.keys(extras)) extras[k] *= f;
     ({ kcal, p, c, g } = ajuste);
   }
-  if (kcal < CASI_NADA) return kcal > 0 || gramos > 0 ? { puntaje: 10, casiNada: true, kcal } : null;
+  if (kcal < CASI_NADA) return kcal > 0 || gramos > 0 ? { puntaje: 10, casiNada: true, kcal, partes: [] } : null;
 
   const parteProteina = (p * 4) / kcal;
-  const parteGrasa = (g * 9) / kcal;
   const parteCarbos = (c * 4) / kcal;
-  const proteina = entre01(parteProteina / PROTEINA_TOPE);
-  const grasas = entre01((GRASA_MAL - parteGrasa) / (GRASA_MAL - GRASA_BIEN));
-  const carbos = entre01((CARBOS_MAL - parteCarbos) / (CARBOS_MAL - CARBOS_BIEN));
-  // El volumen solo se calcula si al menos el 70% de las calorías tiene gramos.
-  const densidad = gramos > 0 && kcalConGramos >= kcal * 0.7 ? kcalConGramos / gramos : null;
-  const volumen = densidad === null ? null : entre01((DENSIDAD_PISO - densidad) / (DENSIDAD_PISO - DENSIDAD_TOPE));
+  const parteGrasa = (g * 9) / kcal;
+  const densidad = gramos > 0 && kcalConGramos >= kcal * CUBRE ? kcalConGramos / gramos : null;
+  const volumen = densidad === null ? null : escala(densidad, 0.6, 4.5);
+  const proteina = entre01(parteProteina / 0.3);
+
+  // La calidad: lo que se sepa de fibra, azúcar y grasas.
+  const calidad = [];
+  if (extras.fib !== undefined) {
+    // Los carbos que no son azúcar (si no se sabe el azúcar, todos).
+    const almidon = Math.max(0, c - (extras.azt ?? 0));
+    if ((almidon * 4) / kcal >= 0.15) calidad.push({ clave: "fibra", nombre: "Fibra", valor: entre01(extras.fib / (almidon * 0.1)), texto: `${unDecimal((extras.fib / almidon) * 10)} g cada 10 g de harinas` });
+    else calidad.push({ clave: "fibra", nombre: "Fibra", valor: null, texto: "Casi sin harinas: no cuenta" });
+  }
+  if (extras.az !== undefined) {
+    const parte = (extras.az * 4) / kcal;
+    calidad.push({ clave: "azucar", nombre: "Azúcar", valor: escala(parte, 0.05, 0.35), texto: `Agregado: ${porciento(parte)} de las calorías` });
+  }
+  if (extras.fib === undefined && extras.az === undefined) {
+    calidad.push({ clave: "carbos", nombre: "Carbos", valor: escala(parteCarbos, 0.4, 0.75), texto: `${porciento(parteCarbos)} de las calorías` });
+  }
+  if (extras.sat !== undefined) {
+    const parte = (extras.sat * 9) / kcal;
+    calidad.push({ clave: "saturadas", nombre: "Saturadas", valor: escala(parte, 0.1, 0.25), texto: `${porciento(parte)} de las calorías` });
+  } else {
+    calidad.push({ clave: "grasas", nombre: "Grasas", valor: escala(parteGrasa, 0.3, 0.7), texto: `${porciento(parteGrasa)} de las calorías` });
+  }
+  const cuentan = calidad.filter((x) => x.valor !== null);
+  const notaCalidad = cuentan.reduce((t, x) => t + x.valor, 0) / cuentan.length;
 
   const base = volumen === null
-    ? (PESOS.proteina * proteina + PESOS.grasas * grasas + PESOS.carbos * carbos) / (1 - PESOS.volumen)
-    : PESOS.volumen * volumen + PESOS.proteina * proteina + PESOS.grasas * grasas + PESOS.carbos * carbos;
+    ? (PESOS.proteina * proteina + PESOS.calidad * notaCalidad) / (1 - PESOS.volumen)
+    : PESOS.volumen * volumen + PESOS.proteina * proteina + PESOS.calidad * notaCalidad;
   return {
     puntaje: Math.round(base * 100) / 10,
     kcal,
     densidad,
     parteProteina,
-    parteGrasa,
     parteCarbos,
-    partes: { volumen, proteina, grasas, carbos },
+    parteGrasa,
+    calidad: notaCalidad,
+    // Sin fibra ni azúcar: la calidad sale de los carbos.
+    sinFibraNiAzucar: extras.fib === undefined && extras.az === undefined,
+    partes: [
+      { clave: "volumen", nombre: "Volumen", valor: volumen, texto: densidad === null ? "Faltan los gramos" : `${unDecimal(densidad)} kcal por gramo` },
+      { clave: "proteina", nombre: "Proteína", valor: proteina, texto: `${porciento(parteProteina)} de las calorías` },
+      ...calidad,
+    ],
   };
 }
 
