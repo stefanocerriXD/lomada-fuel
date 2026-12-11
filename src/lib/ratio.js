@@ -6,15 +6,16 @@ import { FIBRA_AZUCAR, fibraAzucarTipico } from "../data/fibraAzucar.js";
 //    por caloría; una torta (~4 kcal/g) es poca. Las bebidas no suman volumen: sus calorías no llenan.
 //  - Proteína (30%): cuántas calorías trae cada gramo de proteína. Hasta 10 kcal por gramo (pollo, atún, huevo:
 //    la proteína es casi todo) es lo máximo; desde 40 (una torta, un arroz solo) no suma nada.
-//  - Calidad (25%): el promedio de lo que se sepa de:
-//      Fibra: cuánta fibra traen los carbos que no son azúcar (harinas, arroz, papa): 1 g cada 10 g, como
-//             un integral, es lo máximo. Si casi no hay de esos carbos (una carne, un yogur), no cuenta.
-//      Azúcar agregado (el de golosinas, gaseosas, jugos, dulces; el de la fruta y la leche no resta): hasta 5%
-//             de las calorías está bien; desde 35% no suma nada.
-//      Grasas saturadas: hasta 10% de las calorías está bien; desde 25%, nada. Si no se saben, las grasas
-//             totales: hasta 30% bien, desde 70% nada.
+//  - Calidad (25%): el promedio de lo que se sepa de lo demás, todo en calorías de la comida por gramo:
+//      Fibra: hasta 40 kcal por gramo de fibra es lo máximo (una manzana, avena, lentejas); desde 200, nada
+//             (arroz blanco). Si casi no hay harinas, arroz o papa (una carne, un yogur), no cuenta.
+//      Azúcar agregado (el de golosinas, gaseosas, jugos, dulces; el de la fruta y la leche no resta): desde
+//             80 kcal por gramo de azúcar agregado está bien (es poco); hasta 11, nada (es casi todo azúcar).
+//      Grasas saturadas: desde 90 kcal por gramo bien; hasta 36, nada. Si no se saben, las grasas totales:
+//             desde 30 kcal por gramo de grasa bien, hasta 13 nada (el aceite es 9: todo grasa).
 //    Sin datos de fibra ni de azúcar (algo cargado a mano, la IA, MyFitnessPal), en su lugar van los carbos:
-//    hasta 40% de las calorías bien, desde 75% nada.
+//    desde 10 kcal por gramo de carbos bien, hasta 5,3 nada.
+//    En proteína y fibra, menos calorías por gramo es mejor (hay más); en azúcar, grasas y carbos, más (hay menos).
 // Si casi no tiene calorías (una salsa 0 kcal, un café), el ratio es 10. Si faltan los gramos de buena parte
 // de la comida no se sabe el volumen: el ratio sale del resto, y se avisa.
 const CASI_NADA = 40; // kcal
@@ -61,7 +62,6 @@ export function sumarExtras(alimentos = []) {
   return Object.fromEntries(Object.keys(suma).filter((k) => kcal > 0 && cubierto[k] >= kcal * CUBRE).map((k) => [k, suma[k]]));
 }
 
-const porciento = (x) => `${Math.round(x * 100)}%`;
 const unDecimal = (x) => x.toLocaleString("es-AR", { maximumFractionDigits: 1 });
 
 export function ratioComida(alimentos = [], tipo, ajuste = null) {
@@ -100,30 +100,35 @@ export function ratioComida(alimentos = [], tipo, ajuste = null) {
   const parteGrasa = (g * 9) / kcal;
   const densidad = gramos > 0 && kcalConGramos >= kcal * CUBRE ? kcalConGramos / gramos : null;
   const volumen = densidad === null ? null : escala(densidad, 0.6, 4.5);
-  // Calorías por gramo de proteína: cuanto menos, mejor. Sin proteína, nada.
-  const kcalPorProteina = p > 0 ? kcal / p : null;
-  const proteina = kcalPorProteina === null ? 0 : escala(kcalPorProteina, 10, 40);
+  // Calorías de la comida por cada gramo de algo (sin nada de eso, infinitas).
+  const kcalPor = (x) => (x > 0 ? kcal / x : Infinity);
+  const textoPor = (v, de, nada) => (v > 999 ? nada : `${Math.round(v)} kcal por gramo de ${de}`);
+  const kcalPorProteina = kcalPor(p);
+  const proteina = escala(kcalPorProteina, 10, 40);
 
   // La calidad: lo que se sepa de fibra, azúcar y grasas.
   const calidad = [];
   if (extras.fib !== undefined) {
     // Los carbos que no son azúcar (si no se sabe el azúcar, todos).
     const almidon = Math.max(0, c - (extras.azt ?? 0));
-    if ((almidon * 4) / kcal >= 0.15) calidad.push({ clave: "fibra", nombre: "Fibra", valor: entre01(extras.fib / (almidon * 0.1)), texto: `${unDecimal((extras.fib / almidon) * 10)} g cada 10 g de harinas` });
+    const porFibra = kcalPor(extras.fib);
+    if ((almidon * 4) / kcal >= 0.15) calidad.push({ clave: "fibra", nombre: "Fibra", valor: escala(porFibra, 40, 200), texto: textoPor(porFibra, "fibra", "Sin fibra") });
     else calidad.push({ clave: "fibra", nombre: "Fibra", valor: null, texto: "Casi sin harinas: no cuenta" });
   }
   if (extras.az !== undefined) {
-    const parte = (extras.az * 4) / kcal;
-    calidad.push({ clave: "azucar", nombre: "Azúcar", valor: escala(parte, 0.05, 0.35), texto: `Agregado: ${porciento(parte)} de las calorías` });
+    const porAzucar = kcalPor(extras.az);
+    calidad.push({ clave: "azucar", nombre: "Azúcar", valor: escala(porAzucar, 80, 11.4), texto: textoPor(porAzucar, "azúcar agregado", "Sin azúcar agregado") });
   }
   if (extras.fib === undefined && extras.az === undefined) {
-    calidad.push({ clave: "carbos", nombre: "Carbos", valor: escala(parteCarbos, 0.4, 0.75), texto: `${porciento(parteCarbos)} de las calorías` });
+    const porCarbos = kcalPor(c);
+    calidad.push({ clave: "carbos", nombre: "Carbos", valor: escala(porCarbos, 10, 5.3), texto: textoPor(porCarbos, "carbos", "Sin carbos") });
   }
   if (extras.sat !== undefined) {
-    const parte = (extras.sat * 9) / kcal;
-    calidad.push({ clave: "saturadas", nombre: "Saturadas", valor: escala(parte, 0.1, 0.25), texto: `${porciento(parte)} de las calorías` });
+    const porSaturadas = kcalPor(extras.sat);
+    calidad.push({ clave: "saturadas", nombre: "Saturadas", valor: escala(porSaturadas, 90, 36), texto: textoPor(porSaturadas, "grasa saturada", "Sin grasas saturadas") });
   } else {
-    calidad.push({ clave: "grasas", nombre: "Grasas", valor: escala(parteGrasa, 0.3, 0.7), texto: `${porciento(parteGrasa)} de las calorías` });
+    const porGrasa = kcalPor(g);
+    calidad.push({ clave: "grasas", nombre: "Grasas", valor: escala(porGrasa, 30, 12.9), texto: textoPor(porGrasa, "grasa", "Sin grasa") });
   }
   const cuentan = calidad.filter((x) => x.valor !== null);
   const notaCalidad = cuentan.reduce((t, x) => t + x.valor, 0) / cuentan.length;
@@ -144,7 +149,7 @@ export function ratioComida(alimentos = [], tipo, ajuste = null) {
     sinFibraNiAzucar: extras.fib === undefined && extras.az === undefined,
     partes: [
       { clave: "volumen", nombre: "Volumen", valor: volumen, texto: densidad === null ? "Faltan los gramos" : `${unDecimal(densidad)} kcal por gramo` },
-      { clave: "proteina", nombre: "Proteína", valor: proteina, texto: kcalPorProteina === null || kcalPorProteina > 999 ? "Sin proteína" : `${Math.round(kcalPorProteina)} kcal por gramo de proteína` },
+      { clave: "proteina", nombre: "Proteína", valor: proteina, texto: textoPor(kcalPorProteina, "proteína", "Sin proteína") },
       ...calidad,
     ],
   };

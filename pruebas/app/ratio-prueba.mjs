@@ -60,7 +60,7 @@ assert.ok(hamburguesa.densidad > 2.5, "la gaseosa no baja las calorías por gram
 // Las grasas saturadas (vienen de Open Food Facts o USDA) reemplazan a las grasas totales.
 const conSat = r([item("Galletitas", 100, 450, 7, 65, 18, { fib: 3, az: 20, sat: 9 })], "merienda");
 assert.deepEqual(conSat.partes.map((x) => x.clave), ["volumen", "proteina", "fibra", "azucar", "saturadas"]);
-assert.equal(conSat.partes.at(-1).texto, "18% de las calorías");
+assert.equal(conSat.partes.at(-1).texto, "50 kcal por gramo de grasa saturada");
 
 // Sin datos de fibra ni azúcar (cargado a mano, IA, MyFitnessPal): cuentan los carbos, y lo dice.
 const aMano = r([item("Fideos caseros", 300, 150, 5, 30, 2)]);
@@ -92,8 +92,11 @@ assert.ok(ajustada.puntaje > pizza.puntaje);
 assert.equal(r([item("Fernet", 200, 100, 0, 10, 0)], "fiesta"), null);
 assert.equal(r([{ nombre: "Importado", kcal: 2000, p: 100, c: 200, g: 70 }], "resumen"), null);
 assert.equal(r([], "cena"), null);
-console.log("ratio: pasaron");
-// La proteína se mide en calorías por gramo de proteína.
+// Todo se mide en calorías de la comida por gramo de cada cosa.
+assert.deepEqual(torta.partes.slice(1).map((x) => x.texto), ["80 kcal por gramo de proteína", "200 kcal por gramo de fibra", "11 kcal por gramo de azúcar agregado", "20 kcal por gramo de grasa"]);
+assert.equal(manzana.partes.find((x) => x.clave === "azucar").texto, "Sin azúcar agregado");
+assert.equal(aMano.partes.find((x) => x.clave === "carbos").texto, "5 kcal por gramo de carbos");
 assert.equal(lomo.partes[1].texto, `${Math.round(lomo.kcalPorProteina)} kcal por gramo de proteína`);
 assert.ok(lomo.kcalPorProteina < 10 && lomo.partes[1].valor === 1, "carne magra: lo máximo");
 assert.equal(caramelos.partes[1].texto, "Sin proteína");
+console.log("ratio: pasaron");
