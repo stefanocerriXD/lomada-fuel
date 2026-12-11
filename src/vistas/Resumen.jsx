@@ -20,6 +20,7 @@ import IconoComida from "../componentes/IconoComida.jsx";
 import TiraDias from "../componentes/TiraDias.jsx";
 import CartelMejoras from "../componentes/CartelMejoras.jsx";
 import Recomendador from "../componentes/Recomendador.jsx";
+import TopsAlimentos from "../componentes/TopsAlimentos.jsx";
 import Visor from "../componentes/Visor.jsx";
 import HistoriasComidas from "../componentes/Historias.jsx";
 import DesempatePlato from "../componentes/DesempatePlato.jsx";
@@ -278,6 +279,9 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
           </ul>
         </section>
       )}
+
+      {/* Y al final, los tops de alimentos cada 100 g. */}
+      <TopsAlimentos />
 
       {compartirNoche && <CompartirInstagram abierta onCerrar={() => setCompartirNoche(null)} fiesta={compartirNoche} />}
       {compartirDia && <CompartirInstagram abierta onCerrar={() => setCompartirDia(false)} dia={diaParaCompartir} />}

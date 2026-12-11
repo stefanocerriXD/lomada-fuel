@@ -3545,3 +3545,23 @@ html.wrapped-abierto, html.wrapped-abierto body { background: #0b0604; }
 .wrapped-avance { position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 12px; right: 12px; z-index: 3; max-width: none; width: auto; height: 3px; background: rgb(255 255 255 / 30%); }
 .wrapped-avance i { background: #fff; }
 .wrapped .wrapped-nota { position: absolute; left: 16px; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom) + 12px); z-index: 2; margin: 0; text-shadow: 0 1px 6px rgb(0 0 0 / 70%); pointer-events: none; }
+
+/* Los tops de alimentos cada 100 g (abajo de todo en el Resumen). */
+.tops { margin-top: 8px; }
+.tops-aclaracion { margin: 8px 0 4px; color: var(--tinta-3); font-size: 0.82rem; }
+.tops-grupo { margin: 18px 0 2px; color: var(--tinta-2); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.top { border-bottom: 1px solid var(--borde); }
+.top summary { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 0; list-style: none; cursor: pointer; }
+.top summary::-webkit-details-marker { display: none; }
+.top-cabeza { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.top-titulo { font-weight: 700; }
+.top-primero { overflow: hidden; color: var(--tinta-2); font-size: 0.86rem; text-overflow: ellipsis; white-space: nowrap; }
+.top-primero b { color: var(--tinta); font-weight: 650; }
+.top-flecha { flex: none; color: var(--tinta-3); transition: transform 0.2s; }
+.top[open] .top-flecha { transform: rotate(180deg); }
+.top-lista { margin: 0 0 10px; padding: 0; list-style: none; }
+.top-lista li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--borde); font-size: 0.9rem; }
+.top-lugar { flex: none; width: 22px; color: var(--acento); font-weight: 800; text-align: center; }
+.top-nombre { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.top-nombre small { color: var(--tinta-3); font-size: 0.75rem; }
+.top-lista strong { flex: none; font-variant-numeric: tabular-nums; }
