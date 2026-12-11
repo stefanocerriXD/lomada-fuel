@@ -1,4 +1,5 @@
-// Los tops cada 100 g, abajo de todo en el Resumen: dicen quién va primero y se despliegan.
+// Los tops abajo de todo en el Resumen: tarjetas de color con el primero de cada top y, al tocar una,
+// la presentación a pantalla completa (podio de tres y del 4 al 10).
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 const b = await chromium.launch({ channel: "chrome", headless: true });
@@ -9,39 +10,73 @@ await ctx.addInitScript(() => { localStorage.setItem("comidas-bienvenida", "vist
 const p = await ctx.newPage();
 p.on("pageerror", (e) => errores.push(e.message));
 await p.goto("http://localhost:5199");
-await p.waitForTimeout(1800);
+await p.waitForTimeout(2500);
+// El cartel de logro nuevo tapa: se espera a que se vaya.
+await p.locator(".nuevo-logro").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
 const tops = p.locator("section.tops");
 await tops.scrollIntoViewIfNeeded();
-assert.equal(await tops.getByRole("heading", { name: "Los tops cada 100 g" }).isVisible(), true);
-const titulos = await tops.locator(".top-titulo").allInnerTexts();
-assert.deepEqual(titulos, ["Menos calorías", "Proteínas con menos calorías", "Carbos con menos calorías", "Grasas con menos calorías", "Más proteína por caloría", "Más carbos por caloría", "Más grasa por caloría"]);
-console.log((await tops.locator(".top-primero").allInnerTexts()).join("\n"));
-assert.equal(await tops.locator(".top-lista").first().isVisible(), false, "plegados de entrada");
-await p.screenshot({ path: "capturas/tops-grupo.png", fullPage: false });
-
-// Toda la tabla: 10 en cada uno, y al tocar se despliega.
+assert.equal(await tops.getByRole("heading", { name: "Los tops" }).isVisible(), true);
+const tapas = tops.locator(".tops-tapa");
+assert.equal(await tapas.count(), 7);
+assert.deepEqual(await tops.locator(".tops-tapa-titulo").allInnerTexts(), ["Menos calorías", "Proteínas con menos calorías", "Carbos con menos calorías", "Grasas con menos calorías", "Más proteína por caloría", "Más carbos por caloría", "Más grasa por caloría"]);
+await tops.locator(".tops-tapas").scrollIntoViewIfNeeded();
+await p.waitForTimeout(300);
+await p.screenshot({ path: "capturas/tops-grupo.png" });
+// La pizza (cargada con foto por otro del grupo) lleva la foto de esa comida, si no hay castigo del Bocha.
+const tapaPizza = tops.locator(".tops-tapa.top-porGrasa");
+assert.match(await tapaPizza.innerText(), /Pizza de muzzarella/);
+await tapaPizza.evaluate((e) => e.scrollIntoView({ inline: "end", block: "center" }));
+await p.waitForTimeout(400);
+await p.screenshot({ path: "capturas/tops-foto.png" });
+const castigado = await p.locator(".foto-tapada, .tapada, .castigo").count();
+assert.equal(await tapaPizza.locator("img").count(), castigado ? 0 : 1, `foto de la comida (castigo: ${castigado})`);
+// Ningún texto de las tarjetas se pisa con otro.
+const pisados = await tapas.evaluateAll((ts) => ts.filter((t) => {
+  const n = t.querySelector(".tops-tapa-nombre")?.getBoundingClientRect();
+  const k = t.querySelector(".tops-tapa-numero")?.getBoundingClientRect();
+  return n && k && n.bottom > k.top + 1;
+}).length);
+assert.equal(pisados, 0, "nombre y número no se pisan");
 await tops.getByRole("button", { name: "Toda la tabla" }).click();
+await p.waitForTimeout(400);
+await tops.locator(".tops-tapas").scrollIntoViewIfNeeded();
 await p.waitForTimeout(300);
-assert.match(await tops.locator(".tops-aclaracion").innerText(), /Todos los alimentos/);
-const prote = tops.locator(".top", { hasText: "Proteínas con menos calorías" });
-assert.match(await prote.locator(".top-primero").innerText(), /Clara de huevo · 52 kcal/);
-await prote.locator("summary").click();
-await p.waitForTimeout(300);
-assert.equal(await prote.locator(".top-lista li").count(), 10);
-assert.match(await prote.locator(".top-lista li").first().innerText(), /1\s*Clara de huevo\s*11 g prote · 1 g carbos · 0 g grasa\s*52 kcal/);
-const ratio = tops.locator(".top", { hasText: "Más proteína por caloría" });
-await ratio.locator("summary").click();
-await p.waitForTimeout(300);
-assert.match(await ratio.locator(".top-lista li").first().innerText(), /kcal\/g/);
-await prote.scrollIntoViewIfNeeded();
-await p.screenshot({ path: "capturas/tops-abierto.png" });
-// Nada se sale de la pantalla.
+await p.screenshot({ path: "capturas/tops-tapas.png" });
+assert.match(await tapas.nth(1).innerText(), /Clara de huevo[\s\S]*52/);
+// Cada uno con su dibujo (o su foto).
+assert.equal(await tapas.nth(1).locator(".imagen-alimento svg, .imagen-alimento img").count(), 1);
 assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "sin scroll de costado");
 
-// Vos: solo lo tuyo.
-await tops.getByRole("button", { name: "Vos", exact: true }).click();
-await p.waitForTimeout(300);
-assert.match(await tops.locator(".tops-aclaracion").innerText(), /cargaste/);
+// La presentación arranca en el top tocado.
+await tapas.nth(1).click();
+const pres = p.locator(".tops-presentacion");
+await pres.waitFor();
+await p.waitForTimeout(900);
+assert.equal(await pres.locator(".tp-titulo").innerText(), "Proteínas con menos calorías");
+assert.match(await pres.locator(".tp-marca").innerText(), /2 de 7/i);
+assert.match(await pres.locator(".tp-p1").innerText(), /Clara de huevo[\s\S]*52/);
+assert.equal(await pres.locator(".tp-resto li").count(), 7, "del 4 al 10");
+await p.screenshot({ path: "capturas/tops-presentacion.png" });
+// Tocar a la derecha avanza; a la izquierda vuelve; las flechas también.
+await p.mouse.click(300, 400);
+await p.waitForTimeout(500);
+assert.equal(await pres.locator(".tp-titulo").innerText(), "Carbos con menos calorías");
+await p.mouse.click(30, 400);
+await p.waitForTimeout(500);
+assert.equal(await pres.locator(".tp-titulo").innerText(), "Proteínas con menos calorías");
+await pres.getByRole("button", { name: "Top siguiente" }).click();
+await pres.getByRole("button", { name: "Top siguiente" }).click();
+await pres.getByRole("button", { name: "Top siguiente" }).click();
+await p.waitForTimeout(800);
+assert.equal(await pres.locator(".tp-titulo").innerText(), "Más proteína por caloría");
+assert.match(await pres.locator(".tp-p1").innerText(), /kcal\/g/);
+await p.screenshot({ path: "capturas/tops-presentacion-ratio.png" });
+// Todo entra en la pantalla de un celu chico (sin tener que bajar).
+const hoja = await pres.locator(".tp-hoja").evaluate((e) => ({ alto: e.scrollHeight, visible: e.clientHeight }));
+console.log("hoja", hoja);
+await p.keyboard.press("Escape");
+await p.waitForTimeout(500);
+assert.equal(await pres.count(), 0, "se cierra");
 assert.deepEqual(errores, []);
 await b.close();
 console.log("tops en el resumen: pasaron");

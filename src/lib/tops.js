@@ -21,19 +21,30 @@ function por100De(a) {
   return { kcal: m.kcal * f, p: m.p * f, c: m.c * f, g: m.g * f };
 }
 
-// Los alimentos distintos de una lista de comidas (por nombre), cada 100 g.
-export function alimentosDeComidas(comidas = []) {
+// Los alimentos distintos de una lista de comidas (por nombre), cada 100 g. Con `fotoDe` (la foto que se puede
+// mostrar de una comida, o nada) cada uno lleva una foto: la de la comida con menos alimentos, donde más se ve.
+export function alimentosDeComidas(comidas = [], fotoDe = () => null) {
   const vistos = new Map();
   for (const c of comidas) {
     if (c.planeada || c.tipo === "resumen" || !Array.isArray(c.alimentos)) continue;
+    const foto = fotoDe(c);
     for (const a of c.alimentos) {
       const clave = normal(a?.nombre);
-      if (!clave || vistos.has(clave)) continue;
-      const por100 = por100De(a);
-      if (por100) vistos.set(clave, { nombre: String(a.nombre).trim(), ...por100 });
+      if (!clave) continue;
+      let item = vistos.get(clave);
+      if (!item) {
+        const por100 = por100De(a);
+        if (!por100) continue;
+        item = { nombre: String(a.nombre).trim(), ...por100 };
+        vistos.set(clave, item);
+      }
+      if (foto && (!item.foto || c.alimentos.length < item.fotoDeTantos)) {
+        item.foto = foto;
+        item.fotoDeTantos = c.alimentos.length;
+      }
     }
   }
-  return [...vistos.values()];
+  return [...vistos.values()].map(({ fotoDeTantos: _t, ...a }) => a); // eslint-disable-line no-unused-vars
 }
 
 // Lo cargado más la tabla de la app (si está en los dos, vale lo cargado).
@@ -55,17 +66,20 @@ function sirve(a) {
 
 const entero = (x) => Math.round(x).toLocaleString("es-AR");
 const unDecimal = (x) => x.toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const kcal100 = (a) => `${entero(a.kcal)} kcal`;
 
+const porGramo = (m) => (a) => unDecimal(a.kcal / a[m]);
+const kcalCien = (a) => entero(a.kcal);
+
+// Cada top: qué entra, cómo se ordena (de menor a mayor) y el número que se muestra, con su unidad.
 export const LISTAS = [
-  { id: "kcal", grupo: "cada100", titulo: "Menos calorías", filtro: () => true, orden: (a) => a.kcal, valor: kcal100 },
-  { id: "proteinas", grupo: "cada100", titulo: "Proteínas con menos calorías", filtro: (a) => a.p >= 10 && (a.p * 4) / a.kcal >= 0.4, orden: (a) => a.kcal, valor: kcal100 },
-  { id: "carbos", grupo: "cada100", titulo: "Carbos con menos calorías", filtro: (a) => a.c >= 10 && (a.c * 4) / a.kcal >= 0.5, orden: (a) => a.kcal, valor: kcal100 },
-  { id: "grasas", grupo: "cada100", titulo: "Grasas con menos calorías", filtro: (a) => a.g >= 10 && (a.g * 9) / a.kcal >= 0.5, orden: (a) => a.kcal, valor: kcal100 },
-  { id: "porProteina", grupo: "ratio", titulo: "Más proteína por caloría", filtro: (a) => a.p >= 5, orden: (a) => a.kcal / a.p, valor: (a) => `${unDecimal(a.kcal / a.p)} kcal/g` },
-  { id: "porCarbos", grupo: "ratio", titulo: "Más carbos por caloría", filtro: (a) => a.c >= 5, orden: (a) => a.kcal / a.c, valor: (a) => `${unDecimal(a.kcal / a.c)} kcal/g` },
-  { id: "porGrasa", grupo: "ratio", titulo: "Más grasa por caloría", filtro: (a) => a.g >= 5, orden: (a) => a.kcal / a.g, valor: (a) => `${unDecimal(a.kcal / a.g)} kcal/g` },
-];
+  { id: "kcal", grupo: "cada100", titulo: "Menos calorías", bajada: "La comida más liviana", filtro: () => true, orden: (a) => a.kcal, numero: kcalCien, unidad: "kcal cada 100 g" },
+  { id: "proteinas", grupo: "cada100", titulo: "Proteínas con menos calorías", bajada: "Proteína que casi no suma calorías", filtro: (a) => a.p >= 10 && (a.p * 4) / a.kcal >= 0.4, orden: (a) => a.kcal, numero: kcalCien, unidad: "kcal cada 100 g" },
+  { id: "carbos", grupo: "cada100", titulo: "Carbos con menos calorías", bajada: "Los carbos más livianos", filtro: (a) => a.c >= 10 && (a.c * 4) / a.kcal >= 0.5, orden: (a) => a.kcal, numero: kcalCien, unidad: "kcal cada 100 g" },
+  { id: "grasas", grupo: "cada100", titulo: "Grasas con menos calorías", bajada: "Las grasas más livianas", filtro: (a) => a.g >= 10 && (a.g * 9) / a.kcal >= 0.5, orden: (a) => a.kcal, numero: kcalCien, unidad: "kcal cada 100 g" },
+  { id: "porProteina", grupo: "ratio", titulo: "Más proteína por caloría", bajada: "Menos calorías por cada gramo de proteína", filtro: (a) => a.p >= 5, orden: (a) => a.kcal / a.p, numero: porGramo("p"), unidad: "kcal por g de proteína" },
+  { id: "porCarbos", grupo: "ratio", titulo: "Más carbos por caloría", bajada: "Menos calorías por cada gramo de carbos", filtro: (a) => a.c >= 5, orden: (a) => a.kcal / a.c, numero: porGramo("c"), unidad: "kcal por g de carbos" },
+  { id: "porGrasa", grupo: "ratio", titulo: "Más grasa por caloría", bajada: "Menos calorías por cada gramo de grasa", filtro: (a) => a.g >= 5, orden: (a) => a.kcal / a.g, numero: porGramo("g"), unidad: "kcal por g de grasa" },
+].map((l) => ({ ...l, valor: (a) => `${l.numero(a)} ${l.grupo === "ratio" ? "kcal/g" : "kcal"}` }));
 
 // Cada lista con sus primeros (de menor a mayor; si empatan, por nombre).
 export function armarTops(alimentos = [], cuantos = TOP) {
@@ -80,3 +94,41 @@ export function armarTops(alimentos = [], cuantos = TOP) {
 }
 
 export const macrosCortos = (a) => `${entero(a.p)} g prote · ${entero(a.c)} g carbos · ${entero(a.g)} g grasa`;
+
+// El tipo de alimento por el nombre, para el dibujo cuando no hay foto (el orden importa: "lomo de cerdo" es cerdo).
+const TIPOS_ALIMENTO = [
+  ["ensalada", /\bensalada/],
+  ["sopa", /\b(sopa|guiso|locro|estofado|cazuela)/],
+  ["pizza", /\b(pizza|fugazz)/],
+  ["hamburguesa", /\bhamburgues/],
+  ["sandwich", /\b(sandwich|sanguche|tostado|lomito|pancho|wrap|tarta|empanada)/],
+  ["mariscos", /\b(langostino|camaron|calamar|mejillon|marisco|pulpo)/],
+  ["pescado", /\b(pescado|merluza|atun|salmon|trucha|abadejo|sardina|caballa|pejerrey|surimi|filet de|brotola|lenguado)/],
+  ["pollo", /\b(pollo|pechuga|suprema|pavo|muslo|patamuslo|alita)/],
+  ["huevo", /\b(huevo|clara|omelette|revuelto)/],
+  ["cerdo", /\b(cerdo|bondiola|jamon|chorizo|salame|panceta|fiambre|leberwurst|bondiola|costillita|chancho)/],
+  ["carne", /\b(carne|bife|lomo|nalga|peceto|cuadril|asado|vacio|entrana|matambre|milanesa|albondiga|picada|colita|osobuco|tapa de)/],
+  ["lacteo", /\b(proteina en polvo|whey|leche|yogur|queso|ricota|cottage|crema|manteca|flan|postrecito|muzzarella|mozzarella)/],
+  ["dulce", /\b(torta|chocotorta|brownie|budin|alfajor|galletita|cookie|helado|caramelo|chocolate|golosina|miel|dulce|azucar|mermelada|factura|medialuna|turron|bombon)/],
+  ["fruto-seco", /\b(palta|aceituna|nuez|nueces|almendra|mani|castana|semilla|chia|girasol|pistacho)/],
+  ["aceite", /\b(aceite|mayonesa|salsa golf|chimichurri|pesto|aderezo|ketchup|mostaza)/],
+  ["legumbre", /\b(lenteja|garbanzo|poroto|hummus|soja|tofu|arveja|edamame)/],
+  ["citrico", /\b(naranja|mandarina|pomelo|limon|lima)/],
+  ["uva", /\b(uva|pasas)/],
+  ["banana", /\bbanana/],
+  ["frutilla", /\b(cereza|frutilla|frambuesa|arandano|mora)/],
+  ["fruta", /\b(manzana|pera|durazno|pelon|ciruela|damasco|anana|kiwi|mango|melon|sandia|fruta|higo|datil|membrillo)/],
+  ["hoja", /\b(lechuga|espinaca|acelga|rucula|repollo|brocoli|kale|verdura|zapallito|pepino|apio|radicheta|chaucha|esparrago)/],
+  ["verdura", /\b(zanahoria|tomate|remolacha|zapallo|calabaza|papa|papines|batata|choclo|cebolla|morron|champinon|hongo|berenjena|coliflor|pure)/],
+  ["pan", /\b(pan|tostada|croissant|bizcocho|grisin|rosca)/],
+  ["cereal", /\b(arroz|fideo|pasta|avena|granola|cereal|harina|quinoa|polenta|trigo|ravioles|noquis|lasagna|canelones|sorrentinos)/],
+];
+export function tipoDeAlimento(a) {
+  const n = normal(a.nombre);
+  const hallado = TIPOS_ALIMENTO.find(([, re]) => re.test(n));
+  if (hallado) return hallado[0];
+  // Sin pistas en el nombre: por lo que más tiene.
+  if (a.p * 4 >= a.c * 4 && a.p * 4 >= a.g * 9) return "carne";
+  if (a.g * 9 >= a.c * 4) return "aceite";
+  return "cereal";
+}
