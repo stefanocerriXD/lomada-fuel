@@ -1,13 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BadgeCheck, BookmarkPlus, CalendarClock, ChevronDown, HeartPulse, Camera, ClipboardPaste, Image as ImageIcon, ListChecks, LoaderCircle, Martini, Mic, Minus, PenLine, Plus, RectangleVertical, ScanBarcode, Search, Sparkles, Star, Trash2, Undo2, Users, X, Share2 } from "lucide-react";
+import { BadgeCheck, BookmarkPlus, CalendarClock, ChevronDown, HeartPulse, Camera, ClipboardPaste, ListChecks, LoaderCircle, Martini, Mic, Minus, PenLine, Plus, RectangleVertical, ScanBarcode, Search, Sparkles, Star, Trash2, Undo2, Users, X, Share2 } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
 import { avisarGrupo, buscarAlimentos, buscarCodigo, ia, reconocerFoto, reconocerTexto } from "../lib/api.js";
 import { itemsDelDictado, partesDelDictado } from "../lib/dictado.js";
 import { itemsDeFoto } from "../lib/reconocer.js";
 import { comprimirImagen } from "../lib/imagen.js";
-import { RecortarFoto } from "../componentes/FotoPerfil.jsx";
+import CamaraHistoria from "../componentes/CamaraHistoria.jsx";
 import { filaDeComida, itemImportado } from "../lib/importar.js";
 import { alimentosUsados, buscarCombos, buscarEnHistorial, claveAlimento, combosDe, haceTanto, vecesPorAlimento } from "../lib/historial.js";
 import { buscarRecetas, recetaComoAlimento } from "../lib/recetasPropias.js";
@@ -94,9 +94,8 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
     return [{ id: "base", nombre: original.descripcion || "Comida", fuente: "manual", kcal: original.calorias, p: original.proteinas, c: original.carbohidratos, g: original.grasas }];
   });
   const [foto, setFoto] = useState(null);
-  // La foto tal como se eligió ({ archivo, blob }): de ahí sale el formato historia, y se puede volver a ella.
-  const [fotoElegida, setFotoElegida] = useState(null);
-  const [encuadrar, setEncuadrar] = useState(null); // { archivo, extra: id de la foto extra, o null si es la principal }
+  // La cámara de la app para la foto en formato historia: { extra: true } si es una foto más de la comida.
+  const [camara, setCamara] = useState(null);
   const [vistaFoto, setVistaFoto] = useState(() => (original ? fotos[original.foto_path] : null));
   // El postre tiene su foto y su nombre, aparte de los de la comida: en el grupo se ve como una foto más, marcada.
   // Si la base todavía no tiene las columnas del postre, se guarda como antes (solo los alimentos).
@@ -415,35 +414,30 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
     if (!archivo) return;
     setError("");
     try {
-      const blob = await comprimirImagen(archivo);
-      setFotoElegida({ archivo, blob });
-      setFoto(blob);
-      setVistaFoto(URL.createObjectURL(blob));
-      if (conIA && !reconociendo && (pedido || (!original && !carga.postre && !items.length))) reconocer(blob, pedido);
+      ponerFoto(await comprimirImagen(archivo), pedido);
     } catch (err) {
       setError(err.message);
     }
   }
 
-  // El encuadre vertical (9:16) reemplaza a la foto que se sube; la elegida queda por si se quiere volver.
-  function usarHistoria(blob) {
-    const vista = URL.createObjectURL(blob);
-    if (encuadrar.extra) {
-      setFotosExtra((prev) => prev.map((x) => {
-        if (x.id !== encuadrar.extra) return x;
-        URL.revokeObjectURL(x.vista);
-        return { ...x, blob, vista };
-      }));
-    } else {
-      setFoto(blob);
-      setVistaFoto(vista);
-    }
-    setEncuadrar(null);
-    vibrar(10);
+  function ponerFoto(blob, pedido = false) {
+    setFoto(blob);
+    setVistaFoto(URL.createObjectURL(blob));
+    if (conIA && !reconociendo && (pedido || (!original && !carga.postre && !items.length))) reconocer(blob, pedido);
   }
-  function usarOriginal() {
-    setFoto(fotoElegida.blob);
-    setVistaFoto(URL.createObjectURL(fotoElegida.blob));
+
+  // La foto sacada con la cámara de la app (vertical, a pantalla completa), o elegida desde ahí en la galería.
+  async function fotoDeCamara(blob, archivo) {
+    const extra = camara?.extra;
+    setCamara(null);
+    try {
+      const lista = archivo ? await comprimirImagen(archivo) : blob;
+      if (extra) setFotosExtra((prev) => [...prev, { id: crypto.randomUUID(), blob: lista, vista: URL.createObjectURL(lista) }].slice(0, MAX_FOTOS_EXTRA));
+      else ponerFoto(lista);
+      vibrar(10);
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   async function elegirFotoPostre(e) {
@@ -467,7 +461,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
       const nuevas = [];
       for (const archivo of archivos) {
         const blob = await comprimirImagen(archivo);
-        nuevas.push({ id: crypto.randomUUID(), archivo, blob, vista: URL.createObjectURL(blob) });
+        nuevas.push({ id: crypto.randomUUID(), blob, vista: URL.createObjectURL(blob) });
       }
       setFotosExtra((prev) => [...prev, ...nuevas].slice(0, MAX_FOTOS_EXTRA));
       vibrar(8);
@@ -928,13 +922,12 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
               <input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Título de la comida" aria-label="Nota de la comida" maxLength={200} />
             </div>
           )}
-          {fotoElegida && foto && !carga.postre && !futura && !planear && (
-            <div className="formato-foto" role="group" aria-label="Formato de la foto">
-              <button type="button" aria-pressed={foto === fotoElegida.blob} onClick={usarOriginal}><ImageIcon size={15} aria-hidden="true" /> Original</button>
-              <button type="button" aria-pressed={foto !== fotoElegida.blob} onClick={() => setEncuadrar({ archivo: fotoElegida.archivo, extra: null })}><RectangleVertical size={15} aria-hidden="true" /> Historia</button>
-            </div>
+          {!carga.postre && !futura && !planear && (
+            <button type="button" className="boton-vertical" onClick={() => setCamara({ extra: false })}>
+              <RectangleVertical size={16} aria-hidden="true" /> {vistaFoto ? "Sacarla de nuevo en vertical" : "Sacar la foto en vertical"}
+            </button>
           )}
-          {encuadrar && <RecortarFoto historia archivo={encuadrar.archivo} onCerrar={() => setEncuadrar(null)} onListo={usarHistoria} />}
+          {camara && <CamaraHistoria onCerrar={() => setCamara(null)} onListo={(blob) => fotoDeCamara(blob)} onGaleria={(archivo) => fotoDeCamara(null, archivo)} />}
           {conPostre && postreGuardable && (
             <div className="foto-y-nota postre-datos">
               <label className={vistaPostre ? "miniatura con-foto" : "miniatura"}>
@@ -948,9 +941,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
             <div className="fotos-extra" role="group" aria-label="Más fotos de esta comida">
               {fotosExtra.map((x) => (
                 <span key={x.id} className="miniatura con-foto chica">
-                  {x.vista && (x.archivo
-                    ? <button type="button" className="miniatura-encuadrar" onClick={() => setEncuadrar({ archivo: x.archivo, extra: x.id })} aria-label="Poner esta foto en formato historia"><img src={x.vista} alt="Otra foto de la comida" /></button>
-                    : <img src={x.vista} alt="Otra foto de la comida" />)}
+                  {x.vista && <img src={x.vista} alt="Otra foto de la comida" />}
                   <button type="button" className="quitar-foto" onClick={() => quitarFotoExtra(x)} aria-label="Quitar esta foto"><X size={13} /></button>
                 </span>
               ))}
@@ -960,6 +951,11 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
                   <Plus size={18} />
                 </label>
               )}
+              {fotosExtra.length < MAX_FOTOS_EXTRA && (
+                <button type="button" className="miniatura chica agregar-foto" onClick={() => setCamara({ extra: true })} aria-label="Sacar otra foto en vertical">
+                  <RectangleVertical size={18} />
+                </button>
+              )}
               {fotosExtra.length === 0 && <small>Sumá más fotos de esta comida</small>}
             </div>
           )}
@@ -967,7 +963,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
             <p className="nota solo-foto"><Camera size={14} /> Se publica solo la foto, sin calorías: queda el registro. Sirve si ya cargás todo con Apple Salud.</p>
           )}
           {conIA && foto && items.length > 0 && !deFoto && !reconociendo && (
-            <button type="button" className="boton-texto reconocer-foto" onClick={() => reconocer(fotoElegida?.blob || foto, true)}>
+            <button type="button" className="boton-texto reconocer-foto" onClick={() => reconocer(foto, true)}>
               <Sparkles size={15} /> Reconocer los alimentos de la foto
             </button>
           )}
