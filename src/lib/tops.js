@@ -57,9 +57,12 @@ export function unirConTabla(cargados, tabla = []) {
 // Lo que se toma o condimenta (un cortado, la leche, el vinagre): no va en los tops de comida.
 const NO_ES_COMIDA = /\b(leche|cafe|cortado|capuchino|lagrima|mate|te|infusion|caldo|agua|vinagre|ralladura|edulcorante)\b/;
 
+// Solos se usan para condimentar (pero "pollo al limón" sí es comida).
+const SOLO_CONDIMENTO = new Set(["limon", "lima", "ajo", "perejil"]);
+
 // Lo que entra en los tops: comida (no bebidas), con calorías y macros que cierran.
 function sirve(a) {
-  if (esBebida(a) || NO_ES_COMIDA.test(normal(a.nombre)) || !(a.kcal >= 10) || a.kcal > 950) return false;
+  if (esBebida(a) || NO_ES_COMIDA.test(normal(a.nombre)) || SOLO_CONDIMENTO.has(normal(a.nombre)) || !(a.kcal >= 10) || a.kcal > 950) return false;
   const deMacros = a.p * 4 + a.c * 4 + a.g * 9;
   return deMacros > 0 && deMacros <= a.kcal * 1.5 + 10;
 }
@@ -81,14 +84,48 @@ export const LISTAS = [
   { id: "porGrasa", grupo: "ratio", titulo: "Más grasa por caloría", bajada: "Menos calorías por cada gramo de grasa", filtro: (a) => a.g >= 5, orden: (a) => a.kcal / a.g, numero: porGramo("g"), unidad: "kcal por g de grasa" },
 ].map((l) => ({ ...l, valor: (a) => `${l.numero(a)} ${l.grupo === "ratio" ? "kcal/g" : "kcal"}` }));
 
-// Cada lista con sus primeros (de menor a mayor; si empatan, por nombre).
+// El mismo alimento cocinado de otra forma cuenta una sola vez en cada top ("Langostinos" y "Langostinos
+// cocidos", la pechuga cruda, cocida o grillada): queda el que mejor sale.
+const FORMAS = /\b(cocid[oa]s?|crud[oa]s?|grillad[oa]s?|hervid[oa]s?|a la plancha|a la parrilla|al horno|al vapor|plancha)\b/g;
+export const mismoAlimento = (nombre) => normal(nombre).replace(FORMAS, " ").replace(/\s+/g, " ").trim();
+const sinRepetir = (lista) => {
+  const vistos = new Set();
+  return lista.filter((a) => {
+    const clave = mismoAlimento(a.nombre);
+    if (vistos.has(clave)) return false;
+    vistos.add(clave);
+    return true;
+  });
+};
+
+// En "Menos calorías" las verduras se llevarían todos los puestos: van juntas en uno ("Ensalada y verduras",
+// con las más livianas de ejemplo) y el resto de los puestos queda para lo demás. Papa, batata y choclo no cuentan.
+const ALMIDON = /\b(papa|papas|papines|batata|choclo|pure|mandioca)\b/;
+export const esVerdura = (a) => {
+  const tipo = tipoDeAlimento(a);
+  return tipo === "hoja" || tipo === "ensalada" || (tipo === "verdura" && !ALMIDON.test(normal(a.nombre)));
+};
+function juntarVerduras(lista) {
+  const verduras = lista.filter(esVerdura);
+  if (verduras.length < 2) return lista;
+  const [mejor] = verduras;
+  const junta = { ...mejor, nombre: "Ensalada y verduras", ejemplos: verduras.slice(0, 4).map((a) => a.nombre) };
+  const juntas = [];
+  for (const a of lista) {
+    if (!esVerdura(a)) juntas.push(a);
+    else if (a === mejor) juntas.push(junta);
+  }
+  return juntas;
+}
+
+// Cada lista con sus primeros (de menor a mayor; si empatan, por nombre), sin repetir el mismo alimento.
 export function armarTops(alimentos = [], cuantos = TOP) {
   const validos = alimentos.filter(sirve);
   return LISTAS.map((l) => ({
     ...l,
-    lista: validos
+    lista: (l.id === "kcal" ? juntarVerduras : (x) => x)(sinRepetir(validos
       .filter(l.filtro)
-      .sort((x, y) => l.orden(x) - l.orden(y) || x.nombre.localeCompare(y.nombre, "es"))
+      .sort((x, y) => l.orden(x) - l.orden(y) || x.nombre.localeCompare(y.nombre, "es"))))
       .slice(0, cuantos),
   }));
 }
@@ -118,7 +155,7 @@ const TIPOS_ALIMENTO = [
   ["banana", /\bbanana/],
   ["frutilla", /\b(cereza|frutilla|frambuesa|arandano|mora)/],
   ["fruta", /\b(manzana|pera|durazno|pelon|ciruela|damasco|anana|kiwi|mango|melon|sandia|fruta|higo|datil|membrillo)/],
-  ["hoja", /\b(lechuga|espinaca|acelga|rucula|repollo|brocoli|kale|verdura|zapallito|pepino|apio|radicheta|chaucha|esparrago)/],
+  ["hoja", /\b(palmito|lechuga|espinaca|acelga|rucula|repollo|brocoli|kale|verdura|zapallito|pepino|apio|radicheta|chaucha|esparrago)/],
   ["verdura", /\b(zanahoria|tomate|remolacha|zapallo|calabaza|papa|papines|batata|choclo|cebolla|morron|champinon|hongo|berenjena|coliflor|pure)/],
   ["pan", /\b(pan|tostada|croissant|bizcocho|grisin|rosca)/],
   ["cereal", /\b(arroz|fideo|pasta|avena|granola|cereal|harina|quinoa|polenta|trigo|ravioles|noquis|lasagna|canelones|sorrentinos)/],

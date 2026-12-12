@@ -1,7 +1,7 @@
 // Los tops de alimentos cada 100 g (src/lib/tops.js).
 import assert from "node:assert/strict";
 import { alimentosTipicos } from "../../src/data/alimentos-ar.js";
-import { alimentosDeComidas, armarTops, macrosCortos, unirConTabla } from "../../src/lib/tops.js";
+import { alimentosDeComidas, armarTops, esVerdura, macrosCortos, mismoAlimento, unirConTabla } from "../../src/lib/tops.js";
 
 const tabla = armarTops(unirConTabla([], alimentosTipicos()));
 for (const t of tabla) console.log(`${t.titulo}: ${t.lista.map((a) => `${a.nombre} (${t.valor(a)})`).join(", ")}`);
@@ -36,4 +36,19 @@ assert.equal(delGrupo.find((t) => t.id === "grasas").lista.length, 0);
 // Lo cargado le gana a la tabla con el mismo nombre.
 const mezcla = unirConTabla([{ nombre: "Manzana", kcal: 40, p: 0, c: 10, g: 0 }], alimentosTipicos());
 assert.equal(mezcla.find((a) => a.nombre === "Manzana").kcal, 40);
+// Sin repetidos: el mismo alimento crudo, cocido o grillado va una sola vez.
+assert.equal(mismoAlimento("Langostinos cocidos"), mismoAlimento("Langostinos"));
+assert.equal(mismoAlimento("Pechuga de pollo grillada"), mismoAlimento("Pechuga de pollo cruda"));
+assert.notEqual(mismoAlimento("Atún al natural"), mismoAlimento("Atún en aceite"));
+for (const t of tabla) {
+  const claves = t.lista.map((a) => mismoAlimento(a.nombre));
+  assert.equal(new Set(claves).size, claves.length, `${t.titulo}: sin repetidos (${t.lista.map((a) => a.nombre).join(", ")})`);
+}
+// En "Menos calorías" las verduras van juntas en un puesto y después lo demás.
+const livianos = armarTops(unirConTabla([], alimentosTipicos())).find((t) => t.id === "kcal").lista;
+console.log("Menos calorías (verduras juntas):", livianos.map((a) => a.nombre + (a.ejemplos ? ` (${a.ejemplos.join(", ")})` : "")).join(" · "));
+assert.equal(livianos[0].nombre, "Ensalada y verduras");
+assert.ok(livianos[0].ejemplos.includes("Lechuga"));
+assert.equal(livianos.filter(esVerdura).length, 1, "una sola vez las verduras");
+assert.equal(livianos.length, 10);
 console.log("tops: pasaron");

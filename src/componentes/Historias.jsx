@@ -333,7 +333,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
                 </span>
               </button>
               {/* Arriba, para no tapar la foto; al tocarlo, el detalle con el ratio desplegado. */}
-              {ratio && <ChipRatio puntaje={ratio.puntaje} onClick={() => { vibrar(6); setDetalle(true); }} />}
+              {ratio && <ChipRatio puntaje={ratio.puntaje} onClick={() => { vibrar(6); setDetalle("ratio"); }} />}
               <button type="button" className="hdia-cerrar" onClick={onCerrar} aria-label="Cerrar historias"><X size={26} /></button>
             </header>
 
@@ -392,7 +392,7 @@ function VisorHistorias({ grupos, inicio, vistas, onVista, onCerrar, onEditar })
       </motion.div>
 
       <AnimatePresence>
-        {detalle && <PanelDetalle comida={comida} puntaje={puntaje} propia={propia} onCerrar={() => setDetalle(false)} />}
+        {detalle && <PanelDetalle comida={comida} puntaje={puntaje} propia={propia} verRatio={detalle === "ratio"} onCerrar={() => setDetalle(false)} />}
         {verPostre && postre && <PanelPostre postre={postre} url={postre.foto ? fotos[postre.foto] : null} sinFotos={sinFotos} tapada={tapada} onCerrar={() => setVerPostre(false)} />}
       </AnimatePresence>
     </motion.div>,
@@ -488,7 +488,7 @@ function llenaLaPantalla(img) {
 }
 
 // El plato abierto: calorías, macros, alimentos y quién lo puntuó.
-function PanelDetalle({ comida, puntaje, propia, onCerrar }) {
+function PanelDetalle({ comida, puntaje, propia, verRatio = false, onCerrar }) {
   const { perfiles, usuario } = useDatos();
   const total = sumarComidas([comida]);
   const desglose = desglosePostre(comida);
@@ -522,7 +522,7 @@ function PanelDetalle({ comida, puntaje, propia, onCerrar }) {
         </header>
         <p className="hdia-panel-kcal"><strong>{Math.round(total.kcal).toLocaleString("es-AR")}</strong> kcal{desglose ? " en total" : ""}</p>
         <BarraMacros total={total} />
-        <RatioComida comida={comida} abierto />
+        <RatioComida comida={comida} abierto={verRatio} />
         {desglose && (
           <ul className="hdia-panel-desglose" aria-label="Comida y postre por separado">
             {[["Comida", desglose.comida, ""], [`Postre${desglose.postre.nombre ? ` · ${desglose.postre.nombre}` : ""}`, desglose.postre, "es-postre"]].map(([nombre, m, clase]) => (

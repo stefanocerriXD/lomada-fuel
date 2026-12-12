@@ -77,6 +77,7 @@ export default function TopsAlimentos() {
                       <span className="tops-tapa-uno" aria-hidden="true">1</span>
                     </span>
                     <span className="tops-tapa-nombre">{primero.nombre}</span>
+                    {primero.ejemplos && <span className="tops-tapa-ejemplos">{primero.ejemplos.slice(0, 3).join(", ")}</span>}
                     <span className="tops-tapa-numero"><b>{t.numero(primero)}</b> {t.unidad}</span>
                   </>
                 ) : (

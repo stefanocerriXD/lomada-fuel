@@ -101,6 +101,7 @@ export default function TopsPresentacion({ tops, inicio = 0, deDonde, onCerrar }
                     <motion.div className="tp-puesto-cara" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + (3 - lugar) * 0.12, type: "spring", stiffness: 260, damping: 22 }}>
                       <ImagenAlimento alimento={a} tam={lugar === 1 ? 80 : 58} />
                       <span className="tp-puesto-nombre">{a.nombre}</span>
+                      {a.ejemplos && <span className="tp-ejemplos">{a.ejemplos.join(", ")}</span>}
                       <span className="tp-puesto-numero"><b>{top.numero(a)}</b> {top.grupo === "ratio" ? "kcal/g" : "kcal"}</span>
                     </motion.div>
                     <motion.div className="tp-escalon" initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ delay: 0.05 + (3 - lugar) * 0.1, duration: 0.35, ease: "easeOut" }}>
@@ -119,7 +120,7 @@ export default function TopsPresentacion({ tops, inicio = 0, deDonde, onCerrar }
                 <motion.li key={a.nombre} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 + n * 0.04 }}>
                   <span className="tp-lugar">{n + 4}</span>
                   <ImagenAlimento alimento={a} tam={30} />
-                  <span className="tp-nombre">{a.nombre}</span>
+                  <span className="tp-nombre">{a.nombre}{a.ejemplos && <small>{a.ejemplos.join(", ")}</small>}</span>
                   <b className="tp-numero">{top.valor(a)}</b>
                 </motion.li>
               ))}

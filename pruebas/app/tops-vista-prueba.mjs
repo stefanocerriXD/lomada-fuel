@@ -74,6 +74,13 @@ await p.screenshot({ path: "capturas/tops-presentacion-ratio.png" });
 // Todo entra en la pantalla de un celu chico (sin tener que bajar).
 const hoja = await pres.locator(".tp-hoja").evaluate((e) => ({ alto: e.scrollHeight, visible: e.clientHeight }));
 console.log("hoja", hoja);
+// "Menos calorías": las verduras juntas en un puesto, y después lo demás.
+await pres.getByRole("button", { name: "Top anterior" }).click();
+for (let i = 0; i < 3; i++) { await pres.getByRole("button", { name: "Top anterior" }).click(); await p.waitForTimeout(250); }
+await p.waitForTimeout(700);
+assert.equal(await pres.locator(".tp-titulo").innerText(), "Menos calorías");
+assert.match(await pres.locator(".tp-p1").innerText(), /Ensalada y verduras[\s\S]*Lechuga/);
+await p.screenshot({ path: "capturas/tops-verduras.png" });
 await p.keyboard.press("Escape");
 await p.waitForTimeout(500);
 assert.equal(await pres.count(), 0, "se cierra");

@@ -40,6 +40,7 @@ function Parte({ nombre, valor, texto }) {
 
 // El ratio de la comida, a la vista debajo de las calorías y los macros: al tocarlo se ve de dónde sale.
 // Con "abierto" (cuando se abre el detalle de la comida) ya viene desplegado.
+// Plegado: el detalle se ve al tocarlo (también al abrir los alimentos). Abierto solo si se pidió el ratio (el chip).
 export function RatioComida({ comida, abierto = false }) {
   const r = ratioDe(comida);
   if (!r) return null;

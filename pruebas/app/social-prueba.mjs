@@ -195,6 +195,10 @@ for (const [etiqueta, viewport, esquema] of [["m", { width: 390, height: 844 }, 
   await p.locator(".visor-foto").waitFor();
   await p.locator(".visor-alimentos > summary").click();
   await p.locator(".visor-alimentos li").first().waitFor();
+  // Al abrir los alimentos, el ratio viene plegado: se despliega al tocarlo.
+  await p.locator(".visor-pie .ratio-comida").waitFor();
+  assert.equal(await p.locator(".visor-pie .ratio-partes").isVisible(), false, "el ratio plegado");
+  await p.locator(".visor-pie .ratio-comida summary").click();
   await p.locator(".visor-pie .ratio-partes").waitFor();
   const pie = await p.locator(".visor-abajo").boundingBox();
   assert.ok(pie.y >= 0 && pie.y + pie.height <= p.viewportSize().height + 1, "el detalle abierto entra en la pantalla");
