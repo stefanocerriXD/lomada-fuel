@@ -51,4 +51,58 @@ assert.equal(livianos[0].nombre, "Ensalada y verduras");
 assert.ok(livianos[0].ejemplos.includes("Lechuga"));
 assert.equal(livianos.filter(esVerdura).length, 1, "una sola vez las verduras");
 assert.equal(livianos.length, 10);
+// Con otro nombre para lo mismo ("Sandías frescas", "Sandía (porción 200 g)"): una sola vez.
+const conSandias = armarTops(unirConTabla([
+  { nombre: "Sandías frescas", kcal: 31, p: 0.6, c: 7.6, g: 0.2 },
+  { nombre: "Sandía (porción 200 g)", kcal: 30, p: 0.6, c: 7.5, g: 0.2 },
+  { nombre: "Sandía en cubos", kcal: 32, p: 0.6, c: 7.6, g: 0.2 },
+], alimentosTipicos()));
+for (const t of conSandias) assert.ok(t.lista.filter((a) => /sand/i.test(a.nombre)).length <= 1, `${t.titulo}: una sola sandía`);
+// Claras, yogur griego y crustáceos, con otros nombres: una sola vez cada uno.
+const conOtrosNombres = armarTops(unirConTabla([
+  { nombre: "Claras de huevo", kcal: 52, p: 11, c: 0.7, g: 0.2 },
+  { nombre: "Huevo, clara cocida", kcal: 50, p: 10.5, c: 0.7, g: 0.2 },
+  { nombre: "Yogurt griego natural", kcal: 75, p: 10, c: 4, g: 2 },
+  { nombre: "Yogur griego descremado", kcal: 59, p: 10, c: 3.6, g: 0.4 },
+  { nombre: "Camarones cocidos", kcal: 99, p: 24, c: 0.2, g: 0.3 },
+  { nombre: "Crustáceos", kcal: 95, p: 20, c: 0, g: 1 },
+  { nombre: "Gambas a la plancha", kcal: 100, p: 22, c: 0, g: 1 },
+  { nombre: "Arándano", kcal: 57, p: 0.7, c: 14.5, g: 0.3 },
+  { nombre: "Arándanos frescos", kcal: 57, p: 0.7, c: 14.5, g: 0.3 },
+  { nombre: "Blueberries", kcal: 57, p: 0.7, c: 14.5, g: 0.3 },
+  { nombre: "Arándanos congelados", kcal: 51, p: 0.4, c: 12, g: 0.6 },
+], alimentosTipicos()));
+for (const t of conOtrosNombres) {
+  const n = (re) => t.lista.filter((a) => re.test(a.nombre)).length;
+  assert.ok(n(/clara/i) <= 1, `${t.titulo}: una sola clara (${t.lista.map((a) => a.nombre)})`);
+  assert.ok(n(/yogu/i) <= 1 || t.id === "kcal", `${t.titulo}: un solo yogur griego (${t.lista.map((a) => a.nombre)})`);
+  assert.ok(n(/arándano|blueberr/i) <= 1, `${t.titulo}: un solo arándano (${t.lista.map((a) => a.nombre)})`);
+  assert.ok(n(/langostino|camar|gamba|crust/i) <= 1, `${t.titulo}: un solo crustáceo (${t.lista.map((a) => a.nombre)})`);
+}
+console.log("Proteínas (con otros nombres):", conOtrosNombres.find((t) => t.id === "proteinas").lista.map((a) => a.nombre).join(" · "));
+// Palta con otros nombres: una sola.
+const paltas = armarTops([
+  { nombre: "Palta", kcal: 160, p: 2, c: 8.5, g: 15 }, { nombre: "Palta hass", kcal: 167, p: 2, c: 8.6, g: 15.4 },
+  { nombre: "Media palta", kcal: 160, p: 2, c: 8.5, g: 15 }, { nombre: "Palta (1/2 unidad)", kcal: 240, p: 3, c: 12, g: 22 },
+]);
+for (const t of paltas) assert.ok(t.lista.length <= 1, `${t.titulo}: una sola palta (${t.lista.map((a) => a.nombre)})`);
+// Atún y uvas con otros nombres: uno solo de cada uno (las pasas de uva son otra cosa).
+const atunUvas = armarTops([
+  { nombre: "Atún al natural", kcal: 116, p: 26, c: 0, g: 1 }, { nombre: "Atún en lata", kcal: 120, p: 26, c: 0, g: 1.5 }, { nombre: "Atun en aceite", kcal: 190, p: 26, c: 0, g: 9 },
+  { nombre: "Uvas", kcal: 69, p: 0.7, c: 18, g: 0.2 }, { nombre: "Uva", kcal: 69, p: 0.7, c: 18, g: 0.2 }, { nombre: "Uvas verdes", kcal: 67, p: 0.6, c: 17, g: 0.3 },
+  { nombre: "Pasas de uva", kcal: 299, p: 3, c: 79, g: 0.5 },
+]);
+for (const t of atunUvas) {
+  assert.ok(t.lista.filter((a) => /at[uú]n/i.test(a.nombre)).length <= 1, `${t.titulo}: un solo atún (${t.lista.map((a) => a.nombre)})`);
+  assert.ok(t.lista.filter((a) => /^uva/i.test(a.nombre)).length <= 1, `${t.titulo}: una sola uva (${t.lista.map((a) => a.nombre)})`);
+}
+assert.ok(atunUvas.find((t) => t.id === "kcal").lista.some((a) => a.nombre === "Pasas de uva"));
+// Lo distinto no se junta.
+const distintos = armarTops([
+  { nombre: "Arroz blanco", kcal: 130, p: 2.7, c: 28, g: 0.3 }, { nombre: "Arroz integral", kcal: 112, p: 2.6, c: 23, g: 0.9 },
+  { nombre: "Pechuga de pollo", kcal: 165, p: 31, c: 0, g: 3.6 }, { nombre: "Pechuga de pavo", kcal: 105, p: 18, c: 2, g: 3 },
+  { nombre: "Huevo", kcal: 155, p: 13, c: 1, g: 11 }, { nombre: "Clara de huevo", kcal: 52, p: 11, c: 0.7, g: 0.2 },
+  { nombre: "Queso cottage", kcal: 98, p: 11, c: 3, g: 4 }, { nombre: "Queso untable light", kcal: 150, p: 10, c: 4, g: 10 },
+]).find((t) => t.id === "kcal").lista.map((a) => a.nombre);
+assert.deepEqual(distintos.sort(), ["Arroz blanco", "Arroz integral", "Clara de huevo", "Huevo", "Pechuga de pavo", "Pechuga de pollo", "Queso cottage", "Queso untable light"]);
 console.log("tops: pasaron");

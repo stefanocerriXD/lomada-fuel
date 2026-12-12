@@ -88,14 +88,50 @@ export const LISTAS = [
 // cocidos", la pechuga cruda, cocida o grillada): queda el que mejor sale.
 const FORMAS = /\b(cocid[oa]s?|crud[oa]s?|grillad[oa]s?|hervid[oa]s?|a la plancha|a la parrilla|al horno|al vapor|plancha)\b/g;
 export const mismoAlimento = (nombre) => normal(nombre).replace(FORMAS, " ").replace(/\s+/g, " ").trim();
+// Las palabras que dicen qué es (sin "de", "con", cantidades ni plurales): "Sandías frescas (100 g)" -> sandia fresca.
+const RELLENO = new Set(["de", "del", "con", "sin", "al", "a", "la", "el", "en", "y", "x", "g", "gr", "porcion", "unidad", "fresca", "fresco", "natural", "congelado", "congelada", "entero", "entera", "lavado", "lavada", "media", "medio", "mitad", "rodaja", "cucharada", "taza", "feta", "puñado", "pote", "vaso"]);
+const palabras = (nombre) => mismoAlimento(nombre)
+  .replace(/\(.*?\)/g, " ")
+  .split(/[^a-z0-9ñ]+/)
+  .filter((w) => w && !/\d/.test(w) && !RELLENO.has(w))
+  .map(singular)
+  .map((w) => SINONIMOS[w] || w);
+// En singular: uvas -> uva, camarones -> camaron, nueces -> nuez (lo corto, como "gas", queda igual).
+function singular(w) {
+  if (w.length <= 3) return w;
+  if (/ces$/.test(w)) return w.replace(/ces$/, "z");
+  if (/[aeiou][nrld]es$/.test(w)) return w.replace(/es$/, "");
+  return w.replace(/s$/, "");
+}
+// Distintas formas de decir lo mismo (ya en singular).
+const SINONIMOS = {
+  yogurt: "yogur", yoghurt: "yogur",
+  camaron: "crustaceo", langostino: "crustaceo", gamba: "crustaceo", crustaceo: "crustaceo",
+  clara: "clara", egg: "huevo", white: "clara",
+  blueberrie: "arandano", blueberry: "arandano",
+};
+// La familia de un alimento: su primera palabra ("Palta hass", "Media palta" y "Palta" son palta). Si la primera
+// es muy general, también la segunda ("pechuga de pollo" y "pechuga de pavo" no son lo mismo).
+const GENERAL = new Set(["pechuga", "queso", "salsa", "jugo", "leche", "pan", "harina", "aceite", "carne", "bife", "filet", "filete", "yogur", "arroz", "fideo", "galletita", "ensalada", "sopa", "pure", "tarta", "empanada", "milanesa", "hamburguesa", "medallon", "pizza", "torta", "helado", "barra", "barrita", "crema", "dulce", "mermelada", "jamon", "lomo", "muslo", "pata", "colita", "tapa", "cerveza", "proteina"]);
+const familia = (ws) => (GENERAL.has(ws[0]) ? ws.slice(0, 2) : ws.slice(0, 1)).join(" ");
+// Es el mismo si dicen lo mismo, si son de la misma familia, o si uno es el otro con algo más ("Clara de huevo" y
+// "Huevo, clara") y tienen calorías parecidas (así "Huevo" y "Clara de huevo" no se juntan).
+function igual(x, y) {
+  if (x.clave === y.clave) return true;
+  if (x.palabras.length && y.palabras.length && familia(x.palabras) === familia(y.palabras)) return true;
+  const [corto, largo] = x.palabras.length <= y.palabras.length ? [x, y] : [y, x];
+  if (!corto.palabras.length || !corto.palabras.every((w) => largo.palabras.includes(w))) return false;
+  const [poco, mucho] = [Math.min(x.kcal, y.kcal), Math.max(x.kcal, y.kcal)];
+  return mucho <= poco * 1.3 + 5;
+}
 const sinRepetir = (lista) => {
-  const vistos = new Set();
-  return lista.filter((a) => {
-    const clave = mismoAlimento(a.nombre);
-    if (vistos.has(clave)) return false;
-    vistos.add(clave);
-    return true;
-  });
+  const quedan = [];
+  for (const a of lista) {
+    const este = { clave: mismoAlimento(a.nombre), palabras: palabras(a.nombre), kcal: a.kcal };
+    if (quedan.some((q) => igual(q.este, este))) continue;
+    quedan.push({ a, este });
+  }
+  return quedan.map((q) => q.a);
 };
 
 // En "Menos calorías" las verduras se llevarían todos los puestos: van juntas en uno ("Ensalada y verduras",
