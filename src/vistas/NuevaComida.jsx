@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BadgeCheck, BookmarkPlus, CalendarClock, ChevronDown, HeartPulse, Camera, ClipboardPaste, ListChecks, LoaderCircle, Martini, Mic, Minus, PenLine, Plus, RectangleVertical, ScanBarcode, Search, Sparkles, Star, Trash2, Undo2, Users, X, Share2 } from "lucide-react";
+import { BadgeCheck, BookmarkPlus, CalendarClock, ChevronDown, HeartPulse, Camera, ClipboardPaste, ListChecks, LoaderCircle, Martini, Mic, Minus, PenLine, Plus, ScanBarcode, Search, Sparkles, Star, Trash2, Undo2, Users, X, Share2 } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
 import { avisarGrupo, buscarAlimentos, buscarCodigo, ia, reconocerFoto, reconocerTexto } from "../lib/api.js";
@@ -408,63 +408,29 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
   }
 
   // Con la foto de un plato nuevo y nada cargado, la IA arranca sola. Desde el botón de la foto, siempre.
-  async function elegirFoto(e, pedido = false) {
-    const archivo = e.target.files[0];
-    e.target.value = "";
-    if (!archivo) return;
-    setError("");
-    try {
-      ponerFoto(await comprimirImagen(archivo), pedido);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
   function ponerFoto(blob, pedido = false) {
     setFoto(blob);
     setVistaFoto(URL.createObjectURL(blob));
     if (conIA && !reconociendo && (pedido || (!original && !carga.postre && !items.length))) reconocer(blob, pedido);
   }
 
-  // La foto sacada con la cámara de la app (vertical, a pantalla completa), o elegida desde ahí en la galería.
-  async function fotoDeCamara(blob, archivo) {
-    const extra = camara?.extra;
+  // Todas las fotos de la comida se sacan con la cámara de la app, en formato historia (vertical, a pantalla
+  // completa), o se eligen desde ahí en la galería. `camara.destino`: la foto, una más ("extra") o la del postre;
+  // `camara.pedido`: la IA reconoce el plato.
+  async function fotoDeCamara(blob, archivos = []) {
+    const { destino = "principal", pedido = false } = camara || {};
     setCamara(null);
+    setError("");
     try {
-      const lista = archivo ? await comprimirImagen(archivo) : blob;
-      if (extra) setFotosExtra((prev) => [...prev, { id: crypto.randomUUID(), blob: lista, vista: URL.createObjectURL(lista) }].slice(0, MAX_FOTOS_EXTRA));
-      else ponerFoto(lista);
+      const listas = blob ? [blob] : await Promise.all(archivos.map((a) => comprimirImagen(a)));
+      if (!listas.length) return;
+      if (destino === "extra") {
+        setFotosExtra((prev) => [...prev, ...listas.map((b) => ({ id: crypto.randomUUID(), blob: b, vista: URL.createObjectURL(b) }))].slice(0, MAX_FOTOS_EXTRA));
+      } else if (destino === "postre") {
+        setFotoPostre(listas[0]);
+        setVistaPostre(URL.createObjectURL(listas[0]));
+      } else ponerFoto(listas[0], pedido);
       vibrar(10);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  async function elegirFotoPostre(e) {
-    const archivo = e.target.files[0];
-    e.target.value = "";
-    if (!archivo) return;
-    try {
-      const blob = await comprimirImagen(archivo);
-      setFotoPostre(blob);
-      setVistaPostre(URL.createObjectURL(blob));
-      vibrar(8);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  async function sumarFotos(e) {
-    const archivos = [...e.target.files].slice(0, MAX_FOTOS_EXTRA - fotosExtra.length);
-    e.target.value = "";
-    try {
-      const nuevas = [];
-      for (const archivo of archivos) {
-        const blob = await comprimirImagen(archivo);
-        nuevas.push({ id: crypto.randomUUID(), blob, vista: URL.createObjectURL(blob) });
-      }
-      setFotosExtra((prev) => [...prev, ...nuevas].slice(0, MAX_FOTOS_EXTRA));
-      vibrar(8);
     } catch (err) {
       setError(err.message);
     }
@@ -783,11 +749,10 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
           {!original && !items.length && !reconociendo && panel !== "codigo" && panel !== "mano" && panel !== "voz" && (
             <div className="acciones-rapidas">
               {conIA && !carga.postre && (
-                <label className="tarjeta accion accion-foto">
-                  <input type="file" accept="image/*" onChange={(e) => elegirFoto(e, true)} aria-label="Foto del plato para reconocer los alimentos" />
+                <button type="button" className="tarjeta accion accion-foto" onClick={() => setCamara({ destino: "principal", pedido: true })} aria-label="Foto del plato para reconocer los alimentos">
                   <Sparkles size={22} />
                   <span><strong>Foto del plato</strong><small>La IA lo reconoce</small></span>
-                </label>
+                </button>
               )}
               <button className={panel === "importar" ? "tarjeta accion activa" : "tarjeta accion"} onClick={() => alternarPanel("importar")} aria-pressed={panel === "importar"}>
                 <ClipboardPaste size={22} />
@@ -914,26 +879,19 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
           {!carga.postre && (
             <div className="foto-y-nota">
               {!futura && !planear && (
-                <label className={vistaFoto ? "miniatura con-foto" : "miniatura"}>
-                  <input type="file" accept="image/*" onChange={elegirFoto} aria-label="Foto de la comida" />
+                <button type="button" className={vistaFoto ? "miniatura con-foto" : "miniatura"} onClick={() => setCamara({ destino: "principal" })} aria-label={vistaFoto ? "Sacar de nuevo la foto de la comida" : "Foto de la comida"}>
                   {vistaFoto ? <img src={vistaFoto} alt="Foto de la comida" /> : <Camera size={24} />}
-                </label>
+                </button>
               )}
               <input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Título de la comida" aria-label="Nota de la comida" maxLength={200} />
             </div>
           )}
-          {!carga.postre && !futura && !planear && (
-            <button type="button" className="boton-vertical" onClick={() => setCamara({ extra: false })}>
-              <RectangleVertical size={16} aria-hidden="true" /> {vistaFoto ? "Sacarla de nuevo en vertical" : "Sacar la foto en vertical"}
-            </button>
-          )}
-          {camara && <CamaraHistoria onCerrar={() => setCamara(null)} onListo={(blob) => fotoDeCamara(blob)} onGaleria={(archivo) => fotoDeCamara(null, archivo)} />}
+          {camara && <CamaraHistoria varias={camara.destino === "extra"} onCerrar={() => setCamara(null)} onListo={(blob) => fotoDeCamara(blob)} onGaleria={(archivos) => fotoDeCamara(null, archivos)} />}
           {conPostre && postreGuardable && (
             <div className="foto-y-nota postre-datos">
-              <label className={vistaPostre ? "miniatura con-foto" : "miniatura"}>
-                <input type="file" accept="image/*" onChange={elegirFotoPostre} aria-label="Foto del postre" />
+              <button type="button" className={vistaPostre ? "miniatura con-foto" : "miniatura"} onClick={() => setCamara({ destino: "postre" })} aria-label="Foto del postre">
                 {vistaPostre ? <img src={vistaPostre} alt="Foto del postre" /> : <span className="miniatura-emoji" aria-hidden="true">🍮</span>}
-              </label>
+              </button>
               <input value={nombrePostre} onChange={(e) => setNombrePostre(e.target.value)} placeholder="Nombre del postre (ej: Flan con dulce de leche)" aria-label="Nombre del postre" maxLength={80} />
             </div>
           )}
@@ -946,14 +904,8 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
                 </span>
               ))}
               {fotosExtra.length < MAX_FOTOS_EXTRA && (
-                <label className="miniatura chica agregar-foto">
-                  <input type="file" accept="image/*" multiple onChange={sumarFotos} aria-label="Sumar otra foto de esta comida" />
+                <button type="button" className="miniatura chica agregar-foto" onClick={() => setCamara({ destino: "extra" })} aria-label="Sumar otra foto de esta comida">
                   <Plus size={18} />
-                </label>
-              )}
-              {fotosExtra.length < MAX_FOTOS_EXTRA && (
-                <button type="button" className="miniatura chica agregar-foto" onClick={() => setCamara({ extra: true })} aria-label="Sacar otra foto en vertical">
-                  <RectangleVertical size={18} />
                 </button>
               )}
               {fotosExtra.length === 0 && <small>Sumá más fotos de esta comida</small>}
