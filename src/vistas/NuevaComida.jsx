@@ -120,6 +120,8 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
   const [comiendo, setComiendo] = useState(false);
   const [comboAbierto, setComboAbierto] = useState(null);
   const [panel, setPanel] = useState(null);
+  // Lo escrito en el buscador que se manda a la IA ("Calcular con IA"): abre el panel de texto y lo carga solo.
+  const [fraseIA, setFraseIA] = useState("");
   const [importado, setImportado] = useState(null);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
   const [faltan, setFaltan] = useState(null);
@@ -234,6 +236,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
 
   function alternarPanel(nombre) {
     setPanel(panel === nombre ? null : nombre);
+    setFraseIA("");
     setImportado(null);
   }
 
@@ -725,6 +728,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
           texto={texto}
           onElegir={agregar}
           propios={historial.todos}
+          onIA={conIA ? (frase) => { setFraseIA(frase); setTexto(""); setPanel("voz"); } : null}
           anteriores={anterioresBuscadas.length > 0 && (
             <div className="comidas-anteriores">
               <h3 className="titulo-lista">Tus comidas anteriores</h3>
@@ -777,16 +781,19 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
           )}
           {panel === "voz" && (
             <PanelVoz
+              key={fraseIA || "vacio"}
+              inicial={fraseIA}
               propios={historial.todos}
               onListo={(nuevos, titulo, sinEncontrar = []) => {
                 setItems((prev) => [...prev, ...nuevos.map((i) => (carga.postre ? { ...i, postre: true } : i))]);
                 setDescripcion((d) => d || titulo || "");
                 setDeFoto({ ids: nuevos.map((i) => i.id), titulo: titulo || "", origen: "voz", sinEncontrar });
                 setPanel(null);
+                setFraseIA("");
                 setError("");
                 vibrar(14);
               }}
-              onBuscar={(frase) => { setPanel(null); setTexto(frase); }}
+              onBuscar={(frase) => { setPanel(null); setFraseIA(""); setTexto(frase); }}
             />
           )}
           {panel === "codigo" && <Escaner onAlimento={agregar} buscar={buscarCodigo} />}
@@ -820,7 +827,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
             <div className="nota-ia">
               <Sparkles size={15} aria-hidden="true" />
               <span>
-                {deFoto.origen === "voz" ? "Lo cargamos con lo que dictaste. Revisá las cantidades." : "Lo reconoció la IA en la foto. Revisá las cantidades."}
+                {deFoto.origen === "voz" ? "Lo armamos con lo que escribiste o dictaste. Revisá las cantidades." : "Lo reconoció la IA en la foto. Revisá las cantidades."}
                 {deFoto.sinEncontrar?.length > 0 && (
                   <> No encontramos: {deFoto.sinEncontrar.map((s, n) => (
                     <button key={s} type="button" className="enlace-buscar" onClick={() => setTexto(s)}>{n ? ", " : ""}{s}</button>
@@ -1045,7 +1052,7 @@ export function FilaItem({ item, onCambiar, onQuitar }) {
     <motion.div className="fila-item" layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
       <div className="fila-datos">
         <strong>{item.nombre}{etiquetaEstado(item) && <EtiquetaEstado texto={etiquetaEstado(item)} />}</strong>
-        <span>{item.medida && !item.por100 ? `${item.medida} · ` : ""}{Math.round(m.kcal)} kcal · P {Math.round(m.p)} · C {Math.round(m.c)} · G {Math.round(m.g)}{item.estimado ? " · estimado" : ""}{item.ia === "sugerencia" ? " · sugerido por la IA" : item.ia === "voz" ? " · dictado" : item.ia ? " · por la foto" : ""}</span>
+        <span>{item.medida && !item.por100 ? `${item.medida} · ` : ""}{Math.round(m.kcal)} kcal · P {Math.round(m.p)} · C {Math.round(m.c)} · G {Math.round(m.g)}{item.estimado ? " · estimado" : ""}{item.ia === "sugerencia" ? " · sugerido por la IA" : item.ia === "voz" ? " · por tu descripción" : item.ia ? " · por la foto" : ""}</span>
       </div>
       <button className="boton-icono chico" onClick={onQuitar} aria-label={`Quitar ${item.nombre}`}><Trash2 size={16} /></button>
       {item.por100 && (
@@ -1158,7 +1165,7 @@ function FilaResultado({ alimento, onElegir, uso }) {
 }
 
 // El orden al buscar: tus recientes, los alimentos solos de la base, tus comidas anteriores, recetas y marcas.
-export function Resultados({ texto, onElegir, propios, anteriores = null }) {
+export function Resultados({ texto, onElegir, propios, anteriores = null, onIA = null }) {
   const { extras, perfiles } = useDatos();
   const recetas = useMemo(
     () => [
@@ -1228,8 +1235,19 @@ export function Resultados({ texto, onElegir, propios, anteriores = null }) {
     };
   }, [conMarcas, limpio]);
 
+  // "Calcular con IA": arriba de todo si parece una frase (cantidades, varias cosas); si no, al final de los resultados.
+  const conIA = Boolean(onIA) && limpio.length >= 3;
+  const esFrase = /\d|,|\s(y|con|mas|más)\s/i.test(limpio) || limpio.split(/\s+/).length >= 4;
+  const botonIA = conIA && (
+    <button type="button" className="calcular-ia" onClick={() => onIA(limpio)}>
+      <Sparkles size={19} aria-hidden="true" />
+      <span><strong>Calcular con IA</strong><small>«{limpio.length > 60 ? `${limpio.slice(0, 60)}…` : limpio}»: la IA arma los alimentos y sus macros</small></span>
+    </button>
+  );
+
   return (
     <div className="buscador">
+      {esFrase && botonIA}
       {tuyos.length > 0 && (
         <>
           <h3 className="titulo-lista">Recientes</h3>
@@ -1281,23 +1299,32 @@ export function Resultados({ texto, onElegir, propios, anteriores = null }) {
 
       {falla && <p className="nota">No pudimos buscar productos. Probá de nuevo.</p>}
       {conMarcas && !buscando && !falla && !marcas.length && locales.length === 0 && limpio.length >= 2 && (
-        <p className="nota">Sin resultados. Probá con otra palabra o cargalo a mano.</p>
+        <p className="nota">{conIA ? "Sin resultados. Probá con otra palabra o calculalo con IA." : "Sin resultados. Probá con otra palabra o cargalo a mano."}</p>
       )}
+      {!esFrase && botonIA}
     </div>
   );
 }
 
 // Dictar la comida: el micrófono del celu pasa la voz a texto (gratis) y la IA lo arma en alimentos.
 // Si el navegador no deja dictar, se escribe (o se usa el micrófono del teclado).
-function PanelVoz({ propios, onListo, onBuscar }) {
+function PanelVoz({ inicial = "", propios, onListo, onBuscar }) {
   const Reconocedor = typeof window !== "undefined" ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
-  const [texto, setTexto] = useState("");
+  const [texto, setTexto] = useState(inicial);
   const [escuchando, setEscuchando] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [aviso, setAviso] = useState("");
   const reconocedor = useRef(null);
   const ultimo = useRef("");
   useEffect(() => () => reconocedor.current?.abort?.(), []);
+  // Vino del buscador ("Calcular con IA"): se carga sola, una vez.
+  const yaCargada = useRef(false);
+  useEffect(() => {
+    if (inicial && !yaCargada.current) {
+      yaCargada.current = true;
+      cargar(inicial);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function cargar(frase = texto) {
     const limpia = frase.trim();

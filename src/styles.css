@@ -2301,6 +2301,12 @@ a.accion { color: var(--sobre-acento-suave); text-decoration: none; }
 
 /* Dictar la comida */
 .panel-voz { display: flex; flex-direction: column; gap: 10px; }
+.calcular-ia { display: flex; align-items: center; gap: 12px; width: 100%; margin: 4px 0 10px; padding: 12px 14px; border: 0; border-radius: 16px; text-align: left; font: inherit; color: var(--sobre-acento-suave); background: var(--acento-suave); cursor: pointer; }
+.calcular-ia span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.calcular-ia svg { color: var(--acento); flex: none; }
+.calcular-ia strong { font-size: 0.98rem; }
+.calcular-ia small { opacity: 0.88; font-size: 0.8rem; overflow-wrap: anywhere; }
+.calcular-ia:active { transform: scale(0.98); }
 .panel-voz textarea { width: 100%; resize: vertical; min-height: 64px; }
 .boton-microfono { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 6px; text-align: left; }
 .boton-microfono > span:last-child { display: flex; flex-direction: column; gap: 2px; }

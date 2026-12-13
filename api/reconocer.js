@@ -15,10 +15,11 @@ const PEDIDO = `Sos nutricionista en Argentina. Mirá la foto y listá por separ
 - Aunque la foto esté oscura, movida, de costado o la comida se vea a medias o envuelta (en un táper, en papel, a medio comer), si hay comida es_comida=true y listá tu mejor estimación: nunca devuelvas la lista vacía si se ve algo de comer.
 - Solo si la foto claramente no es de comida (una captura de pantalla, una persona, un paisaje), es_comida=false y la lista vacía.`;
 
-const PEDIDO_TEXTO = `Sos nutricionista en Argentina. Una persona describió en palabras (dictado por voz) lo que comió.
+const PEDIDO_TEXTO = `Sos nutricionista en Argentina. Una persona escribió o dictó en palabras lo que comió.
 - Listá por separado cada alimento o bebida que nombró, con nombres cortos en español rioplatense ("Empanada de carne", "Coca-Cola Zero", "Ensalada de lechuga y tomate").
 - Respetá las cantidades que dijo ("dos empanadas" = unidades 2; "200 gramos de pollo" = 200 g; "un vaso" = 200 ml). Si no dijo cantidad, una porción típica argentina.
 - "gramos": el total de ese alimento ya cocido. Bebidas en ml como gramos. Valores típicos cada 100 g.
+- Si nombra una marca o producto ("alfajor Guaymallén", "yogur Ser"), usá los valores de ese producto. Si dice cómo lo preparó (frito, al horno, con manteca), tenelo en cuenta.
 - No inventes alimentos que no nombró. Máximo 10.
 - "titulo": cómo llamaría la comida ("Empanadas con ensalada").
 - Si lo que dijo no es comida, es_comida=false y la lista vacía.`;
