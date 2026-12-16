@@ -36,7 +36,7 @@ const EXTRAS = ["fib", "azt", "az", "sat"];
 
 // Fibra, azúcar y saturadas de un alimento (en gramos, para lo que comió), lo que se sepa.
 // Las comidas típicas de la app los tienen aunque se hayan cargado antes de que existieran.
-function extrasDeItem(a) {
+export function extrasDeItem(a) {
   if (!a.por100) return {};
   const f = (Number(a.gramos) || 0) / 100;
   let valores = a.por100;

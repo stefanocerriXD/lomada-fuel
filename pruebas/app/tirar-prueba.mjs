@@ -22,6 +22,8 @@ async function tirar(desde, hasta, pasos = 12, soltar = true) {
   if (soltar) await toque("touchEnd", []);
 }
 await p.goto("http://localhost:5199"); await p.waitForTimeout(1800);
+// Al arrancar se otorga una medalla y eso recarga los datos: se espera a que no haya pedidos nuevos por 2 segundos.
+for (let quieto = 0, ultimo = -1, n = 0; quieto < 4 && n < 40; n++) { const t = await p.evaluate(() => (window.__llamadas || []).length); quieto = t === ultimo ? quieto + 1 : 0; ultimo = t; await p.waitForTimeout(500); }
 const consultas = () => p.evaluate(() => (window.__llamadas || []).filter((l) => l.tabla === "comidas" && !l.op).length);
 // Un cambio que llega sin aviso (no hay tiempo real en la prueba)
 await p.evaluate(() => { const c = window.__db.comidas.find((x) => x.usuario_id === "u2"); c.descripcion = "Cambió sin avisar"; });

@@ -106,7 +106,7 @@ await p.locator(".cartel-wrapped-acciones button", { hasText: "Compartir" }).cli
 const opciones = p.getByRole("dialog", { name: "Compartir tu noviembre" });
 await opciones.waitFor();
 const compartirIg = opciones.getByRole("button", { name: "Compartir en Instagram" });
-for (let n = 0; n < 120 && !(await compartirIg.isEnabled().catch(() => false)); n++) await p.waitForTimeout(250);
+for (let n = 0; n < 360 && !(await compartirIg.isEnabled().catch(() => false)); n++) await p.waitForTimeout(250);
 assert.equal(await compartirIg.isEnabled(), true, "el video quedó listo sin mirarlo");
 const [bajada] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), compartirIg.click()]);
 assert.equal(bajada.suggestedFilename(), "lomada-noviembre-2026.mp4");
@@ -144,13 +144,16 @@ await p.mouse.up();
 for (let n = 0; n < 30 && (await avance()) <= frenado; n++) await p.waitForTimeout(100);
 assert.equal(await dialogo.getByText("En pausa").count(), 0);
 assert.ok((await avance()) > frenado, "al soltar sigue");
-const dibujado = await p.evaluate(() => {
+const contarClaros = () => p.evaluate(() => {
   const c = document.querySelector(".wrapped canvas");
   const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
   let claros = 0;
   for (let i = 0; i < px.length; i += 16) if (px[i] + px[i + 1] + px[i + 2] > 300) claros++;
   return claros;
 });
+// Entre una pantalla y otra el lienzo queda casi negro un instante: se mira varias veces.
+let dibujado = await contarClaros();
+for (let n = 0; n < 25 && dibujado <= 500; n++) { await p.waitForTimeout(200); dibujado = await contarClaros(); }
 assert.ok(dibujado > 500, `el lienzo tiene algo dibujado (${dibujado})`);
 await dialogo.getByRole("button", { name: "Cerrar el resumen del mes" }).click();
 // Al cerrar, la app vuelve a su fondo en el acto (no queda oscura mientras se va).

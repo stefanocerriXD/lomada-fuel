@@ -122,7 +122,7 @@ const pie = await p.locator(".pie-publicar").boundingBox();
 console.log("publicar visible:", pie.y + pie.height <= 844);
 await p.getByLabel("Cargar a mano").click();
 await p.waitForTimeout(250);
-await p.getByLabel("Calorías").fill("100");
+await p.getByLabel("Calorías", { exact: true }).fill("100");
 await p.getByRole("button", { name: "Agregar", exact: true }).click();
 await p.waitForTimeout(300);
 await p.getByRole("button", { name: "Publicar comida" }).click();

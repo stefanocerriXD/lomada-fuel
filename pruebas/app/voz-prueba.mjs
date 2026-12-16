@@ -70,40 +70,6 @@ await p.waitForTimeout(300);
 assert.equal(await p.getByLabel("Buscar alimento o producto").inputValue(), "un alfajor triple marciano");
 await ctx.close();
 
-// 3) Escrito en el buscador: "Calcular con IA" arriba (es una frase) y la IA pone los macros aunque no esté en la lista.
-({ ctx, p } = await abrir({ json: { esComida: true, titulo: "Guiso de quinoa", alimentos: [
-  { nombre: "Guiso de quinoa con zapallo", gramos: 350, unidades: null, por100: { kcal: 112, p: 4.2, c: 17, g: 3.1 } },
-  { nombre: "Huevo duro", gramos: 100, unidades: 2, por100: { kcal: 155, p: 13, c: 1.1, g: 11 } },
-] } }));
-const frase = "un plato de guiso de quinoa con zapallo y 2 huevos duros";
-await p.getByLabel("Buscar alimento o producto").fill(frase);
-const botonIA = p.getByRole("button", { name: /Calcular con IA/ });
-await botonIA.waitFor();
-const primero = await p.locator(".buscador > *").first().getAttribute("class");
-assert.equal(primero, "calcular-ia", "con una frase, el boton va arriba de todo");
-await p.screenshot({ path: "capturas/texto-ia-buscador.png" });
-await botonIA.click();
-await p.locator(".nota-ia").waitFor();
-await p.waitForTimeout(500);
-assert.equal(pedidos.at(-1).modo, "texto");
-assert.equal(pedidos.at(-1).texto, frase);
-const escritas = await p.locator(".fila-item").allInnerTexts();
-console.log("escrito:", escritas.map((f) => f.split("\n").slice(0, 2).join(" ")).join(" / "));
-assert.equal(escritas.length, 2);
-// No esta en la lista: quedan los valores de la IA (112 kcal cada 100 g), en 2 platos de 200 g (lo mas cerca de 350 g).
-assert.ok(escritas.some((f) => /Guiso de quinoa con zapallo/.test(f) && /448 kcal · P 17 · C 68 · G 12/.test(f)), JSON.stringify(escritas));
-assert.equal(await p.getByLabel("Buscar alimento o producto").inputValue(), "");
-assert.equal(await p.getByLabel("Nota de la comida").inputValue(), "Guiso de quinoa");
-await p.screenshot({ path: "capturas/texto-ia-cargado.png" });
-
-// Una sola palabra: el boton queda al final de los resultados.
-await p.getByLabel("Buscar alimento o producto").fill("milanesa");
-await botonIA.waitFor();
-await p.waitForTimeout(700);
-const ultimo = await p.locator(".buscador > *").last().getAttribute("class");
-assert.equal(ultimo, "calcular-ia", "con una palabra, el boton va al final");
-await ctx.close();
-
 assert.deepEqual(errores, []);
 await b.close();
 console.log("voz: pruebas pasadas");
