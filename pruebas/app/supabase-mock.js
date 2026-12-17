@@ -144,7 +144,7 @@ class Consulta {
   constructor(tabla) { Object.assign(this, { tabla, op: "select", filtros: [], orden: null, tope: null, unico: false, fila: null }); }
   select(columnas) { if (this.op === "select") this.columnas = columnas; if (this.op === "select" || this.op === "insert") this.devuelve = true; return this; }
   eq(k, v) { this.filtros.push((f) => f[k] === v); return this; }
-  in(k, v) { this.filtros.push((f) => v.includes(f[k])); return this; }
+  in(k, v) { this.filtros.push((f) => v.includes(f[k])); (this.desde = this.desde || []).push(`in:${k}`); return this; }
   gte(k, v) { this.filtros.push((f) => f[k] >= v); (this.desde = this.desde || []).push(k); return this; }
   order(k, o) { this.orden = [k, o?.ascending]; return this; }
   limit(n) { this.tope = n; return this; }

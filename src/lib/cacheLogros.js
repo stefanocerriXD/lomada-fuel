@@ -18,34 +18,61 @@ function abrir() {
   });
 }
 
-export async function leerLogros(usuarioId) {
+async function leerDato(clave) {
   try {
     const db = await abrir();
     const dato = await new Promise((ok, mal) => {
-      const pedido = db.transaction(ALMACEN, "readonly").objectStore(ALMACEN).get(usuarioId);
+      const pedido = db.transaction(ALMACEN, "readonly").objectStore(ALMACEN).get(clave);
       pedido.onsuccess = () => ok(pedido.result);
       pedido.onerror = () => mal(pedido.error);
     });
     db.close();
-    if (!dato || dato.version !== VERSION || !dato.cursor || !Array.isArray(dato.filas)) return null;
-    return dato;
+    return dato && dato.version === VERSION && Array.isArray(dato.filas) ? dato : null;
   } catch {
     return null;
   }
 }
 
-export async function guardarLogros(usuarioId, filas, cursor) {
+export async function leerLogros(usuarioId) {
+  const dato = await leerDato(usuarioId);
+  return dato?.cursor ? dato : null;
+}
+
+async function guardarDato(clave, dato) {
   try {
     const db = await abrir();
     await new Promise((ok, mal) => {
       const tx = db.transaction(ALMACEN, "readwrite");
-      tx.objectStore(ALMACEN).put({ version: VERSION, filas, cursor }, usuarioId);
+      tx.objectStore(ALMACEN).put({ ...dato, version: VERSION }, clave);
       tx.oncomplete = ok;
       tx.onerror = () => mal(tx.error);
     });
     db.close();
   } catch {
     // Sin lugar o navegación privada: la próxima vez se baja todo.
+  }
+}
+
+export const guardarLogros = (usuarioId, filas, cursor) => guardarDato(usuarioId, { filas, cursor });
+
+// Lo del grupo (comidas de la ventana, estrellas y reacciones) también queda en el celu, una copia por grupo.
+// "completaEn": cuándo se bajó entero por última vez; cada tanto se baja todo de nuevo por las dudas.
+export const leerGrupo = (clave) => leerDato(`grupo:${clave}`);
+export const guardarGrupo = (clave, dato) => guardarDato(`grupo:${clave}`, dato);
+
+// Al cerrar sesión no queda nada del grupo en el teléfono.
+export async function borrarCache() {
+  try {
+    const db = await abrir();
+    await new Promise((ok, mal) => {
+      const tx = db.transaction(ALMACEN, "readwrite");
+      tx.objectStore(ALMACEN).clear();
+      tx.oncomplete = ok;
+      tx.onerror = () => mal(tx.error);
+    });
+    db.close();
+  } catch {
+    // Nada que borrar.
   }
 }
 
