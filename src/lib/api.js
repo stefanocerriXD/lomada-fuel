@@ -71,6 +71,26 @@ export async function reconocerTexto(texto) {
   return leer(resp);
 }
 
+// Pedidos a la IA sin foto: armar un plato con sus ingredientes, corregir una comida, estimar micronutrientes.
+async function pedirTexto(cuerpo) {
+  const resp = await fetch("/api/reconocer", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(await encabezados()) },
+    body: JSON.stringify(cuerpo),
+  });
+  if (resp.status === 503) {
+    ia.apagada = true;
+    const error = new Error("La IA todavía no está activada");
+    error.apagado = true;
+    throw error;
+  }
+  return leer(resp);
+}
+const livianos = (items) => items.map((i) => ({ nombre: i.nombre, gramos: i.gramos }));
+export const armarPlato = (texto, aclaracion = "", actuales = []) => pedirTexto({ modo: "armar", texto, aclaracion, actuales: livianos(actuales) });
+export const corregirComida = (texto, actuales) => pedirTexto({ modo: "corregir", texto, actuales: livianos(actuales) });
+export const estimarMicros = async (nombres) => (await pedirTexto({ modo: "micros", alimentos: nombres })).micros || [];
+
 // "¿Qué puedo comer?" con lo que escribiste: Gemini arma 3 opciones para lo que te falta del día.
 export async function sugerirConIA(datos) {
   const resp = await fetch("/api/sugerir", {

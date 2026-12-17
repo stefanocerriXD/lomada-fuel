@@ -49,8 +49,8 @@ assert.equal(pedidos.at(-1).texto, "dos empanadas de carne y una ensalada de lec
 const filas = await p.locator(".fila-item").allInnerTexts();
 console.log("con IA:", filas.map((f) => f.split("\n").slice(0, 2).join(" ")).join(" / "));
 assert.equal(filas.length, 2);
-assert.ok(filas.every((f) => /dictado/.test(f)));
-assert.match(await p.locator(".nota-ia").innerText(), /Lo cargamos con lo que dictaste/);
+assert.ok(filas.every((f) => /por tu descripción/.test(f)));
+assert.match(await p.locator(".nota-ia").innerText(), /Lo armamos con lo que escribiste o dictaste/);
 assert.equal(await p.getByLabel("Nota de la comida").inputValue(), "Empanadas con ensalada");
 await p.screenshot({ path: "capturas/voz-cargado.png" });
 await ctx.close();

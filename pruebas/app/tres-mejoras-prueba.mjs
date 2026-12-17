@@ -111,7 +111,7 @@ await p.getByRole("radio", { name: /Colaciones/ }).click();
 // Cargo algo como colación (a mano, igual que lo importado) y después digo que es postre.
 await p.getByRole("button", { name: "Cargar a mano" }).click();
 await p.getByLabel("Nombre").fill("Flan con dulce de leche");
-await p.getByLabel("Calorías").fill("320");
+await p.getByLabel("Calorías", { exact: true }).fill("320");
 await p.getByLabel("Proteínas (g)").fill("7");
 await p.getByRole("button", { name: "Agregar", exact: true }).click();
 await p.waitForTimeout(400);

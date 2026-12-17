@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { borrarCache } from "./lib/cacheLogros.js";
 import { borrarFotosGuardadas } from "./lib/fotosGuardadas.js";
 import { EVENTO_IR, irAAjustes } from "./lib/navegar.js";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
@@ -110,7 +111,10 @@ export default function App() {
     });
     const { data } = supabase.auth.onAuthStateChange((evento, nueva) => {
       if (evento === "PASSWORD_RECOVERY") setRecuperando(true);
-      if (evento === "SIGNED_OUT") borrarFotosGuardadas();
+      if (evento === "SIGNED_OUT") {
+        borrarFotosGuardadas();
+        borrarCache();
+      }
       setSesion(nueva);
     });
     return () => data.subscription.unsubscribe();

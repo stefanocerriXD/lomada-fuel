@@ -8,7 +8,8 @@ import { vibrar } from "./Base.jsx";
 // Pesa parecido a una foto común de la app (1280 x 960, ~1,2 millones de puntos).
 const PUNTOS_MAXIMOS = 1_500_000;
 
-export default function CamaraHistoria({ onCerrar, onListo, onGaleria }) {
+// `varias`: desde la galería se pueden elegir varias (para sumar fotos a la comida).
+export default function CamaraHistoria({ onCerrar, onListo, onGaleria, varias = false }) {
   const video = useRef(null);
   const [frente, setFrente] = useState(false);
   const [lista, setLista] = useState(false);
@@ -69,9 +70,9 @@ export default function CamaraHistoria({ onCerrar, onListo, onGaleria }) {
   }
 
   function galeria(e) {
-    const archivo = e.target.files[0];
+    const archivos = [...e.target.files];
     e.target.value = "";
-    if (archivo) onGaleria(archivo);
+    if (archivos.length) onGaleria(archivos);
   }
 
   return createPortal(
@@ -99,7 +100,7 @@ export default function CamaraHistoria({ onCerrar, onListo, onGaleria }) {
         ) : (
           <>
             <label className="camara-boton" aria-label="Elegir de la galería">
-              <input type="file" accept="image/*" onChange={galeria} />
+              <input type="file" accept="image/*" multiple={varias} onChange={galeria} />
               <ImageIcon size={22} aria-hidden="true" />
             </label>
             <button type="button" className="camara-disparo" onClick={sacar} disabled={!lista} aria-label="Sacar la foto" />

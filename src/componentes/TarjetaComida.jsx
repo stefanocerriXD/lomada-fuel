@@ -222,7 +222,7 @@ export default function TarjetaComida({ comida, perfil, foto, propia, indice, on
             <li className="comida-editado"><PenLine size={12} /> ajustado</li>
           )}
         </ul>}
-        {!soloFoto && !esFiesta && <RatioComida comida={comida} abierto={detalle} />}
+        {!soloFoto && !esFiesta && <RatioComida comida={comida} />}
         {!soloFoto && conDetalle && !esFiesta && (
           <>
             <button className="boton-texto ver-alimentos" onClick={() => setDetalle(!detalle)} aria-expanded={detalle}>

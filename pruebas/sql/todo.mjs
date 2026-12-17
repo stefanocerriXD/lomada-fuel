@@ -940,7 +940,8 @@ await db.query("update motivacion set viaje_avisados = '{}' where usuario_id = a
 const vispera = await viaje52("2026-12-25");
 assert.match(de52(vispera, "https://p/0").titulo, /Ma.ana te vas a Floripa/);
 assert.ok(de52(vispera, "https://p/1"));
-assert.equal(de52(vispera, "https://p/2"), undefined, "otro viaje no recibe este");
+// (El 16/12 el viaje de prueba, a 10 dias, cae el mismo 26/12: ese dia le toca su propio aviso.)
+if (en10 !== "2026-12-26") assert.equal(de52(vispera, "https://p/2"), undefined, "otro viaje no recibe este");
 // Sacar el viaje
 await rol(U[2], () => db.query("update motivacion set viaje_destino = null, viaje_fecha = null where usuario_id = $1", [U[2]]));
 assert.equal(de52(await viaje52(await mas(5)), "https://p/2"), undefined);

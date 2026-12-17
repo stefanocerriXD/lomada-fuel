@@ -25,6 +25,10 @@ await p.waitForTimeout(300);
 await p.screenshot({ path: "capturas/ratio-cerrado.png" });
 assert.match(await ratio.locator("summary").innerText(), /Ratio\s*\d+,\d\s*de 10 · (Muy bueno|Bueno|Regular|Bajo)/);
 assert.equal(await ratio.locator(".ratio-partes").isVisible(), false, "plegado de entrada");
+// Al ver los alimentos (los macros), el ratio sigue plegado: hay que tocarlo.
+await tarjeta.getByRole("button", { name: "Ver alimentos" }).click();
+await p.waitForTimeout(300);
+assert.equal(await ratio.locator(".ratio-partes").isVisible(), false, "con los alimentos abiertos, sigue plegado");
 await ratio.locator("summary").click();
 await p.waitForTimeout(300);
 assert.equal(await ratio.locator(".ratio-partes li").count(), 4);

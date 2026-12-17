@@ -1,13 +1,15 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BadgeCheck, BookmarkPlus, CalendarClock, ChevronDown, HeartPulse, Camera, ClipboardPaste, ListChecks, LoaderCircle, Martini, Mic, Minus, PenLine, Plus, RectangleVertical, ScanBarcode, Search, Sparkles, Star, Trash2, Undo2, Users, X, Share2 } from "lucide-react";
+import { BadgeCheck, BookmarkPlus, CalendarClock, ChevronDown, HeartPulse, Camera, ClipboardPaste, ListChecks, LoaderCircle, Martini, Mic, Minus, PenLine, Plus, ScanBarcode, Search, Sparkles, Star, Trash2, Undo2, Users, X, Share2 } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
-import { avisarGrupo, buscarAlimentos, buscarCodigo, ia, reconocerFoto, reconocerTexto } from "../lib/api.js";
+import { avisarGrupo, buscarAlimentos, buscarCodigo, corregirComida, ia, reconocerFoto, reconocerTexto } from "../lib/api.js";
 import { itemsDelDictado, partesDelDictado } from "../lib/dictado.js";
 import { itemsDeFoto } from "../lib/reconocer.js";
 import { comprimirImagen } from "../lib/imagen.js";
 import CamaraHistoria from "../componentes/CamaraHistoria.jsx";
+import ArmarAlimento from "../componentes/ArmarAlimento.jsx";
+import { aplicarCorreccion, corregible } from "../lib/armar.js";
 import { filaDeComida, itemImportado } from "../lib/importar.js";
 import { alimentosUsados, buscarCombos, buscarEnHistorial, claveAlimento, combosDe, haceTanto, vecesPorAlimento } from "../lib/historial.js";
 import { buscarRecetas, recetaComoAlimento } from "../lib/recetasPropias.js";
@@ -120,6 +122,8 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
   const [comiendo, setComiendo] = useState(false);
   const [comboAbierto, setComboAbierto] = useState(null);
   const [panel, setPanel] = useState(null);
+  // Armar un alimento que no está en la base ({ nombre }) o corregir uno ya cargado ({ item }).
+  const [armando, setArmando] = useState(null);
   const [importado, setImportado] = useState(null);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
   const [faltan, setFaltan] = useState(null);
@@ -408,63 +412,29 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
   }
 
   // Con la foto de un plato nuevo y nada cargado, la IA arranca sola. Desde el botón de la foto, siempre.
-  async function elegirFoto(e, pedido = false) {
-    const archivo = e.target.files[0];
-    e.target.value = "";
-    if (!archivo) return;
-    setError("");
-    try {
-      ponerFoto(await comprimirImagen(archivo), pedido);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
   function ponerFoto(blob, pedido = false) {
     setFoto(blob);
     setVistaFoto(URL.createObjectURL(blob));
     if (conIA && !reconociendo && (pedido || (!original && !carga.postre && !items.length))) reconocer(blob, pedido);
   }
 
-  // La foto sacada con la cámara de la app (vertical, a pantalla completa), o elegida desde ahí en la galería.
-  async function fotoDeCamara(blob, archivo) {
-    const extra = camara?.extra;
+  // Todas las fotos de la comida se sacan con la cámara de la app, en formato historia (vertical, a pantalla
+  // completa), o se eligen desde ahí en la galería. `camara.destino`: la foto, una más ("extra") o la del postre;
+  // `camara.pedido`: la IA reconoce el plato.
+  async function fotoDeCamara(blob, archivos = []) {
+    const { destino = "principal", pedido = false } = camara || {};
     setCamara(null);
+    setError("");
     try {
-      const lista = archivo ? await comprimirImagen(archivo) : blob;
-      if (extra) setFotosExtra((prev) => [...prev, { id: crypto.randomUUID(), blob: lista, vista: URL.createObjectURL(lista) }].slice(0, MAX_FOTOS_EXTRA));
-      else ponerFoto(lista);
+      const listas = blob ? [blob] : await Promise.all(archivos.map((a) => comprimirImagen(a)));
+      if (!listas.length) return;
+      if (destino === "extra") {
+        setFotosExtra((prev) => [...prev, ...listas.map((b) => ({ id: crypto.randomUUID(), blob: b, vista: URL.createObjectURL(b) }))].slice(0, MAX_FOTOS_EXTRA));
+      } else if (destino === "postre") {
+        setFotoPostre(listas[0]);
+        setVistaPostre(URL.createObjectURL(listas[0]));
+      } else ponerFoto(listas[0], pedido);
       vibrar(10);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  async function elegirFotoPostre(e) {
-    const archivo = e.target.files[0];
-    e.target.value = "";
-    if (!archivo) return;
-    try {
-      const blob = await comprimirImagen(archivo);
-      setFotoPostre(blob);
-      setVistaPostre(URL.createObjectURL(blob));
-      vibrar(8);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  async function sumarFotos(e) {
-    const archivos = [...e.target.files].slice(0, MAX_FOTOS_EXTRA - fotosExtra.length);
-    e.target.value = "";
-    try {
-      const nuevas = [];
-      for (const archivo of archivos) {
-        const blob = await comprimirImagen(archivo);
-        nuevas.push({ id: crypto.randomUUID(), blob, vista: URL.createObjectURL(blob) });
-      }
-      setFotosExtra((prev) => [...prev, ...nuevas].slice(0, MAX_FOTOS_EXTRA));
-      vibrar(8);
     } catch (err) {
       setError(err.message);
     }
@@ -739,6 +709,21 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
           )}
         </>
       )}
+      {createPortal(
+        <ArmarAlimento
+          pedido={armando}
+          onCerrar={() => setArmando(null)}
+          propios={historial.todos}
+          conIA={conIA}
+          onListo={(alimento) => {
+            if (armando.item) cambiarItem(armando.item.id, alimento);
+            else agregar(alimento);
+            setArmando(null);
+            vibrar(10);
+          }}
+        />,
+        document.body,
+      )}
       <div className="fila-busqueda">
         <div className="buscador-campo">
           <Search size={19} />
@@ -759,6 +744,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
           texto={texto}
           onElegir={agregar}
           propios={historial.todos}
+          onArmar={(nombre) => setArmando({ nombre })}
           anteriores={anterioresBuscadas.length > 0 && (
             <div className="comidas-anteriores">
               <h3 className="titulo-lista">Tus comidas anteriores</h3>
@@ -783,11 +769,10 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
           {!original && !items.length && !reconociendo && panel !== "codigo" && panel !== "mano" && panel !== "voz" && (
             <div className="acciones-rapidas">
               {conIA && !carga.postre && (
-                <label className="tarjeta accion accion-foto">
-                  <input type="file" accept="image/*" onChange={(e) => elegirFoto(e, true)} aria-label="Foto del plato para reconocer los alimentos" />
+                <button type="button" className="tarjeta accion accion-foto" onClick={() => setCamara({ destino: "principal", pedido: true })} aria-label="Foto del plato para reconocer los alimentos">
                   <Sparkles size={22} />
                   <span><strong>Foto del plato</strong><small>La IA lo reconoce</small></span>
-                </label>
+                </button>
               )}
               <button className={panel === "importar" ? "tarjeta accion activa" : "tarjeta accion"} onClick={() => alternarPanel("importar")} aria-pressed={panel === "importar"}>
                 <ClipboardPaste size={22} />
@@ -855,7 +840,7 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
             <div className="nota-ia">
               <Sparkles size={15} aria-hidden="true" />
               <span>
-                {deFoto.origen === "voz" ? "Lo cargamos con lo que dictaste. Revisá las cantidades." : "Lo reconoció la IA en la foto. Revisá las cantidades."}
+                {deFoto.origen === "voz" ? "Lo armamos con lo que escribiste o dictaste. Revisá las cantidades." : "Lo reconoció la IA en la foto. Revisá las cantidades; si algo está mal, corregilo abajo."}
                 {deFoto.sinEncontrar?.length > 0 && (
                   <> No encontramos: {deFoto.sinEncontrar.map((s, n) => (
                     <button key={s} type="button" className="enlace-buscar" onClick={() => setTexto(s)}>{n ? ", " : ""}{s}</button>
@@ -870,11 +855,14 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
             {conPostreAlFinal(items, tipo).map((i, n, lista) => (
               <Fragment key={i.id}>
                 {i.postre && !lista.slice(0, n).some((x) => x.postre) && lista.some((x) => !x.postre) && <p className="separador-postre">Postre</p>}
-                <FilaItem item={i} onCambiar={(nuevo) => cambiarItem(i.id, nuevo)} onQuitar={() => setItems((prev) => prev.filter((x) => x.id !== i.id))} />
+                <FilaItem item={i} onCambiar={(nuevo) => cambiarItem(i.id, nuevo)} onQuitar={() => setItems((prev) => prev.filter((x) => x.id !== i.id))} onCorregir={original?.tipo === "fiesta" ? null : () => setArmando({ item: i })} />
               </Fragment>
             ))}
           </AnimatePresence>
 
+          {conIA && !panel && !reconociendo && original?.tipo !== "fiesta" && items.some(corregible) && (
+            <CorregirConIA items={items} propios={historial.todos} onCorregida={(nuevos) => { setItems(nuevos); vibrar(14); }} />
+          )}
           {items.length > 0 && !panel && (
             <button type="button" className="boton-texto guardar-receta" onClick={() => setRecetaNueva({ nombre: descripcion.trim().slice(0, 80), ingredientes: items.map(sinPostre), porciones: 1 })}>
               <BookmarkPlus size={15} /> Guardar como receta
@@ -914,26 +902,19 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
           {!carga.postre && (
             <div className="foto-y-nota">
               {!futura && !planear && (
-                <label className={vistaFoto ? "miniatura con-foto" : "miniatura"}>
-                  <input type="file" accept="image/*" onChange={elegirFoto} aria-label="Foto de la comida" />
+                <button type="button" className={vistaFoto ? "miniatura con-foto" : "miniatura"} onClick={() => setCamara({ destino: "principal" })} aria-label={vistaFoto ? "Sacar de nuevo la foto de la comida" : "Foto de la comida"}>
                   {vistaFoto ? <img src={vistaFoto} alt="Foto de la comida" /> : <Camera size={24} />}
-                </label>
+                </button>
               )}
               <input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Título de la comida" aria-label="Nota de la comida" maxLength={200} />
             </div>
           )}
-          {!carga.postre && !futura && !planear && (
-            <button type="button" className="boton-vertical" onClick={() => setCamara({ extra: false })}>
-              <RectangleVertical size={16} aria-hidden="true" /> {vistaFoto ? "Sacarla de nuevo en vertical" : "Sacar la foto en vertical"}
-            </button>
-          )}
-          {camara && <CamaraHistoria onCerrar={() => setCamara(null)} onListo={(blob) => fotoDeCamara(blob)} onGaleria={(archivo) => fotoDeCamara(null, archivo)} />}
+          {camara && <CamaraHistoria varias={camara.destino === "extra"} onCerrar={() => setCamara(null)} onListo={(blob) => fotoDeCamara(blob)} onGaleria={(archivos) => fotoDeCamara(null, archivos)} />}
           {conPostre && postreGuardable && (
             <div className="foto-y-nota postre-datos">
-              <label className={vistaPostre ? "miniatura con-foto" : "miniatura"}>
-                <input type="file" accept="image/*" onChange={elegirFotoPostre} aria-label="Foto del postre" />
+              <button type="button" className={vistaPostre ? "miniatura con-foto" : "miniatura"} onClick={() => setCamara({ destino: "postre" })} aria-label="Foto del postre">
                 {vistaPostre ? <img src={vistaPostre} alt="Foto del postre" /> : <span className="miniatura-emoji" aria-hidden="true">🍮</span>}
-              </label>
+              </button>
               <input value={nombrePostre} onChange={(e) => setNombrePostre(e.target.value)} placeholder="Nombre del postre (ej: Flan con dulce de leche)" aria-label="Nombre del postre" maxLength={80} />
             </div>
           )}
@@ -946,14 +927,8 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
                 </span>
               ))}
               {fotosExtra.length < MAX_FOTOS_EXTRA && (
-                <label className="miniatura chica agregar-foto">
-                  <input type="file" accept="image/*" multiple onChange={sumarFotos} aria-label="Sumar otra foto de esta comida" />
+                <button type="button" className="miniatura chica agregar-foto" onClick={() => setCamara({ destino: "extra" })} aria-label="Sumar otra foto de esta comida">
                   <Plus size={18} />
-                </label>
-              )}
-              {fotosExtra.length < MAX_FOTOS_EXTRA && (
-                <button type="button" className="miniatura chica agregar-foto" onClick={() => setCamara({ extra: true })} aria-label="Sacar otra foto en vertical">
-                  <RectangleVertical size={18} />
                 </button>
               )}
               {fotosExtra.length === 0 && <small>Sumá más fotos de esta comida</small>}
@@ -1087,14 +1062,15 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
   );
 }
 
-export function FilaItem({ item, onCambiar, onQuitar }) {
+export function FilaItem({ item, onCambiar, onQuitar, onCorregir = null }) {
   const m = macrosDeItem(item);
   return (
-    <motion.div className="fila-item" layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
+    <motion.div className={onCorregir ? "fila-item con-corregir" : "fila-item"} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
       <div className="fila-datos">
         <strong>{item.nombre}{etiquetaEstado(item) && <EtiquetaEstado texto={etiquetaEstado(item)} />}</strong>
-        <span>{item.medida && !item.por100 ? `${item.medida} · ` : ""}{Math.round(m.kcal)} kcal · P {Math.round(m.p)} · C {Math.round(m.c)} · G {Math.round(m.g)}{item.estimado ? " · estimado" : ""}{item.ia === "sugerencia" ? " · sugerido por la IA" : item.ia === "voz" ? " · dictado" : item.ia ? " · por la foto" : ""}</span>
+        <span>{item.medida && !item.por100 ? `${item.medida} · ` : ""}{Math.round(m.kcal)} kcal · P {Math.round(m.p)} · C {Math.round(m.c)} · G {Math.round(m.g)}{item.estimado ? " · estimado" : ""}{item.ia === "sugerencia" ? " · sugerido por la IA" : item.ia === "voz" ? " · por tu descripción" : item.ia === "armado" ? " · calculado con IA" : item.ia === "correccion" ? " · corregido con IA" : item.ia ? " · por la foto" : ""}</span>
       </div>
+      {onCorregir && <button type="button" className="boton-icono chico corregir" onClick={onCorregir} aria-label={`Corregir ${item.nombre}`}><PenLine size={16} /></button>}
       <button className="boton-icono chico" onClick={onQuitar} aria-label={`Quitar ${item.nombre}`}><Trash2 size={16} /></button>
       {item.por100 && (
         <div className="medida">
@@ -1113,6 +1089,54 @@ export function FilaItem({ item, onCambiar, onQuitar }) {
         </div>
       )}
     </motion.div>
+  );
+}
+
+// La foto salió mal leída: se escribe qué está mal o qué falta y la IA corrige la lista (sin mandar la foto de nuevo).
+function CorregirConIA({ items, propios, onCorregida }) {
+  const [abierto, setAbierto] = useState(false);
+  const [texto, setTexto] = useState("");
+  const [corrigiendo, setCorrigiendo] = useState(false);
+  const [error, setError] = useState("");
+  const [antes, setAntes] = useState(null);
+
+  async function corregir(e) {
+    e.preventDefault();
+    const pedido = texto.trim();
+    if (pedido.length < 3 || corrigiendo) return;
+    setCorrigiendo(true);
+    setError("");
+    try {
+      const r = await corregirComida(pedido, items.filter(corregible));
+      if (!r.esComida || !r.alimentos.length) return setError("No entendimos la corrección. Escribila de otra forma o usá el lápiz del alimento.");
+      setAntes(items);
+      onCorregida(aplicarCorreccion(items, r.alimentos, propios));
+      setTexto("");
+      setAbierto(false);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCorrigiendo(false);
+    }
+  }
+
+  if (!abierto) {
+    return (
+      <div className="corregir-ia-cerrado">
+        <button type="button" className="boton-texto" onClick={() => setAbierto(true)}><Sparkles size={15} /> ¿Algo está mal o falta?</button>
+        {antes && <button type="button" className="boton-texto" onClick={() => { onCorregida(antes); setAntes(null); }}><Undo2 size={14} /> Deshacer corrección</button>}
+      </div>
+    );
+  }
+  return (
+    <form className="tarjeta-interna corregir-ia" onSubmit={corregir}>
+      <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={2} maxLength={400} autoFocus placeholder="Ej: no es pollo, es atún. Faltan las arvejas. El arroz eran 100 g." aria-label="Qué está mal o falta" />
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="corregir-ia-botones">
+        <button type="button" className="boton boton-secundario" onClick={() => setAbierto(false)} disabled={corrigiendo}>Cancelar</button>
+        <button className="boton" disabled={corrigiendo || texto.trim().length < 3}>{corrigiendo ? "Corrigiendo…" : "Corregir con IA"}</button>
+      </div>
+    </form>
   );
 }
 
@@ -1206,7 +1230,7 @@ function FilaResultado({ alimento, onElegir, uso }) {
 }
 
 // El orden al buscar: tus recientes, los alimentos solos de la base, tus comidas anteriores, recetas y marcas.
-export function Resultados({ texto, onElegir, propios, anteriores = null }) {
+export function Resultados({ texto, onElegir, propios, anteriores = null, onArmar = null }) {
   const { extras, perfiles } = useDatos();
   const recetas = useMemo(
     () => [
@@ -1276,8 +1300,18 @@ export function Resultados({ texto, onElegir, propios, anteriores = null }) {
     };
   }, [conMarcas, limpio]);
 
+  // Lo que no está en la base se arma acá: arriba si ya es un plato con varias palabras, si no al final.
+  const largo = limpio.split(/\s+/).length >= 3;
+  const armar = onArmar && limpio.length >= 3 && (
+    <button type="button" className="calcular-ia" onClick={() => onArmar(limpio.slice(0, 80))}>
+      <Sparkles size={19} aria-hidden="true" />
+      <span><strong>Armar «{limpio.length > 40 ? `${limpio.slice(0, 40)}…` : limpio}»</strong><small>¿No está? Calculalo con IA o sumá sus ingredientes</small></span>
+    </button>
+  );
+
   return (
     <div className="buscador">
+      {largo && armar}
       {tuyos.length > 0 && (
         <>
           <h3 className="titulo-lista">Recientes</h3>
@@ -1329,8 +1363,9 @@ export function Resultados({ texto, onElegir, propios, anteriores = null }) {
 
       {falla && <p className="nota">No pudimos buscar productos. Probá de nuevo.</p>}
       {conMarcas && !buscando && !falla && !marcas.length && locales.length === 0 && limpio.length >= 2 && (
-        <p className="nota">Sin resultados. Probá con otra palabra o cargalo a mano.</p>
+        <p className="nota">{onArmar ? "Sin resultados. Probá con otra palabra o armalo con el botón." : "Sin resultados. Probá con otra palabra o cargalo a mano."}</p>
       )}
+      {!largo && armar}
     </div>
   );
 }

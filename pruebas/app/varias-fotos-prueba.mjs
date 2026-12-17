@@ -15,11 +15,13 @@ await p.locator(".boton-subir").click();
 await p.getByRole("heading", { name: "Subir comida" }).waitFor();
 await p.waitForTimeout(400);
 await p.getByRole("radio", { name: /Merienda/ }).click();
-await p.getByLabel("Foto de la comida").setInputFiles("archivos/foto-original.jpg");
+await p.getByLabel("Foto de la comida", { exact: true }).click();
+await p.getByLabel("Elegir de la galería").setInputFiles("archivos/foto-original.jpg");
 await p.waitForTimeout(900);
 assert.match(await p.locator(".solo-foto").innerText(), /Se publica solo la foto/);
 // 2) Más fotos de la misma comida.
-await p.getByLabel("Sumar otra foto de esta comida").setInputFiles(["archivos/foto-original.jpg", "archivos/etiqueta.png"]);
+await p.getByLabel("Sumar otra foto de esta comida", { exact: true }).click();
+await p.getByLabel("Elegir de la galería").setInputFiles(["archivos/foto-original.jpg", "archivos/etiqueta.png"]);
 await p.waitForTimeout(800);
 assert.equal(await p.locator(".fotos-extra .miniatura.con-foto").count(), 2);
 await p.getByLabel("Nota de la comida").fill("Merienda en el club");

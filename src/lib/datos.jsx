@@ -1,4 +1,4 @@
-import { cursorDe, guardarLogros, leerLogros } from "./cacheLogros.js";
+import { cursorDe, guardarGrupo, guardarLogros, leerGrupo, leerLogros } from "./cacheLogros.js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { esPlatoCinco, puntajesPorComida } from "./estrellas.js";
 import { reaccion } from "./sonidos.js";
@@ -44,6 +44,30 @@ async function traerTodo(armar) {
     if (data.length < PAGINA || filas.length >= HISTORIAL_MAXIMO) return filas;
   }
 }
+
+// Estrellas y reacciones: son miles y casi no cambian. Quedan en el celu y al abrir se bajan solo las de los últimos
+// días (que reemplazan a las guardadas de esos días, así se ven las sacadas). Una vez por día se bajan todas.
+const DIA_MS = 24 * 60 * 60 * 1000;
+const DIAS_RECIENTES = 3;
+async function traerConCopia(clave, armar, completa) {
+  const guardada = completa ? null : await leerGrupo(clave);
+  const ahora = Date.now();
+  if (guardada && ahora - guardada.completaEn < DIA_MS && ahora >= guardada.completaEn) {
+    const corte = ahora - DIAS_RECIENTES * DIA_MS;
+    const recientes = await traerTodo(() => armar().gte("creado_en", new Date(corte).toISOString()));
+    const filas = [...guardada.filas.filter((f) => new Date(f.creado_en).getTime() < corte), ...recientes];
+    guardarGrupo(clave, { filas, completaEn: guardada.completaEn });
+    return filas;
+  }
+  const filas = await traerTodo(armar);
+  // Sin fecha no se sabe cuáles son recientes: no se guarda.
+  if (filas.every((f) => f.creado_en)) guardarGrupo(clave, { filas, completaEn: ahora });
+  return filas;
+}
+
+// Las comidas del grupo se bajan enteras cada tres días; en el medio, solo lo que cambió.
+const COMIDAS_COMPLETAS_MS = 3 * DIA_MS;
+const MAXIMO_FALTANTES = 60;
 
 const valorDe = (consulta, clave) => (consulta.error ? null : consulta.data?.find((a) => a.clave === clave)?.valor || null);
 
@@ -120,8 +144,24 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     const max = filas.reduce((m, c) => (c.actualizado_en && c.actualizado_en > m ? c.actualizado_en : m), "");
     if (max && (!cursorComidas.current || max > cursorComidas.current)) cursorComidas.current = max;
   };
-  const cargarComidas = useCallback(async ({ completa = false } = {}) => {
+  const claveCopia = `${usuario.id}:${grupo.id || "lomada"}`;
+  const completaEn = useRef(0);
+  const ocultas = useRef(new Set()); // Las que la base entrega pero no se muestran: no se piden de nuevo.
+  const guardarCopiaComidas = () => {
+    if (cursorComidas.current) guardarGrupo(`comidas:${claveCopia}`, { filas: comidasRef.current, cursor: cursorComidas.current, completaEn: completaEn.current });
+  };
+  const cargarComidas = useCallback(async ({ completa = false, alAbrir = false } = {}) => {
     const desde = haceDias(VENTANA_DIAS);
+    // Al abrir la app se parte de lo que quedó guardado en el celu.
+    if (alAbrir && !cursorComidas.current) {
+      const copia = await leerGrupo(`comidas:${claveCopia}`);
+      const edad = Date.now() - (copia?.completaEn || 0);
+      if (copia?.cursor && edad >= 0 && edad < COMIDAS_COMPLETAS_MS) {
+        comidasRef.current = copia.filas;
+        cursorComidas.current = copia.cursor;
+        completaEn.current = copia.completaEn;
+      }
+    }
     // Las planeadas de los demás no se ven hasta que las comen (SQL 062).
     const visible = (c) => !c.planeada || c.usuario_id === usuario.id;
     if (!completa && cursorComidas.current) {
@@ -134,12 +174,25 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       if (!ids.error && !cambios.error) {
         const siguen = new Set(ids.data.map((c) => c.id));
         const porId = new Map(comidasRef.current.filter((c) => siguen.has(c.id)).map((c) => [c.id, c]));
-        cambios.data.forEach((c) => (visible(c) ? porId.set(c.id, c) : porId.delete(c.id)));
+        const sumar = (c) => {
+          if (visible(c)) porId.set(c.id, c);
+          else {
+            porId.delete(c.id);
+            ocultas.current.add(c.id);
+          }
+        };
+        cambios.data.forEach(sumar);
+        // Las que están en la base y acá no, aunque no hayan cambiado (por ejemplo, las de alguien que recién entró al grupo).
+        const faltan = ids.data.map((c) => c.id).filter((id) => !porId.has(id) && !ocultas.current.has(id));
+        const otras = faltan.length && faltan.length <= MAXIMO_FALTANTES ? await supabase.from("comidas").select("*").in("id", faltan) : { data: [] };
+        if (otras.error || faltan.length > MAXIMO_FALTANTES) return cargarComidas({ completa: true });
+        otras.data.forEach(sumar);
         const lista = [...porId.values()].sort((a, b) => (a.creado_en < b.creado_en ? 1 : -1));
         comidasRef.current = lista;
         setComidas(lista);
         avanzarCursor(cambios.data);
-        firmarFotos(cambios.data.filter(visible)).catch(() => {});
+        guardarCopiaComidas();
+        firmarFotos(alAbrir ? lista : [...cambios.data, ...otras.data].filter(visible)).catch(() => {});
         return lista;
       }
       // Si falla (o falta el SQL 077), se baja todo como antes.
@@ -157,10 +210,12 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     // Sin la columna (falta el SQL 077) no hay cursor y se sigue bajando todo.
     cursorComidas.current = null;
     avanzarCursor(data);
+    completaEn.current = Date.now();
+    guardarCopiaComidas();
     // Las fotos se preparan atrás: no frenan la entrada a la app.
     firmarFotos(visibles).catch(() => {});
     return visibles;
-  }, [firmarFotos, usuario.id]);
+  }, [firmarFotos, usuario.id, claveCopia]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Una comida que llega por el canal (de la base, o directo de quien la publica) entra al instante, sin volver a
   // bajar todas: se firma su foto y se suma (o se actualiza) en la lista. Las planeadas de otros no se ven.
@@ -270,15 +325,15 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
   const [reaccionesMensajes, setReaccionesMensajes] = useState([]);
   const [lecturas, setLecturas] = useState([]);
   const [lecturasListas, setLecturasListas] = useState(false);
-  const cargarSocial = useCallback(async () => {
+  const cargarSocial = useCallback(async ({ completa = false } = {}) => {
     const [r, l] = await Promise.all([
-      traerTodo(() => supabase.from("reacciones_mensajes").select("*").order("mensaje_id").order("usuario_id").order("emoji")).then((data) => ({ data }), (error) => ({ error })),
+      traerConCopia(`reacciones_mensajes:${claveCopia}`, () => supabase.from("reacciones_mensajes").select("*").order("mensaje_id").order("usuario_id").order("emoji"), completa).then((data) => ({ data }), (error) => ({ error })),
       supabase.from("lecturas").select("*"),
     ]);
     if (!r.error) setReaccionesMensajes(r.data);
     if (!l.error) setLecturas(l.data);
     setLecturasListas(true);
-  }, []);
+  }, [claveCopia]);
 
   // Mensajes de los demás después de lo último que leíste. Quien nunca abrió el chat arranca en cero.
   const miLectura = lecturas.find((l) => l.usuario_id === usuario.id)?.hasta;
@@ -420,10 +475,10 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     setPesos(historial.data || []);
   }, [usuario.id]);
 
-  const cargarReacciones = useCallback(async () => {
-    const { data, error } = await traerTodo(() => supabase.from("reacciones").select("*").order("comida_id").order("usuario_id").order("emoji")).then((data) => ({ data }), (error) => ({ error }));
+  const cargarReacciones = useCallback(async ({ completa = false } = {}) => {
+    const { data, error } = await traerConCopia(`reacciones:${claveCopia}`, () => supabase.from("reacciones").select("*").order("comida_id").order("usuario_id").order("emoji"), completa).then((data) => ({ data }), (error) => ({ error }));
     if (!error) setReacciones(data);
-  }, []);
+  }, [claveCopia]);
 
   const cargarBloqueos = useCallback(async () => {
     const { data, error } = await supabase.from("bloqueos").select("bloqueado_id");
@@ -440,17 +495,17 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
     setBloqueados((prev) => (prev || []).filter((x) => x !== id));
   }, [usuario.id]);
 
-  const cargarPuntajes = useCallback(async () => {
+  const cargarPuntajes = useCallback(async ({ completa = false } = {}) => {
     // Los del desempate son pocos: solo los de las últimas semanas.
     const desde = new Date(Date.now() - 21 * 86400000).toISOString();
     const [estrellas, votos] = await Promise.all([
       // Todas, de a mil: con un solo pedido llegaban solo mil y las estrellas nuevas desaparecían al recargar.
-      traerTodo(() => supabase.from("puntajes_comida").select("comida_id, usuario_id, estrellas, creado_en").order("comida_id").order("usuario_id")).then((data) => ({ data }), (error) => ({ error })),
+      traerConCopia(`puntajes:${claveCopia}`, () => supabase.from("puntajes_comida").select("comida_id, usuario_id, estrellas, creado_en").order("comida_id").order("usuario_id"), completa).then((data) => ({ data }), (error) => ({ error })),
       supabase.from("desempate_plato").select("comida_id, usuario_id, creado_en").gte("creado_en", desde).limit(2000),
     ]);
     setPuntajes(estrellas.error ? null : estrellas.data);
     setDesempates(votos.error ? null : votos.data);
-  }, []);
+  }, [claveCopia]);
 
   // Elegir un finalista del desempate: se saca lo que habías elegido entre los otros (un voto por persona).
   const elegirDesempate = useCallback(
@@ -618,7 +673,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
         const [{ error }, perfilesCargados] = await Promise.all([
           supabase.from("perfiles").upsert({ id: usuario.id, nombre }, { onConflict: "id", ignoreDuplicates: true }),
           cargarPerfiles().then((mapa) => Boolean(mapa?.[usuario.id]), () => false),
-          cargarComidas({ completa: true }),
+          cargarComidas({ alAbrir: true }),
         ]);
         if (error) throw error;
         // Si recién se creó el perfil (primera vez), se vuelven a traer los perfiles para que esté el propio.
@@ -636,10 +691,10 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
 
   // Trae lo que pudo haber pasado mientras no se escuchaba.
   const ultimoRefresco = useRef(0);
-  const refrescar = useCallback(async (forzar = false) => {
+  const refrescar = useCallback(async (forzar = false, completa = false) => {
     if (!forzar && Date.now() - ultimoRefresco.current < 2000) return;
     ultimoRefresco.current = Date.now();
-    await Promise.allSettled([cargarPerfiles(), cargarComidas(), cargarMensajes(), cargarReacciones(), cargarPuntajes(), cargarExtras(), cargarSocial(), cargarInvitaciones()]);
+    await Promise.allSettled([cargarPerfiles(), cargarComidas({ completa }), cargarMensajes(), cargarReacciones({ completa }), cargarPuntajes({ completa }), cargarExtras(), cargarSocial({ completa }), cargarInvitaciones()]);
   }, [cargarPerfiles, cargarComidas, cargarMensajes, cargarReacciones, cargarPuntajes, cargarExtras, cargarSocial, cargarInvitaciones]);
 
   // Lo que cambia seguido (comidas, mensajes, reacciones, invitaciones, vistos): para volver rápido sin bajar todo.
@@ -651,9 +706,9 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
 
   // Deslizar hacia abajo: trae todo de nuevo, también los logros y lo de cada pantalla.
   const actualizarTodo = useCallback(async () => {
-    await Promise.allSettled([refrescar(true), cargarLogros({ completa: true }), cargarComidas({ completa: true })]);
+    await Promise.allSettled([refrescar(true, true), cargarLogros({ completa: true })]);
     window.dispatchEvent(new Event("lomada:registros"));
-  }, [refrescar, cargarLogros, cargarComidas]);
+  }, [refrescar, cargarLogros]);
 
   const canalRef = useRef(null);
   // Cuánto estuvo la app en segundo plano antes de reconectar (para saber cuánto bajar).
@@ -683,7 +738,14 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       else if (nueva?.id) ponerComida(nueva);
       if (!nueva?.id && !vieja?.id) enTanda("comidas", () => cargarComidas());
     });
-    canal = tabla(canal, "reacciones", () => enTanda("reacciones", cargarReacciones));
+    // Reacciones, agua, medallas y vistos llegan con la fila que cambió: se aplica esa sola. Antes, cada vaso de agua
+    // o cada "leído" de cualquiera hacía bajar listas enteras en todos los celus abiertos.
+    canal = tabla(canal, "reacciones", ({ eventType, new: nueva, old: vieja }) => {
+      const fila = eventType === "DELETE" ? vieja : nueva;
+      if (!fila?.comida_id || !fila?.usuario_id || !fila?.emoji) return enTanda("reacciones", cargarReacciones);
+      const es = (r) => r.comida_id === fila.comida_id && r.usuario_id === fila.usuario_id && r.emoji === fila.emoji;
+      setReacciones((prev) => (eventType === "DELETE" ? prev.filter((r) => !es(r)) : prev.some(es) ? prev : [...prev, fila]));
+    });
     // Las estrellas llegan de a una (no se vuelve a bajar toda la lista por cada estrella: menos tráfico).
     canal = tabla(canal, "puntajes_comida", ({ eventType, new: nueva, old: vieja }) => {
       const fila = eventType === "DELETE" ? vieja : nueva;
@@ -694,8 +756,30 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       });
     });
     canal = tabla(canal, "perfiles", () => enTanda("perfiles", cargarPerfiles));
-    for (const nombre of ["medallas", "desafios", "agua", "multas", "bocha_evo", "ajustes_grupo"]) canal = tabla(canal, nombre, () => enTanda("extras", cargarExtras));
-    for (const nombre of ["reacciones_mensajes", "lecturas"]) canal = tabla(canal, nombre, () => enTanda("social", cargarSocial));
+    canal = tabla(canal, "agua", ({ eventType, new: nueva, old: vieja }) => {
+      const fila = eventType === "DELETE" ? vieja : nueva;
+      if (!fila?.usuario_id || !fila?.fecha) return enTanda("extras", cargarExtras);
+      const aplicar = async () => setExtras((prev) => {
+        const sin = (prev.agua || []).filter((a) => !(a.usuario_id === fila.usuario_id && a.fecha === fila.fecha));
+        return { ...prev, agua: eventType === "DELETE" || fila.fecha < haceDias(VENTANA_DIAS) ? sin : [...sin, fila] };
+      });
+      // La propia ya se ve al tocar: el eco espera, para que sumar varios vasos seguidos no salte para atrás.
+      enTanda(`agua:${fila.usuario_id}:${fila.fecha}`, aplicar, fila.usuario_id === usuario.id ? 1500 : 0);
+    });
+    canal = tabla(canal, "medallas", ({ eventType, new: nueva }) => {
+      if (eventType !== "INSERT" || !nueva?.usuario_id || !nueva?.codigo) return enTanda("extras", cargarExtras);
+      setExtras((prev) => ((prev.medallas || []).some((m) => m.usuario_id === nueva.usuario_id && m.codigo === nueva.codigo) ? prev : { ...prev, medallas: [...(prev.medallas || []), nueva] }));
+    });
+    for (const nombre of ["desafios", "multas", "bocha_evo", "ajustes_grupo"]) canal = tabla(canal, nombre, () => enTanda("extras", cargarExtras));
+    canal = tabla(canal, "reacciones_mensajes", ({ eventType, new: nueva, old: vieja }) => {
+      const fila = eventType === "DELETE" ? vieja : nueva;
+      if (!fila?.mensaje_id || !fila?.usuario_id || !fila?.emoji) return enTanda("social", cargarSocial);
+      ponerReaccion({ ...fila, activa: eventType !== "DELETE" });
+    });
+    canal = tabla(canal, "lecturas", ({ eventType, new: nueva }) => {
+      if (eventType === "DELETE" || !nueva?.usuario_id || !nueva?.hasta) return enTanda("social", cargarSocial);
+      ponerLectura(nueva);
+    });
     canal = tabla(canal, "invitaciones_comida", () => enTanda("invitaciones", cargarInvitaciones));
     canal = tabla(canal, "mensajes", ({ eventType, new: nuevo }) => {
       if (eventType !== "INSERT") return enTanda("mensajes", cargarMensajes);

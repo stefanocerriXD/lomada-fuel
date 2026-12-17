@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, Fragment } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, Fragment } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Activity, BarChart3, CakeSlice, CalendarClock, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ClipboardPaste, Copy, Flame, Images, Martini, Moon, Pencil, Plus, Share2, Trash2, UserRound, X, Zap } from "lucide-react";
+import { Activity, BarChart3, CakeSlice, CalendarClock, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ClipboardPaste, Copy, FileText, Flame, Images, Martini, Moon, Pencil, Plus, Share2, Trash2, UserRound, X, Zap } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
 import { diaCorto, fechaLocal, nombreDia, saludo, ultimosDias } from "../lib/fechas.js";
@@ -20,6 +20,7 @@ import IconoComida from "../componentes/IconoComida.jsx";
 import TiraDias from "../componentes/TiraDias.jsx";
 import CartelMejoras from "../componentes/CartelMejoras.jsx";
 import Recomendador from "../componentes/Recomendador.jsx";
+import TopsAlimentos from "../componentes/TopsAlimentos.jsx";
 import Visor from "../componentes/Visor.jsx";
 import HistoriasComidas from "../componentes/Historias.jsx";
 import DesempatePlato from "../componentes/DesempatePlato.jsx";
@@ -27,6 +28,8 @@ import EstrellasSemana from "../componentes/EstrellasSemana.jsx";
 import CompartirInstagram, { fiestaParaInstagram } from "../componentes/CompartirInstagram.jsx";
 import { createPortal } from "react-dom";
 import { borrado, clink, copiado } from "../lib/sonidos.js";
+
+const ExportarComidas = lazy(() => import("../componentes/ExportarComidas.jsx"));
 
 export default function Resumen({ onCargar, onImportar, onEditarCuerpo, onFiesta, onDia, avisar }) {
   const [modo, setModo] = useState("dia");
@@ -58,6 +61,7 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
   const [, setVasoRapido] = useState(0);
   const [compartirDia, setCompartirDia] = useState(false);
   const [compartirNoche, setCompartirNoche] = useState(null);
+  const [exportar, setExportar] = useState(null); // null: todavía no se abrió (no se baja su código)
 
   const delDia = useMemo(() => comidas.filter((c) => c.fecha === fecha), [comidas, fecha]);
   const fotosHoy = fotosDelDia(comidas, usuario.id, hoy);
@@ -258,6 +262,10 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
             <span><strong>Compartir {fecha === hoy ? "mi día" : "ese día"}</strong><small>Historia o post con tus fotos</small></span>
           </motion.button>
         )}
+        <motion.button className="tarjeta accion" whileTap={{ scale: 0.97 }} onClick={() => { vibrar(8); setExportar(true); }}>
+          <FileText size={22} />
+          <span><strong>Exportar comidas</strong><small>Para tu nutricionista o ChatGPT</small></span>
+        </motion.button>
         {fecha === hoy && !nocheDeFiesta && !vasosNoche.length && !invitacionFiesta && (
           <button className="enlace-fiesta enlace-fiesta-pie" onClick={onFiesta}>
             <Martini size={16} /> Modo fiesta
@@ -279,7 +287,14 @@ function ResumenDia({ onCargar, onImportar, onFiesta, onDia, avisar }) {
         </section>
       )}
 
+      {/* Y al final, los tops de alimentos cada 100 g. */}
+      <TopsAlimentos />
+
       {compartirNoche && <CompartirInstagram abierta onCerrar={() => setCompartirNoche(null)} fiesta={compartirNoche} />}
+      {exportar !== null && createPortal(
+        <Suspense fallback={null}><ExportarComidas abierta={exportar} fecha={fecha} onCerrar={() => setExportar(false)} avisar={avisar} /></Suspense>,
+        document.body,
+      )}
       {compartirDia && <CompartirInstagram abierta onCerrar={() => setCompartirDia(false)} dia={diaParaCompartir} />}
 
     </>

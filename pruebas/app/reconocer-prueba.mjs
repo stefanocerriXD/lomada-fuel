@@ -41,7 +41,8 @@ let { ctx, p, pedidos } = await abrir(plato);
 const tarjeta = p.locator(".accion-foto");
 assert.match(await tarjeta.innerText(), /Foto del plato/);
 await p.screenshot({ path: "capturas/ia-tarjeta.png" });
-await tarjeta.locator("input").setInputFiles(FOTO);
+await tarjeta.click();
+await p.getByLabel("Elegir de la galería").setInputFiles(FOTO);
 await p.locator(".reconociendo").waitFor();
 await p.screenshot({ path: "capturas/ia-mirando.png" });
 await p.locator(".nota-ia").waitFor();
@@ -71,7 +72,8 @@ await ctx.close();
 
 // 2) Sin la clave de Gemini: no molesta y la tarjeta desaparece.
 ({ ctx, p, pedidos } = await abrir({ status: 503, json: { error: "no" } }));
-await p.getByLabel("Foto de la comida").setInputFiles(FOTO);
+await p.getByLabel("Foto de la comida", { exact: true }).click();
+await p.getByLabel("Elegir de la galería").setInputFiles(FOTO);
 await p.waitForTimeout(1200);
 assert.equal(pedidos.length, 1, "arranca sola al elegir la foto con nada cargado");
 assert.equal(await p.locator(".error").count(), 0, "sin clave, en automático no muestra error");
@@ -80,12 +82,14 @@ await ctx.close();
 
 // 3) No es comida y cupo terminado.
 ({ ctx, p, pedidos } = await abrir({ json: { esComida: false, titulo: "", alimentos: [] } }));
-await p.locator(".accion-foto input").setInputFiles(FOTO);
+await p.locator(".accion-foto").click();
+await p.getByLabel("Elegir de la galería").setInputFiles(FOTO);
 await p.locator(".error").waitFor();
 assert.match(await p.locator(".error").innerText(), /No vimos comida/);
 await ctx.close();
 ({ ctx, p, pedidos } = await abrir({ status: 429, json: { error: "Se terminó el cupo gratis de hoy para reconocer fotos. Cargalo a mano o probá mañana." } }));
-await p.locator(".accion-foto input").setInputFiles(FOTO);
+await p.locator(".accion-foto").click();
+await p.getByLabel("Elegir de la galería").setInputFiles(FOTO);
 await p.locator(".error").waitFor();
 assert.match(await p.locator(".error").innerText(), /cupo gratis/);
 await ctx.close();

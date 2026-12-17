@@ -434,6 +434,9 @@ const BASE = FILAS.map(([nombre, kcal, p, c, g, medidas, otros = "", estado]) =>
 
 const POR_NOMBRE = new Map(BASE.map((a) => [normalizar(a.nombre), a]));
 
+// Toda la tabla (para los tops cada 100 g).
+export const alimentosTipicos = () => BASE;
+
 // Las medidas propias de un alimento de la lista, buscado por su nombre exacto.
 export const medidasDe = (nombre) => POR_NOMBRE.get(normalizar(nombre))?.medidas;
 // Crudo o cocido, para lo que se cargó de la lista antes de que guardara el estado.

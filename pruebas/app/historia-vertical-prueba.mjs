@@ -19,7 +19,7 @@ const medir = (sel) => p.locator(sel).evaluate(async (i) => { await i.decode(); 
 const forma = ([w, h]) => w / h;
 
 // Sacar la foto: la cámara ocupa toda la pantalla.
-await p.getByRole("button", { name: "Sacar la foto en vertical" }).click();
+await p.getByRole("button", { name: "Foto de la comida", exact: true }).click();
 const camara = p.getByRole("dialog", { name: "Sacar la foto en formato historia" });
 await camara.waitFor();
 const vista = await camara.locator("video").boundingBox();
@@ -43,7 +43,7 @@ assert.ok(principal[0] * principal[1] <= 1_500_000, `no pesa más que una foto c
 assert.equal(await p.evaluate(() => document.querySelector("video")), null);
 
 // Una foto más de la comida, también en vertical.
-await p.getByRole("button", { name: "Sacar otra foto en vertical" }).click();
+await p.getByRole("button", { name: "Sumar otra foto de esta comida" }).click();
 await camara.waitFor();
 await p.waitForFunction(() => !document.querySelector(".camara-disparo").disabled, null, { timeout: 8000 });
 await disparo.click();
@@ -51,7 +51,7 @@ await camara.getByRole("button", { name: "Usar foto" }).click();
 await camara.waitFor({ state: "detached" });
 assert.ok(Math.abs(forma(await medir('img[alt="Otra foto de la comida"]')) - 390 / 844) < 0.01);
 // Desde la cámara también se puede elegir de la galería (la foto va entera, sin recortar).
-await p.getByRole("button", { name: "Sacarla de nuevo en vertical" }).click();
+await p.getByRole("button", { name: "Sacar de nuevo la foto de la comida" }).click();
 await camara.waitFor();
 await camara.getByLabel("Elegir de la galería").setInputFiles("archivos/foto-original.jpg");
 await camara.waitFor({ state: "detached" });
@@ -95,7 +95,7 @@ p2.on("pageerror", (e) => errores.push(e.message));
 await p2.goto("http://localhost:5199");
 await p2.waitForTimeout(1200);
 await p2.locator(".boton-subir").click();
-await p2.getByRole("button", { name: "Sacar la foto en vertical" }).click();
+await p2.getByRole("button", { name: "Foto de la comida", exact: true }).click();
 assert.match(await p2.getByRole("alert").innerText(), /permiso/);
 await p2.getByLabel("Elegir de la galería").setInputFiles("archivos/foto-original.jpg");
 await p2.locator('img[alt="Foto de la comida"]').waitFor();
