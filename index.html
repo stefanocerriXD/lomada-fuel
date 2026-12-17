@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#F2F6EF" />
     <link rel="icon" type="image/svg+xml" href="/icono.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- La conexión con Supabase se abre mientras baja la app: la primera consulta no espera el saludo. -->
+    <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
     <link rel="apple-touch-icon" href="/disco-180.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

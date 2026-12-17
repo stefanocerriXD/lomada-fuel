@@ -156,7 +156,8 @@ class Consulta {
   update(fila) { this.op = "update"; this.fila = fila; return this; }
   delete() { this.op = "delete"; return this; }
   then(ok, mal) {
-    const demora = this.op === "insert" && this.tabla === "mensajes" ? window.__demoraInsert || 0 : 0;
+    // __redLenta: cada consulta tarda eso (como con poca señal).
+    const demora = (this.op === "insert" && this.tabla === "mensajes" ? window.__demoraInsert || 0 : 0) + (window.__redLenta || 0);
     return new Promise((listo) => setTimeout(listo, demora)).then(() => this.correr()).then(ok, mal);
   }
   correr() {

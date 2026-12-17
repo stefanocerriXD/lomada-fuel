@@ -88,9 +88,21 @@ function seMueveDeCostado(elemento) {
 const FRASES_COMIDA = ["¡Comida subida!", "Arriba. Quedó publicada", "Anotado. Sin juzgar", "Publicada. Que tiemble el grupo", "Listo, gordito"];
 const frase = () => FRASES_COMIDA[Math.floor(Math.random() * FRASES_COMIDA.length)];
 
+// La sesión guardada por Supabase en el celu: con ella la app arranca sin esperar a la red (renovar el permiso
+// puede tardar). Si resulta vencida, Supabase avisa la salida y se vuelve al login.
+function sesionGuardada() {
+  try {
+    const clave = Object.keys(localStorage).find((k) => /^sb-.+-auth-token$/.test(k));
+    const guardada = clave ? JSON.parse(localStorage.getItem(clave)) : null;
+    return guardada?.user?.id && guardada.refresh_token ? guardada : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
-  const [sesion, setSesion] = useState(null);
-  const [cargando, setCargando] = useState(true);
+  const [sesion, setSesion] = useState(sesionGuardada);
+  const [cargando, setCargando] = useState(() => !sesionGuardada());
   const [recuperando, setRecuperando] = useState(false);
 
   // Los sonidos se destraban con el primer toque (el navegador no deja sonar antes).
@@ -114,6 +126,7 @@ export default function App() {
       if (evento === "SIGNED_OUT") {
         borrarFotosGuardadas();
         borrarCache();
+        borrarGrupoGuardado();
       }
       setSesion(nueva);
     });
@@ -145,9 +158,39 @@ const LOMADA = "00000000-0000-4000-8000-00000000a001";
 // Cada uno puede estar en varios grupos y mira uno a la vez.
 const aGrupo = (g) => ({ id: g.id, nombre: g.nombre, conBocha: g.con_bocha });
 
+// El grupo que se miraba la última vez queda en el celu: al abrir, la app entra directo y lo confirma atrás.
+const GRUPO_GUARDADO = "lomada-grupo-guardado";
+function grupoGuardado(usuarioId) {
+  try {
+    const g = JSON.parse(localStorage.getItem(GRUPO_GUARDADO) || "null");
+    return g?.usuarioId === usuarioId && g.grupo?.id ? g : null;
+  } catch {
+    return null;
+  }
+}
+function borrarGrupoGuardado() {
+  try {
+    localStorage.removeItem(GRUPO_GUARDADO);
+  } catch {
+    // Nada.
+  }
+}
+const mismoGrupo = (a, b) => a && b && a.id === b.id && a.nombre === b.nombre && a.conBocha === b.conBocha;
+
 function ConGrupo({ usuario, children }) {
-  const [grupo, setGrupo] = useState(undefined);
-  const [misGrupos, setMisGrupos] = useState([]);
+  const [grupo, setGrupoCrudo] = useState(() => grupoGuardado(usuario.id)?.grupo);
+  const [misGrupos, setMisGruposCrudo] = useState(() => grupoGuardado(usuario.id)?.misGrupos || []);
+  // Si al confirmar resulta el mismo grupo, se deja el mismo objeto: así no se recarga nada.
+  const setGrupo = useCallback((g) => setGrupoCrudo((antes) => (mismoGrupo(antes, g) ? antes : g)), []);
+  const setMisGrupos = useCallback((lista) => setMisGruposCrudo((antes) => (JSON.stringify(antes) === JSON.stringify(lista) ? antes : lista)), []);
+  useEffect(() => {
+    try {
+      if (grupo?.id) localStorage.setItem(GRUPO_GUARDADO, JSON.stringify({ usuarioId: usuario.id, grupo, misGrupos }));
+      else if (grupo === null) borrarGrupoGuardado();
+    } catch {
+      // Sin lugar: la próxima vez se espera a la red.
+    }
+  }, [grupo, misGrupos, usuario.id]);
   const cargar = useCallback(async () => {
     // Tu grupo y la lista de grupos, al mismo tiempo (antes uno después del otro).
     const [{ data, error }, { data: lista }] = await Promise.all([
@@ -163,7 +206,7 @@ function ConGrupo({ usuario, children }) {
       return setGrupo(null);
     }
     setGrupo(grupos.find((g) => g.id === data.grupo_id) || { id: data.grupo_id, nombre: "", conBocha: data.grupo_id === LOMADA });
-  }, [usuario.id]);
+  }, [usuario.id, setGrupo, setMisGrupos]);
   useEffect(() => {
     cargar();
   }, [cargar]);
