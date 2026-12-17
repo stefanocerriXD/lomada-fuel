@@ -385,7 +385,9 @@ export const supabase = {
       return { data: { usuarios: 23, usuarios_nuevos_7: 4, activos_7: 14, activos_30: 19, grupos: 4, comidas: 1840, comidas_7: 62, fotos_7: 41, mensajes_7: 318, kcal_dia: 2140, por_dia, por_hora: [0,0,0,0,0,0,1,4,9,6,3,5,14,18,9,4,3,6,8,12,16,11,5,2], top_alimentos: [{ nombre: "Huevo", veces: 34 }, { nombre: "Pollo", veces: 29 }, { nombre: "Banana", veces: 21 }, { nombre: "Arroz", veces: 18 }, { nombre: "Yogur", veces: 12 }], mas_activos: [{ nombre: "Juan", comidas: 19 }, { nombre: "Nahuel", comidas: 15 }], grupos_lista: [{ nombre: "Lomada", miembros: 9, con_bocha: true, creado_en: "2026-01-01" }, { nombre: "Los Pibes", miembros: 5, con_bocha: false, creado_en: "2026-11-16" }], vasos_30: 57, registros_7: { creatina: 22, gym: 15 } }, error: null };
     }
     if (nombre === "admin_usuarios") return { data: db.perfiles.map((pf, i) => ({ id: pf.id, nombre: pf.nombre, usuario: pf.usuario || pf.nombre.toLowerCase(), color: pf.color, creado_en: "2026-10-0" + (i + 1) + "T12:00:00Z", grupos: ["Lomada"], comidas: 40 - i * 7, comidas_7_dias: 8 - i, fotos: 20, ultima_comida: new Date().toLocaleDateString("en-CA") })), error: null };
-    if (nombre === "uso_de_la_app") return { data: { fotos_bytes: 780 * 1048576, fotos_cantidad: 3412, fotos_bytes_30_dias: 95 * 1048576, fotos_limite: 1073741824, base_bytes: 42 * 1048576, base_limite: 524288000, ia_sin_cupo: "2026-11-10" }, error: null };
+    if (nombre === "uso_de_la_app") return { data: { fotos_bytes: 780 * 1048576, fotos_cantidad: 3412, fotos_bytes_30_dias: 95 * 1048576, fotos_limite: 1073741824, base_bytes: 42 * 1048576, base_limite: 524288000, ia_sin_cupo: "2026-11-10", ...(window.__usoAchicadas || {}) }, error: null };
+    if (nombre === "mis_fotos_para_achicar") return window.__paraAchicar ? { data: window.__paraAchicar.splice(0), error: null } : { data: null, error: { message: "Could not find the function", code: "PGRST202" } };
+    if (nombre === "anotar_foto_achicada") { (window.__achicadas = window.__achicadas || []).push(p); return { data: null, error: null }; }
     if (nombre === "crear_token_salud") { db.tokens_salud.push({ usuario_id: "u1" }); return { data: "a".repeat(48), error: null }; }
     if (nombre === "revisar_registro") return { data: p.p_codigo && p.p_codigo !== "grupo" ? "codigo" : p.p_usuario === "ocupado" ? "usuario_ocupado" : "ok", error: null };
     if (nombre === "usar_comodin") {
@@ -419,8 +421,13 @@ export const supabase = {
   storage: {
     from: () => ({
       createSignedUrls: async (rutas) => (window.__firmas = (window.__firmas || 0) + 1, { data: rutas.map((path) => ({ path, signedUrl: fotos[path] || foto("#556", "#99a", "📷") })) }),
+      download: async (ruta) => {
+        (window.__bajadas = window.__bajadas || []).push(ruta);
+        const r = await fetch(fotos[ruta] || foto("#556", "#99a", "📷"));
+        return { data: await r.blob(), error: null };
+      },
       upload: async (ruta, archivo, op) => {
-        (window.__subidas = window.__subidas || []).push({ ruta, tipo: archivo?.type, peso: archivo?.size, contentType: op?.contentType });
+        (window.__subidas = window.__subidas || []).push({ ruta, tipo: archivo?.type, peso: archivo?.size, contentType: op?.contentType, upsert: Boolean(op?.upsert) });
         // Lo subido se puede ver después (la foto de perfil recién puesta).
         if (archivo instanceof Blob && ruta.includes("/perfil/")) fotos[ruta] = URL.createObjectURL(archivo);
         return { error: null };

@@ -211,6 +211,12 @@ function Principal({ recuperando, onRecuperado }) {
   useEffect(() => {
     if (estado.listo || estado.error) quitarSplash();
   }, [estado.listo, estado.error]);
+  // Con la app ya cargada y un rato después, se achican tus fotos de más de 30 días (una vez por día).
+  useEffect(() => {
+    if (!estado.listo) return;
+    const t = setTimeout(() => import("./lib/achicarFotos.js").then((m) => m.achicarFotosViejas(usuario.id)).catch(() => {}), 20000);
+    return () => clearTimeout(t);
+  }, [estado.listo, usuario.id]);
   // Puntito en Ajustes cuando hay actualizaciones que no viste.
   const [novedad, setNovedad] = useState(hayNovedades);
   useEffect(() => {
