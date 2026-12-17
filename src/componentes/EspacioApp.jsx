@@ -19,10 +19,15 @@ export default function EspacioApp() {
   if (error) return <section className="tarjeta ajuste"><p className="nota">{error}</p></section>;
   if (!uso) return null;
 
-  // A este ritmo (lo que se subió en los últimos 30 días), ¿en cuánto se llena?
+  // A este ritmo (lo que se subió en los últimos 30 días), ¿en cuánto se llena? Las de más de 30 días se achican
+  // solas (SQL 081): si ya hay achicadas, lo que entra cada mes termina ocupando esa proporción.
   const libre = uso.fotos_limite - uso.fotos_bytes;
-  const porMes = uso.fotos_bytes_30_dias;
+  const antes = Number(uso.achicadas_antes) || 0;
+  const despues = Number(uso.achicadas_despues) || 0;
+  const proporcion = antes > 0 ? Math.min(1, despues / antes) : 1;
+  const porMes = uso.fotos_bytes_30_dias * proporcion;
   const meses = porMes > 0 ? libre / porMes : null;
+  const liberado = antes - despues;
 
   return (
     <section className="tarjeta ajuste espacio-app">
@@ -31,8 +36,16 @@ export default function EspacioApp() {
       <Medidor titulo="Base de datos" usado={uso.base_bytes} limite={uso.base_limite} />
       <p className="nota">
         {meses === null ? "Todavía no hay fotos nuevas este mes." : meses > 24 ? "A este ritmo, las fotos tienen lugar para más de 2 años." : `A este ritmo, las fotos se llenan en ${meses < 1 ? "menos de un mes" : `unos ${Math.round(meses)} ${Math.round(meses) === 1 ? "mes" : "meses"}`}.`}
-        {" "}Te llega un aviso al pasar el 70, el 85 y el 95 %.
+        {" "}Te llega un aviso al pasar el 50, el 70, el 85 y el 95 %.
       </p>
+      {uso.achicadas_cantidad !== undefined && (
+        <p className="nota">
+          <strong>Fotos de más de 30 días:</strong>{" "}
+          {uso.achicadas_cantidad > 0
+            ? `${Number(uso.achicadas_cantidad).toLocaleString("es-AR")} achicadas, se liberaron ${mb(liberado)}.`
+            : "se achican solas desde el celu de cada uno; todavía no hay ninguna."}
+        </p>
+      )}
       <p className="nota">
         <strong>IA (Gemini gratis):</strong> {uso.ia_sin_cupo ? `la última vez que se quedó sin cupo fue el ${new Date(`${uso.ia_sin_cupo}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long" })}.` : "nunca se quedó sin cupo."} Si pasa, te llega un aviso ese día.
       </p>

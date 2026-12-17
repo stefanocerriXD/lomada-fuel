@@ -940,8 +940,8 @@ await db.query("update motivacion set viaje_avisados = '{}' where usuario_id = a
 const vispera = await viaje52("2026-12-25");
 assert.match(de52(vispera, "https://p/0").titulo, /Ma.ana te vas a Floripa/);
 assert.ok(de52(vispera, "https://p/1"));
-// (El 16/12 el viaje de prueba, a 10 dias, cae el mismo 26/12: ese dia le toca su propio aviso.)
-if (en10 !== "2026-12-26") assert.equal(de52(vispera, "https://p/2"), undefined, "otro viaje no recibe este");
+// El viaje de prueba arranca a 10 dias de hoy: segun la fecha, ese 25/12 le toca su propio aviso (de Mendoza), nunca el de Floripa.
+assert.ok(!/Floripa/.test(de52(vispera, "https://p/2")?.titulo || ""), "otro viaje no recibe este");
 // Sacar el viaje
 await rol(U[2], () => db.query("update motivacion set viaje_destino = null, viaje_fecha = null where usuario_id = $1", [U[2]]));
 assert.equal(de52(await viaje52(await mas(5)), "https://p/2"), undefined);
@@ -1951,4 +1951,55 @@ console.log("backup: pruebas pasadas");
   await db.query("delete from comidas where id = any($1)", [[x1, x2, y, z]]);
   await db.query("delete from grupos where id = $1", [g]);
   console.log("080: pruebas pasadas");
+}
+
+// ===== 081: achicar fotos viejas =====
+{
+  const s081 = fs.readFileSync(raiz + "081_achicar_fotos_viejas.sql", "utf8");
+  assert.ok(/^[\x01-\x7f]*$/.test(s081), "081 en ASCII");
+  console.log((await db.exec(s081)).at(-1).rows[0].resultado);
+  await db.exec(s081);
+  await db.exec("grant update on storage.objects to authenticated");
+  const [A, B] = [U[0], U[1]];
+  const foto = (nombre, size, dias, tipo = "image/jpeg") => db.query("insert into storage.objects (bucket_id, name, metadata, created_at) values ('fotos', $1, $2, now() - make_interval(days => $3))", [nombre, { size, mimetype: tipo }, dias]);
+  await foto(`${A}/vieja.jpg`, 400000, 40);
+  await foto(`${A}/mas-vieja.jpg`, 300000, 50);
+  await foto(`${A}/nueva.jpg`, 400000, 5);
+  await foto(`${A}/chica.jpg`, 90000, 40);
+  await foto(`${A}/caca.png`, 400000, 40, "image/png");
+  await foto(`${B}/de-otro.jpg`, 400000, 40);
+  const mias = await rol(A, () => filas("select * from public.mis_fotos_para_achicar(20)"));
+  assert.deepEqual(mias.map((r) => r.ruta), [`${A}/mas-vieja.jpg`, `${A}/vieja.jpg`], "solo JPG propias, de mas de 30 dias y pesadas, las mas viejas primero");
+  assert.equal(Number(mias[0].peso), 300000);
+  await db.exec("set role anon");
+  await assert.rejects(db.query("select * from public.mis_fotos_para_achicar(20)").finally(() => db.exec("reset role")), /permission denied/);
+  // Anotar: solo las propias, y no se repiten
+  await rol(A, () => db.query("select public.anotar_foto_achicada($1, 400000, 150000)", [`${A}/vieja.jpg`]));
+  await rol(A, () => db.query("select public.anotar_foto_achicada($1, 300000, 300000)", [`${A}/mas-vieja.jpg`]));
+  await rol(A, () => db.query("select public.anotar_foto_achicada($1, 400000, 1)", [`${A}/vieja.jpg`]));
+  await assert.rejects(rol(A, () => db.query("select public.anotar_foto_achicada($1, 1, 1)", [`${B}/de-otro.jpg`])), /no_es_tuya/);
+  assert.equal((await rol(A, () => filas("select * from public.mis_fotos_para_achicar(20)"))).length, 0, "las revisadas no vuelven");
+  assert.equal((await rol(B, () => filas("select * from public.mis_fotos_para_achicar(20)"))).length, 1);
+  await assert.rejects(rol(A, () => db.query("select * from fotos_achicadas")), /permission denied/);
+  // Pisar: la propia si, la de otro no
+  const pisar = (u, nombre) => rol(u, () => db.query("update storage.objects set metadata = metadata || '{\"size\": 150000}'::jsonb where name = $1", [nombre]));
+  assert.equal((await pisar(A, `${A}/vieja.jpg`)).affectedRows, 1);
+  assert.equal((await pisar(A, `${B}/de-otro.jpg`)).affectedRows, 0, "no pisa fotos de otros");
+  // El panel muestra lo liberado
+  const uso = (await rol(A, () => uno("select public.uso_de_la_app() u"))).u;
+  assert.equal(uso.achicadas_cantidad, 1);
+  assert.equal(Number(uso.achicadas_antes) - Number(uso.achicadas_despues), 250000);
+  // Aviso al 50%
+  await db.query("delete from uso_avisos where clave = 'fotos'");
+  await db.query("insert into storage.objects (bucket_id, name, metadata) values ('fotos', 'u/mitad.jpg', $1)", [{ size: Math.round(1073741824 * 0.52) }]);
+  const a50 = (await uno("select public.destinos_uso('secreta', 'uso') a")).a;
+  assert.match(a50.titulo, /las fotos al 5[0-9]%/);
+  assert.match(a50.cuerpo, /se achican solas/);
+  assert.equal((await uno("select public.destinos_uso('secreta', 'uso') a")).a, null, "no repite");
+  await db.query("update storage.objects set metadata = $1 where name = 'u/mitad.jpg'", [{ size: Math.round(1073741824 * 0.72) }]);
+  assert.match((await uno("select public.destinos_uso('secreta', 'uso') a")).a.cuerpo, /conviene ir reduciendo/);
+  await db.query("delete from storage.objects where name = 'u/mitad.jpg' or name like $1 or name like $2", [`${A}/%`, `${B}/%`]);
+  await db.query("delete from uso_avisos where clave = 'fotos'");
+  await db.query("delete from fotos_achicadas");
+  console.log("081: pruebas pasadas");
 }
