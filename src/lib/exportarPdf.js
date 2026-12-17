@@ -1,7 +1,7 @@
 // El PDF para la nutricionista. Se baja solo cuando se abre la pantalla de exportar.
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
-import { cantidadDe, fechaLarga, lineasPersona, nombreArchivo, notaMicros } from "./exportar.js";
+import { cantidadDe, fechaLarga, lineasPersona, nombreArchivo, notaMicros, textoDiferencia } from "./exportar.js";
 import { MICROS, textoMicro } from "./micros.js";
 
 const VERDE = [29, 107, 56];
@@ -120,8 +120,9 @@ export function armarPDF(d, { cuerpo = true } = {}) {
       if (micros.length) filas.push([{ content: limpio(micros.join(" · ")), colSpan: 6, styles: { fontSize: 7, textColor: GRIS } }]);
     }
     lugar(28);
-    texto(`${fechaLarga(dia.fecha)}: ${entero(dia.total.kcal)} kcal`, { tam: 11, negrita: true, despues: dia.conTotalAparte ? 0.5 : 1.5 });
-    if (dia.conTotalAparte) texto(`El total del día incluye el de ${dia.conTotalAparte}.`, { tam: 8, color: GRIS });
+    const notas = [dia.conTotalAparte && `El total del día incluye el de ${dia.conTotalAparte}.`, dia.diferencia && textoDiferencia(dia.diferencia)].filter(Boolean);
+    texto(`${fechaLarga(dia.fecha)}: ${entero(dia.total.kcal)} kcal`, { tam: 11, negrita: true, despues: notas.length ? 0.5 : 1.5 });
+    notas.forEach((n) => texto(limpio(n), { tam: 8, color: GRIS }));
     if (!filas.length) { y += 3; continue; }
     const numero = (cellWidth) => ({ halign: "right", cellWidth });
     tabla({
