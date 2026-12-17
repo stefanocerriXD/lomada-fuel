@@ -158,14 +158,20 @@ const num = (v, max) => {
 };
 const redondeo = (n) => Math.round(n * 10) / 10;
 
+// El alcohol tiene calorias (7 por gramo) pero no es proteina, carbo ni grasa: en esas bebidas las calorias no salen de los macros.
+export const CON_ALCOHOL = /cerveza|birra|\bvino|espumante|champa|fernet|whisky|vodka|\bgin\b|\bron\b|tequila|aperol|campari|licor|sidra|trago|mojito|caipi|daiquiri|gancia|cynar|vermut|sangria|clericot|negroni|spritz/i;
+
 // Un alimento con gramos y valores cada 100 g. Lo imposible se descarta.
+// La IA a veces da calorias que no cierran con sus macros: mandan los macros (P y C por 4, G por 9), salvo con alcohol.
 export function limpiarAlimento(a) {
   const nombre = String(a?.nombre || "").replace(/\s+/g, " ").trim().slice(0, 60);
   const gramos = num(a?.gramos, 2000);
   const p = num(a?.proteinas_100g, 100) ?? 0;
   const c = num(a?.carbohidratos_100g, 100) ?? 0;
   const g = num(a?.grasas_100g, 100) ?? 0;
-  const kcal = num(a?.kcal_100g, 950) ?? (p + c + g > 0 ? p * 4 + c * 4 + g * 9 : null);
+  const deMacros = p * 4 + c * 4 + g * 9;
+  let kcal = num(a?.kcal_100g, 950) ?? (p + c + g > 0 ? deMacros : null);
+  if (kcal != null && p + c + g > 0 && !CON_ALCOHOL.test(nombre) && Math.abs(kcal - deMacros) > Math.max(15, kcal * 0.12)) kcal = deMacros;
   if (!nombre || !gramos || kcal == null || p + c + g > 105) return null;
   const unidades = num(a?.unidades, 50);
   return { nombre, gramos: Math.round(gramos), unidades: unidades >= 1 ? Math.round(unidades) : null, por100: { kcal: Math.round(kcal), p: redondeo(p), c: redondeo(c), g: redondeo(g) } };

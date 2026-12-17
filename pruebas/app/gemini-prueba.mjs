@@ -72,6 +72,9 @@ assert.deepEqual(pedidos, [], "con menos de 5 s ni empieza");
 assert.deepEqual(limpiarAlimento({ nombre: "Arroz", gramos: "150 g", kcal_100g: "130", proteinas_100g: "2,7", carbohidratos_100g: 28, grasas_100g: 0.3 }).por100, { kcal: 130, p: 2.7, c: 28, g: 0.3 });
 assert.equal(limpiarAlimento({ nombre: "Pollo", gramos: 200, proteinas_100g: 25, carbohidratos_100g: 0, grasas_100g: 3 }).por100.kcal, 127);
 assert.equal(limpiarAlimento({ nombre: "Nada", gramos: 100 }), null);
+// Calorías que no cierran con los macros: mandan los macros. Con alcohol no (el alcohol no es un macro).
+assert.equal(limpiarAlimento({ nombre: "Milanesa", gramos: 150, kcal_100g: 400, proteinas_100g: 20, carbohidratos_100g: 10, grasas_100g: 10 }).por100.kcal, 210);
+assert.equal(limpiarAlimento({ nombre: "Cerveza rubia", gramos: 500, kcal_100g: 43, proteinas_100g: 0.5, carbohidratos_100g: 3.6, grasas_100g: 0 }).por100.kcal, 43);
 
 console.warn = silencio;
 console.log("IA (Gemini): pasaron");

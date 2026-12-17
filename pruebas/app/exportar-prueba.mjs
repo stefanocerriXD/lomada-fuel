@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright-core";
+
 const b = await chromium.launch({ channel: "chrome", headless: true });
 const errores = [];
 const pedidos = [];
@@ -18,6 +19,26 @@ const p = await ctx.newPage();
 p.on("pageerror", (e) => errores.push(e.message));
 await p.goto("http://localhost:5199");
 await p.waitForTimeout(4000);
+// Calorías que no salen de los macros: cada día dice de dónde viene la diferencia.
+const diferencias = await p.evaluate(async () => {
+  const { explicarDiferencia, textoDiferencia } = await import("/src/lib/exportar.js");
+  const al = (nombre, kcal, p, c, g) => ({ nombre, kcal, p, c, g });
+  const dia = (alimentos, total) => ({ total, conTotalAparte: null, comidas: [{ tipo: "Cena", nombre: "Cena", ...total, alimentos }] });
+  const x = explicarDiferencia(dia([al("Fernet con cola", 170, 0, 18, 0), al("Pizza", 800, 30, 90, 35), al("Alfajor", 250, 3, 35, 9)], { kcal: 1220, p: 33, c: 143, g: 44 }));
+  return {
+    kcal: x.kcal,
+    texto: textoDiferencia(x),
+    cierra: explicarDiferencia(dia([al("Pollo", 330, 62, 0, 7.2)], { kcal: 313, p: 62, c: 0, g: 7.2 })),
+    solo: textoDiferencia(explicarDiferencia({ total: { kcal: 400, p: 0, c: 0, g: 0 }, conTotalAparte: null, comidas: [{ tipo: "Almuerzo", nombre: "Tarta", kcal: 400, p: 0, c: 0, g: 0, alimentos: [] }] })),
+  };
+});
+assert.equal(Math.round(diferencias.kcal), 1220 - (33 * 4 + 143 * 4 + 44 * 9));
+assert.match(diferencias.texto, /Alcohol.*\+98 kcal \(Fernet con cola\)/);
+assert.match(diferencias.texto, /etiqueta.*Alfajor/);
+assert.equal(diferencias.cierra, null, "si cierra, nada");
+assert.match(diferencias.solo, /Cargado solo con calorías: \+400 kcal \(Tarta\)/);
+console.log(diferencias.texto);
+
 const tarjeta = p.getByRole("button", { name: /Exportar comidas/ });
 await tarjeta.scrollIntoViewIfNeeded();
 await tarjeta.click();
