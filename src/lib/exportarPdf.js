@@ -1,7 +1,7 @@
 // El PDF para la nutricionista. Se baja solo cuando se abre la pantalla de exportar.
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
-import { cantidadDe, fechaLarga, lineasPersona, nombreArchivo, notaMicros, textoDiferencia } from "./exportar.js";
+import { cantidadDe, fechaLarga, lineasPeriodo, lineasPersona, nombreArchivo, notaMicros, textoDiferencia } from "./exportar.js";
 import { MICROS, textoMicro } from "./micros.js";
 
 const VERDE = [29, 107, 56];
@@ -52,7 +52,7 @@ export function armarPDF(d, { cuerpo = true } = {}) {
   texto("Registro de comidas", { tam: 18, negrita: true, color: VERDE, despues: 1 });
   texto([d.nombre, d.titulo].filter(Boolean).join(" · "), { tam: 12, negrita: true, despues: 2 });
   lineasPersona(d, cuerpo).forEach((l) => texto(l, { despues: 0.8 }));
-  if (d.aguaPromedio) texto(`Agua: ${decimal(d.aguaPromedio / 1000)} litros por día`, { despues: 0.8 });
+  lineasPeriodo(d).forEach((l) => texto(limpio(l), { despues: 0.8 }));
   y += 4;
 
   const p = d.promedio;
@@ -73,12 +73,21 @@ export function armarPDF(d, { cuerpo = true } = {}) {
     lugar(40);
     texto(d.tipo === "dia" ? "Micronutrientes del día" : "Micronutrientes, promedio por día", { tam: 12, negrita: true });
     tabla({
-      head: [["Nutriente", "Consumo", "Referencia", "De la referencia"].map((t, n) => ({ content: t, styles: { halign: n ? "right" : "left" } }))],
+      head: [["Nutriente", "Consumo", "Referencia", "De la referencia", "Dato para"].map((t, n) => ({ content: t, styles: { halign: n ? "right" : "left" } }))],
       body: MICROS.filter((m) => d.microsPromedio[m.id] != null).map((m) => {
         const v = d.microsPromedio[m.id];
-        return [m.nombre, textoMicro(v, m.unidad), m.ref ? `${m.tope ? "hasta" : "al menos"} ${textoMicro(m.ref, m.unidad)}` : "-", m.ref ? `${Math.round((v * 100) / m.ref)}%` : "-"].map(limpio);
+        // Si el dato falta en parte de lo comido, el total es parcial: no se compara con la referencia como si fuera completo.
+        const cobertura = d.coberturaMicros?.[m.id];
+        const parcial = cobertura != null && cobertura < 0.8;
+        return [
+          m.nombre,
+          `${textoMicro(v, m.unidad)}${parcial ? " (parcial)" : ""}`,
+          m.ref ? `${m.tope ? "hasta" : "al menos"} ${textoMicro(m.ref, m.unidad)}` : "-",
+          m.ref && !parcial ? `${Math.round((v * 100) / m.ref)}%` : "-",
+          cobertura != null ? `${Math.round(cobertura * 100)}% de las kcal` : "-",
+        ].map(limpio);
       }),
-      columnStyles: aLaDerecha(1, 3),
+      columnStyles: aLaDerecha(1, 4),
     });
     y -= 2;
     texto(`${notaMicros(d)} Referencia general para adultos.`, { tam: 8, color: GRIS, despues: 6 });
@@ -87,8 +96,9 @@ export function armarPDF(d, { cuerpo = true } = {}) {
   if (d.dias.length > 1) {
     lugar(30);
     const conAgua = d.dias.some((x) => x.agua);
+    const conAlcohol = d.dias.some((x) => x.alcohol > 0);
     const conPeso = cuerpo && d.dias.some((x) => x.peso);
-    const titulos = ["Día", "kcal", "P (g)", "C (g)", "G (g)", ...(conAgua ? ["Agua (l)"] : []), ...(conPeso ? ["Peso (kg)"] : [])];
+    const titulos = ["Día", "kcal", "P (g)", "C (g)", "G (g)", ...(conAgua ? ["Agua (l)"] : []), ...(conAlcohol ? ["Alcohol (g)"] : []), ...(conPeso ? ["Peso (kg)"] : [])];
     texto("Día por día", { tam: 12, negrita: true });
     tabla({
       head: [titulos.map((t, n) => ({ content: t, styles: { halign: n ? "right" : "left" } }))],
@@ -96,9 +106,10 @@ export function armarPDF(d, { cuerpo = true } = {}) {
         limpio(fechaLarga(x.fecha).replace(/ de \d{4}$/, "")),
         entero(x.total.kcal), entero(x.total.p), entero(x.total.c), entero(x.total.g),
         ...(conAgua ? [x.agua ? decimal(x.agua / 1000) : "-"] : []),
+        ...(conAlcohol ? [x.alcohol > 0 ? decimal(x.alcohol) : "-"] : []),
         ...(conPeso ? [x.peso ? decimal(x.peso) : "-"] : []),
       ]),
-      columnStyles: aLaDerecha(1, 6),
+      columnStyles: aLaDerecha(1, 7),
     });
   }
 
@@ -114,7 +125,9 @@ export function armarPDF(d, { cuerpo = true } = {}) {
       ]);
       for (const a of c.alimentos) {
         const detalle = [a.marca, a.ingredientes.join(", ")].filter(Boolean).join(": ");
-        filas.push([limpio(`${a.nombre}${detalle ? ` (${detalle})` : ""}`), limpio(cantidadDe(a)), entero(a.kcal), entero(a.p), entero(a.c), entero(a.g)]);
+        const marcas = [a.estimado && "estimado", a.alcoholG > 0 && `alcohol ${decimal(a.alcoholG)} g`].filter(Boolean).join(", ");
+        filas.push([limpio(`${a.nombre}${detalle ? ` (${detalle})` : ""}${marcas ? ` [${marcas}]` : ""}`), limpio(cantidadDe(a)), entero(a.kcal), entero(a.p), entero(a.c), entero(a.g)]);
+        if (a.revisar.length) filas.push([{ content: limpio(`Revisar: ${a.revisar.join("; ")}`), colSpan: 6, styles: { fontSize: 7, textColor: [176, 70, 30] } }]);
       }
       const micros = MICROS.filter((m) => c.micros[m.id] != null).map((m) => `${m.nombre} ${textoMicro(c.micros[m.id], m.unidad)}`);
       if (micros.length) filas.push([{ content: limpio(micros.join(" · ")), colSpan: 6, styles: { fontSize: 7, textColor: GRIS } }]);

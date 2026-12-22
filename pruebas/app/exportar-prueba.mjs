@@ -30,10 +30,15 @@ const diferencias = await p.evaluate(async () => {
     texto: textoDiferencia(x),
     cierra: explicarDiferencia(dia([al("Pollo", 330, 62, 0, 7.2)], { kcal: 313, p: 62, c: 0, g: 7.2 })),
     solo: textoDiferencia(explicarDiferencia({ total: { kcal: 400, p: 0, c: 0, g: 0 }, conTotalAparte: null, comidas: [{ tipo: "Almuerzo", nombre: "Tarta", kcal: 400, p: 0, c: 0, g: 0, alimentos: [] }] })),
+    // Con los gramos de alcohol cargados, al alcohol va solo lo suyo (gramos x 7) y el resto queda como diferencia.
+    conGramos: textoDiferencia(explicarDiferencia(dia([{ ...al("Gin tonic", 260, 0, 20, 0), alcoholG: 22 }, al("Pizza", 800, 30, 90, 35)], { kcal: 1060, p: 30, c: 110, g: 35 }))),
   };
 });
 assert.equal(Math.round(diferencias.kcal), 1220 - (33 * 4 + 143 * 4 + 44 * 9));
-assert.match(diferencias.texto, /Alcohol.*\+98 kcal \(Fernet con cola\)/);
+// Sin los gramos de alcohol, no se le atribuye nada seguro: queda como estimado.
+assert.match(diferencias.texto, /Probablemente alcohol, sin los gramos cargados \(estimado\): \+98 kcal \(Fernet con cola\)/);
+assert.match(diferencias.conGramos, /Alcohol \(7 kcal por gramo, no es un macro\): \+154 kcal \(Gin tonic\)/);
+assert.match(diferencias.conGramos, /etiqueta.*\+26 kcal \(Gin tonic\)/);
 assert.match(diferencias.texto, /etiqueta.*Alfajor/);
 assert.equal(diferencias.cierra, null, "si cierra, nada");
 assert.match(diferencias.solo, /Cargado solo con calorías: \+400 kcal \(Tarta\)/);
@@ -63,6 +68,7 @@ await calcular.waitFor({ state: "detached" });
 assert.equal(pedidos.length, 1);
 assert.equal(pedidos[0].modo, "micros");
 assert.equal(new Set(pedidos[0].alimentos).size, pedidos[0].alimentos.length, "sin repetir alimentos");
+await hoja.locator(".lista-micros", { hasText: "Hierro" }).waitFor({ timeout: 5000 });
 assert.match(await hoja.locator(".lista-micros").innerText(), /Hierro[\s\S]*mg[\s\S]*% de la referencia/);
 await hoja.locator(".titulo-lista").scrollIntoViewIfNeeded();
 await p.waitForTimeout(500);
@@ -85,7 +91,7 @@ assert.ok(texto.startsWith("﻿Fecha;Comida;Título;Alimento"));
 const filas = texto.trim().split("\r\n");
 assert.ok(filas.length > 2);
 const columnas = filas[0].split(";").length;
-assert.equal(columnas, 25);
+assert.equal(columnas, 28, "con alcohol, origen y revisar");
 assert.ok(filas.slice(1).every((f) => f.includes('"') || f.split(";").length === columnas), "todas las filas con las mismas columnas");
 
 await hoja.getByRole("button", { name: "Copiar para ChatGPT" }).click();

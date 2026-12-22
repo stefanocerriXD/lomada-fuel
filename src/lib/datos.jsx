@@ -727,6 +727,11 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
   }, [cargarComidas, cargarMensajes, cargarReacciones, cargarSocial, cargarInvitaciones]);
 
   // Deslizar hacia abajo: trae todo de nuevo, también los logros y lo de cada pantalla.
+  // Después de corregir comidas viejas: baja solo lo que cambió (la historia guardada se completa con eso).
+  const recargarHistoria = useCallback(async () => {
+    await Promise.allSettled([cargarComidas(), cargarLogros()]);
+  }, [cargarComidas, cargarLogros]);
+
   const actualizarTodo = useCallback(async () => {
     await Promise.allSettled([refrescar(true, true), cargarLogros({ completa: true })]);
     window.dispatchEvent(new Event("lomada:registros"));
@@ -1057,6 +1062,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       progreso,
       registrosLogros,
       actualizarTodo,
+      recargarHistoria,
       cargarDia,
       perfilId,
       abrirPerfil,
@@ -1080,7 +1086,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       cargarExtras,
       cambiarAgua,
     }),
-    [usuario, grupo, misGrupos, cambiarGrupo, recargarGrupos, perfilesConFoto, castigo, comidasVisibles, fotos, estado, cargarComidas, cargarHistorial, cargarComida, respuesta, recetaAlChat, eliminarMensaje, cargarDia, perfilId, mensajesVisibles, mensajesListos, presentes, avisarEstado, reaccionesMensajes, alternarReaccionMensaje, lecturas, lecturasListas, sinLeer, marcarLeido, invitaciones, comidasInvitadas, cargarInvitaciones, firmarRutas, agregarMensaje, quitarMensaje, emitirChat, avisarActividad, comidasLogros, aguaLogros, registrosLogros, progreso, actualizarTodo, cargarPerfiles, whoop, cargarWhoop, salud, pesos, cargarSalud, reacciones, alternarReaccion, puntajes, puntuar, desempates, elegirDesempate, platosCinco, bloqueados, bloquear, desbloquear, extras, cargarExtras, cambiarAgua],
+    [usuario, grupo, misGrupos, cambiarGrupo, recargarGrupos, perfilesConFoto, castigo, comidasVisibles, fotos, estado, cargarComidas, cargarHistorial, cargarComida, respuesta, recetaAlChat, eliminarMensaje, cargarDia, perfilId, mensajesVisibles, mensajesListos, presentes, avisarEstado, reaccionesMensajes, alternarReaccionMensaje, lecturas, lecturasListas, sinLeer, marcarLeido, invitaciones, comidasInvitadas, cargarInvitaciones, firmarRutas, agregarMensaje, quitarMensaje, emitirChat, avisarActividad, comidasLogros, aguaLogros, registrosLogros, progreso, actualizarTodo, recargarHistoria, cargarPerfiles, whoop, cargarWhoop, salud, pesos, cargarSalud, reacciones, alternarReaccion, puntajes, puntuar, desempates, elegirDesempate, platosCinco, bloqueados, bloquear, desbloquear, extras, cargarExtras, cambiarAgua],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

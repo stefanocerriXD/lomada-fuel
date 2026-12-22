@@ -10,7 +10,8 @@ const p = await ctx.newPage();
 const errores = [];
 p.on("pageerror", (e) => errores.push(e.message));
 await p.goto("http://localhost:5199/?vista=chat");
-await p.waitForTimeout(1200);
+await p.getByLabel("Mensaje").waitFor({ timeout: 15000 });
+await p.waitForTimeout(300);
 
 const canales = () => p.evaluate(() => window.__canales.length);
 const nuevoMensaje = (id, texto, emitir) => p.evaluate(([i, t, e]) => {

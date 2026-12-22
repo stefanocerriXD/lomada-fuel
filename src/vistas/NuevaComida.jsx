@@ -24,6 +24,7 @@ const diaDeLaCarga = (fecha) => {
   return corto.charAt(0).toUpperCase() + corto.slice(1);
 };
 import { conPostreAlFinal, llevaPostre, macrosDeItem, sinPostre, sumarItems, tipoInfo, TIPOS } from "../lib/macros.js";
+import { problemasDe } from "../lib/validarAlimento.js";
 import { conCantidad, conUnidad, leerCantidad, mostrarCantidad, paraCargar, prepararItem, restar, sumar, textoMedida, unidadesDe } from "../lib/unidades.js";
 import { buscarTipicos } from "../data/alimentos-ar.js";
 import { etiquetaEstado } from "../lib/estadoAlimento.js";
@@ -264,23 +265,24 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
       const item = itemImportado(a);
       return { ...paraCargar(item), id: crypto.randomUUID(), salud_id: saludId, detalle_salud: true };
     });
-    // Lo que la app tuvo que estimar se ajusta para que cada total (kcal, P, C, G) dé exacto lo que mandó Salud.
-    const claves = { kcal: "kcal", p: "p", c: "c", g: "g" };
-    const factores = {};
-    for (const k of Object.keys(claves)) {
-      const suma = (lista) => lista.reduce((t, i) => t + (macrosDeItem(i)[k] || 0), 0);
-      const propios = suma(nuevos.filter((i) => !i.estimado));
-      const deEstimados = suma(nuevos.filter((i) => i.estimado));
-      const objetivo = Number(base[k]) || 0;
-      if (deEstimados > 0 && objetivo > propios) factores[k] = (objetivo - propios) / deEstimados;
-    }
-    if (Object.keys(factores).length) {
+    // Lo que la app tuvo que estimar se lleva a las calorías de Salud con un solo factor (la composición no cambia).
+    // Antes cada macro tenía su propio factor y eso inventaba alimentos imposibles (un cuadril con 5 g de proteína).
+    // Si los macros siguen sin dar lo de Salud, la comida guarda los totales de Salud como ajuste, a la vista.
+    const deSalud = macrosDeItem(base);
+    const kcalPropias = sumarItems(nuevos.filter((i) => !i.estimado)).kcal;
+    const kcalEstimadas = sumarItems(nuevos.filter((i) => i.estimado)).kcal;
+    if (kcalEstimadas > 0 && deSalud.kcal > kcalPropias) {
+      const f = (deSalud.kcal - kcalPropias) / kcalEstimadas;
       nuevos = nuevos.map((i) => {
         if (!i.estimado) return i;
-        const escalar = (v, k) => (factores[k] !== undefined ? v * factores[k] : v);
-        if (i.por100) return { ...i, por100: Object.fromEntries(Object.entries(i.por100).map(([k, v]) => [k, escalar(v, k)])) };
-        return { ...i, kcal: escalar(i.kcal, "kcal"), p: escalar(i.p, "p"), c: escalar(i.c, "c"), g: escalar(i.g, "g") };
+        if (i.por100) return { ...i, por100: Object.fromEntries(Object.entries(i.por100).map(([k, v]) => [k, typeof v === "number" ? v * f : v])) };
+        return { ...i, kcal: i.kcal * f, p: i.p * f, c: i.c * f, g: i.g * f };
       });
+    }
+    const conNuevos = sumarItems(nuevos);
+    if (!ajuste && ["kcal", "p", "c", "g"].some((k) => Math.abs((Number(deSalud[k]) || 0) - conNuevos[k]) > 1)) {
+      const resto = sumarItems(items.filter((i) => i.id !== base.id));
+      setAjuste(Object.fromEntries(["kcal", "p", "c", "g"].map((k) => [k, Math.round(resto[k] + (Number(deSalud[k]) || 0))])));
     }
     setItems((prev) => {
       const lugar = prev.findIndex((i) => i.id === base.id);
@@ -1112,11 +1114,14 @@ function Formulario({ carga, onGuardar, onImportarDia, onFiesta, onPostre, avisa
 
 export function FilaItem({ item, onCambiar, onQuitar, onCorregir = null }) {
   const m = macrosDeItem(item);
+  // Valores físicamente imposibles (macros que pesan más que el alimento, calorías sin macros): solo se avisa.
+  const aviso = problemasDe(item).find((x) => x.grave);
   return (
     <motion.div className={onCorregir ? "fila-item con-corregir" : "fila-item"} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
       <div className="fila-datos">
         <strong>{item.nombre}{etiquetaEstado(item) && <EtiquetaEstado texto={etiquetaEstado(item)} />}</strong>
         <span>{item.medida && !item.por100 ? `${item.medida} · ` : ""}{Math.round(m.kcal)} kcal · P {Math.round(m.p)} · C {Math.round(m.c)} · G {Math.round(m.g)}{item.estimado ? " · estimado" : ""}{item.ia === "sugerencia" ? " · sugerido por la IA" : item.ia === "voz" ? " · por tu descripción" : item.ia === "armado" ? " · calculado con IA" : item.ia === "correccion" ? " · corregido con IA" : item.ia ? " · por la foto" : ""}</span>
+        {aviso && <small className="fila-aviso">Revisar: {aviso.texto}</small>}
       </div>
       {onCorregir && <button type="button" className="boton-icono chico corregir" onClick={onCorregir} aria-label={`Corregir ${item.nombre}`}><PenLine size={16} /></button>}
       <button className="boton-icono chico" onClick={onQuitar} aria-label={`Quitar ${item.nombre}`}><Trash2 size={16} /></button>

@@ -4,6 +4,7 @@ import { aFecha, fechaLocal, haceDias } from "./fechas.js";
 import { esDeAppleSalud } from "./importar.js";
 import { macrosDeItem, sumarComidas, TIPOS, tipoInfo } from "./macros.js";
 import { MICROS, microsDe, sumarMicros, textoMicro } from "./micros.js";
+import { revisar } from "./validarAlimento.js";
 
 const entero = (n) => Math.round(Number(n) || 0);
 const miles = (n) => entero(n).toLocaleString("es-AR");
@@ -41,10 +42,11 @@ export function tituloRango(tipo, { desde, hasta }) {
 
 // Las calorías salen de cada alimento (etiqueta, tabla o IA); los macros por 4, 4 y 9 no siempre dan lo mismo.
 // El alcohol tiene calorías pero no es un macro, las etiquetas cuentan la fibra y hay cosas cargadas solo con calorías.
-const CON_ALCOHOL = /cerveza|birra|\bvino|espumante|champa|fernet|whisky|vodka|\bgin\b|\bron\b|tequila|aperol|campari|licor|sidra|trago|mojito|caipi|daiquiri|gancia|cynar|vermut|sangria|clericot|negroni|spritz/i;
+const CON_ALCOHOL = /cerveza|birra|\bvino|espumante|champa|fernet|whisky|vodka|\bgin\b|\bron\b|tequila|aperol|campari|licor|sidra|trago|mojito|caipi|daiquiri|gancia|cynar|vermut|sangria|clericot|negroni|spritz|j[aä]e?g+er/i;
 const deMacros = (m) => m.p * 4 + m.c * 4 + m.g * 9;
 const MOTIVOS = {
   alcohol: "alcohol (7 kcal por gramo, no es un macro)",
+  alcoholEstimado: "probablemente alcohol, sin los gramos cargados (estimado)",
   soloKcal: "cargado solo con calorías",
   etiqueta: "valores de etiqueta o estimados que no cierran con sus macros (fibra, redondeos)",
   comida: "calorías y macros de la comida que no cierran entre sí",
@@ -68,7 +70,15 @@ export function explicarDiferencia(dia) {
     const partes = c.alimentos.length ? c.alimentos : [{ ...c, nombre: c.nombre || c.tipo }];
     for (const a of partes) {
       const d = a.kcal - deMacros(a);
-      if (Math.abs(d) >= 10) sumar(motivo(a, a.alcohol || CON_ALCOHOL.test(a.nombre), !c.alimentos.length), d, a.nombre);
+      // Solo se atribuye al alcohol lo que dicen sus gramos (7 kcal cada uno); el resto queda como diferencia de la etiqueta.
+      if (a.alcoholG > 0) {
+        sumar("alcohol", a.alcoholG * 7, a.nombre);
+        const resto = d - a.alcoholG * 7;
+        if (Math.abs(resto) >= 10) sumar(motivo({ ...a, kcal: resto }, false, !c.alimentos.length), resto, a.nombre);
+      } else if (Math.abs(d) >= 10) {
+        const m = motivo(a, false, !c.alimentos.length);
+        sumar(m === "etiqueta" && CON_ALCOHOL.test(a.nombre) ? "alcoholEstimado" : m, d, a.nombre);
+      }
     }
   }
   // Lo que no se explica por las comidas viene del total del día aparte (Apple Salud o un resumen).
@@ -93,8 +103,14 @@ const horaDeCarga = (c) => {
   return fechaLocal(d) === c.fecha ? d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
 };
 
+// Gramos de alcohol puro: los del vaso (modo fiesta) o los cada 100 ml por lo que se tomó.
+export const alcoholDe = (a) => (Number(a?.alcohol) > 0 ? Number(a.alcohol) : a?.por100?.alcohol && Number(a.gramos) > 0 && !a.porPorcion ? (a.por100.alcohol * a.gramos) / 100 : 0);
+// Lo que no salió de una etiqueta o una tabla: estimado por la IA, importado sin macros o calculado.
+const esEstimado = (a) => Boolean(a.estimado || a.ia || (a.fuente === "importado" && !a.por100));
+
 function alimentoParaExportar(a, conMicros, tabla) {
   const micros = conMicros ? microsDe(a, tabla) : null;
+  const alcoholG = alcoholDe(a);
   return {
     nombre: a.nombre || "Sin nombre",
     marca: a.fuente === "receta" ? "" : a.marca || "",
@@ -102,7 +118,11 @@ function alimentoParaExportar(a, conMicros, tabla) {
     medida: a.unidad && a.unidad.g !== 1 ? `${coma(a.cantidad)} ${a.unidad.nombre}` : a.medida || "",
     ingredientes: (a.ingredientes || []).map((i) => i.nombre),
     ...macrosDeItem(a),
-    alcohol: Boolean(a.por100?.alcohol),
+    alcohol: alcoholG > 0,
+    alcoholG,
+    estimado: esEstimado(a),
+    // Los controles físicos solo avisan: los valores quedan como se cargaron.
+    revisar: a.fuente === "foto" ? [] : revisar(a).problemas.map((x) => x.texto),
     micros: micros?.valores || null,
     microsCompletos: Boolean(micros?.completo),
   };
@@ -140,6 +160,7 @@ export function juntar({ tipo, fecha, usuarioId, comidas, agua = [], pesos = [],
       conTotalAparte: delDia.some(esDeAppleSalud) ? "Apple Salud" : delDia.some((c) => c.tipo === "resumen") ? "un resumen importado" : null,
       comidas: lista,
       micros: sumarMicros(lista.map((c) => c.micros)),
+      alcohol: lista.reduce((t, c) => t + c.alimentos.reduce((s, a) => s + a.alcoholG, 0), 0),
       agua: Number(agua.find((a) => a.usuario_id === usuarioId && a.fecha === f)?.ml) || null,
       peso: Number(pesos.find((x) => x.fecha === f)?.peso_kg) || null,
       whoop: whoop[f] || null,
@@ -155,6 +176,17 @@ export function juntar({ tipo, fecha, usuarioId, comidas, agua = [], pesos = [],
   const deComida = dias.flatMap((d) => d.comidas).filter((c) => c.id !== "fiesta");
   const kcalTotal = deComida.reduce((t, c) => t + Math.max(c.kcal, c.alimentos.reduce((s, a) => s + a.kcal, 0)), 0);
   const kcalCubiertas = deComida.flatMap((c) => c.alimentos).filter((a) => a.microsCompletos).reduce((t, a) => t + a.kcal, 0);
+  // Cobertura de cada nutriente por separado: un alimento sin el dato no suma cero, suma "desconocido".
+  const coberturaMicros = Object.fromEntries(MICROS.map(({ id }) => [id, kcalTotal > 0
+    ? Math.min(1, deComida.flatMap((c) => c.alimentos).filter((a) => a.micros?.[id] != null).reduce((t, a) => t + a.kcal, 0) / kcalTotal)
+    : 0]));
+  // Todos los días del período, tengan o no comidas.
+  const diasPeriodo = [];
+  for (let f = r.desde; f <= r.hasta; f = haceDias(-1, aFecha(f))) diasPeriodo.push(f);
+  const aguaDe = (f) => Number(agua.find((a) => a.usuario_id === usuarioId && a.fecha === f)?.ml) || 0;
+  const diasConAgua = diasPeriodo.filter((f) => aguaDe(f) > 0);
+  const aguaTotal = diasConAgua.reduce((t, f) => t + aguaDe(f), 0);
+  const alcoholTotal = dias.reduce((t, d) => t + d.alcohol, 0);
   const anio = Number(salud?.anio_nacimiento);
   const metaKcal = Number(perfil.meta_calorias) || null;
 
@@ -178,7 +210,14 @@ export function juntar({ tipo, fecha, usuarioId, comidas, agua = [], pesos = [],
       ? Object.fromEntries(MICROS.map(({ id }) => [id, conMicros.some((d) => d.micros[id] != null) ? promedio((d) => d.micros[id], conMicros) : null]))
       : null,
     cobertura: kcalTotal > 0 ? Math.min(1, kcalCubiertas / kcalTotal) : 0,
-    aguaPromedio: conAgua.length ? promedio((d) => d.agua, conAgua) : null,
+    coberturaMicros,
+    diasPeriodo: diasPeriodo.length,
+    diasSinComidas: diasPeriodo.filter((f) => !conDatos.some((d) => d.fecha === f)),
+    // Agua: el promedio de los días que se cargó y el del período entero (los días sin cargar cuentan como sin dato, no como cero tomado).
+    aguaPromedio: diasConAgua.length ? aguaTotal / diasConAgua.length : conAgua.length ? promedio((d) => d.agua, conAgua) : null,
+    agua: { diasConRegistro: diasConAgua.length, promedioRegistrados: diasConAgua.length ? aguaTotal / diasConAgua.length : null, promedioPeriodo: diasPeriodo.length ? aguaTotal / diasPeriodo.length : null },
+    alcohol: { gramos: alcoholTotal, kcal: alcoholTotal * 7, dias: dias.filter((d) => d.alcohol > 0).length },
+    revisar: dias.flatMap((d) => d.comidas.flatMap((c) => c.alimentos.filter((a) => a.revisar.length).map((a) => ({ fecha: d.fecha, comida: c.tipo, nombre: a.nombre, marca: a.marca, problemas: a.revisar })))),
     pesos: pesos.filter((x) => x.fecha >= r.desde && x.fecha <= r.hasta && x.peso_kg).sort((a, b) => (a.fecha < b.fecha ? -1 : 1)).map((x) => ({ fecha: x.fecha, kg: Number(x.peso_kg) })),
     alimentos: propias.filter((c) => !["fiesta", "resumen"].includes(c.tipo)).flatMap((c) => c.alimentos || []).filter((a) => a.fuente !== "foto"),
   };
@@ -201,17 +240,43 @@ export function lineasPersona(d, conCuerpo) {
   return l.filter(Boolean);
 }
 
+// Cobertura de un nutriente: si falta el dato en buena parte de lo comido, el total es parcial.
+export const textoCobertura = (d, id) => {
+  const c = d.coberturaMicros?.[id];
+  if (c == null || c >= 0.95) return "";
+  return ` [parcial: dato para el ${Math.round(c * 100)}% de las calorías]`;
+};
+
+// Días, agua y alcohol del período: qué se cargó y qué no, sin rellenar con ceros lo que no se sabe.
+export function lineasPeriodo(d) {
+  const l = [];
+  if (d.tipo !== "dia") {
+    const sin = d.diasSinComidas || [];
+    l.push(`Días con comidas: ${d.diasConDatos} de ${d.diasPeriodo}${sin.length ? ` (sin registros: ${sin.map(fechaCorta).join(", ")}; no cuentan en los promedios)` : ""}`);
+  }
+  const a = d.agua;
+  if (a?.diasConRegistro) {
+    l.push(d.tipo === "dia"
+      ? `Agua: ${coma(a.promedioRegistrados / 1000)} litros`
+      : `Agua: cargada ${a.diasConRegistro} de ${d.diasPeriodo} días. Promedio de los días cargados: ${coma(a.promedioRegistrados / 1000)} l. Repartido en todo el período: ${coma(a.promedioPeriodo / 1000)} l por día`);
+  } else if (d.aguaPromedio) l.push(`Agua: ${coma(d.aguaPromedio / 1000)} litros por día`);
+  else l.push("Agua: sin registros en el período");
+  if (d.alcohol?.gramos > 0) l.push(`Alcohol puro: ${coma(d.alcohol.gramos)} g (${miles(d.alcohol.kcal)} kcal)${d.tipo === "dia" ? "" : ` en ${d.alcohol.dias} ${d.alcohol.dias === 1 ? "día" : "días"}`}. Se calcula como ml × graduación × 0,789`);
+  if (d.revisar?.length) l.push(`Alimentos para revisar: ${d.revisar.length} (valores que no cierran físicamente; se marcan con REVISAR y no se cambiaron)`);
+  return l;
+}
+
 // Para pegar en ChatGPT o mandar por mensaje.
 export function comoTexto(d, { cuerpo = true } = {}) {
   const l = [`# Registro de comidas: ${d.titulo}`, ...lineasPersona(d, cuerpo)];
   l.push("", `## Promedio por día (${d.diasConDatos} ${d.diasConDatos === 1 ? "día" : "días"} con comidas)`, macros(d.promedio));
-  if (d.aguaPromedio) l.push(`Agua: ${coma(d.aguaPromedio / 1000)} litros por día`);
+  l.push(...lineasPeriodo(d));
   if (d.dias.some((dia) => dia.diferencia)) l.push("Las calorías son las de cada alimento. Si no coinciden con P×4 + C×4 + G×9, cada día dice de dónde sale la diferencia.");
   if (d.microsPromedio) {
     l.push("", "## Micronutrientes, promedio por día", notaMicros(d));
     for (const m of MICROS) {
       const v = d.microsPromedio[m.id];
-      if (v != null) l.push(`- ${m.nombre}: ${textoMicro(v, m.unidad)}${m.ref ? ` (referencia: ${m.tope ? "hasta" : "al menos"} ${textoMicro(m.ref, m.unidad)})` : ""}`);
+      if (v != null) l.push(`- ${m.nombre}: ${textoMicro(v, m.unidad)}${m.ref ? ` (referencia: ${m.tope ? "hasta" : "al menos"} ${textoMicro(m.ref, m.unidad)})` : ""}${textoCobertura(d, m.id)}`);
     }
   }
   for (const dia of d.dias) {
@@ -219,6 +284,7 @@ export function comoTexto(d, { cuerpo = true } = {}) {
     if (dia.diferencia) l.push(textoDiferencia(dia.diferencia));
     const datos = [
       dia.agua && `agua ${coma(dia.agua / 1000)} l`,
+      dia.alcohol > 0 && `alcohol ${coma(dia.alcohol)} g (${miles(dia.alcohol * 7)} kcal)`,
       cuerpo && dia.peso && `peso ${coma(dia.peso)} kg`,
       cuerpo && dia.whoop?.calorias_quemadas && `gasto medido ${miles(dia.whoop.calorias_quemadas)} kcal`,
       cuerpo && dia.whoop?.sueno_horas && `sueño ${coma(dia.whoop.sueno_horas)} h`,
@@ -228,7 +294,7 @@ export function comoTexto(d, { cuerpo = true } = {}) {
       l.push("", `### ${c.tipo}${c.nombre ? `: ${c.nombre}` : ""}${c.hora ? ` (cargada ${c.hora})` : ""}`, macros(c));
       for (const a of c.alimentos) {
         const cantidad = cantidadDe(a);
-        l.push(`- ${a.nombre}${a.marca ? ` (${a.marca})` : ""}${cantidad ? `, ${cantidad}` : ""}: ${macros(a)}${a.ingredientes.length ? `. Ingredientes: ${a.ingredientes.join(", ")}` : ""}`);
+        l.push(`- ${a.nombre}${a.marca ? ` (${a.marca})` : ""}${cantidad ? `, ${cantidad}` : ""}: ${macros(a)}${a.alcoholG > 0 ? ` | alcohol ${coma(a.alcoholG)} g` : ""}${a.estimado ? " (estimado)" : ""}${a.ingredientes.length ? `. Ingredientes: ${a.ingredientes.join(", ")}` : ""}${a.revisar.length ? `. REVISAR: ${a.revisar.join("; ")}` : ""}`);
       }
       const micros = MICROS.filter((m) => c.micros[m.id] != null).map((m) => `${m.nombre[0].toLowerCase()}${m.nombre.slice(1)} ${textoMicro(c.micros[m.id], m.unidad)}`);
       if (micros.length) l.push(`Micronutrientes: ${micros.join(", ")}`);
@@ -247,14 +313,14 @@ export function comoCSV(d) {
     return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
   const CLAVES = ["kcal", "p", "c", "g"];
-  const filas = [["Fecha", "Comida", "Título", "Alimento", "Marca", "Cantidad", "Gramos", "Calorías (kcal)", "Proteínas (g)", "Carbohidratos (g)", "Grasas (g)", ...MICROS.map((m) => `${m.nombre} (${m.unidad})`)]];
+  const filas = [["Fecha", "Comida", "Título", "Alimento", "Marca", "Cantidad", "Gramos", "Calorías (kcal)", "Proteínas (g)", "Carbohidratos (g)", "Grasas (g)", "Alcohol (g)", "Origen", "Revisar", ...MICROS.map((m) => `${m.nombre} (${m.unidad})`)]];
   for (const dia of d.dias) {
     for (const c of dia.comidas) {
       const base = [dia.fecha, c.tipo, c.nombre];
-      for (const a of c.alimentos) filas.push([...base, a.nombre, a.marca, a.medida, a.gramos, ...CLAVES.map((k) => a[k]), ...MICROS.map((m) => a.micros?.[m.id])]);
+      for (const a of c.alimentos) filas.push([...base, a.nombre, a.marca, a.medida, a.gramos, ...CLAVES.map((k) => a[k]), a.alcoholG || null, a.estimado ? "estimado" : "", a.revisar.join("; "), ...MICROS.map((m) => a.micros?.[m.id])]);
       // Los totales corregidos a mano (o una comida sin alimentos): la diferencia va en su fila, así la suma da igual que en la app.
       const diferencia = CLAVES.map((k) => c[k] - c.alimentos.reduce((t, a) => t + a[k], 0));
-      if (Math.abs(diferencia[0]) > 3) filas.push([...base, c.alimentos.length ? "Ajuste del total a mano" : "Total de la comida", "", "", null, ...diferencia, ...MICROS.map(() => null)]);
+      if (Math.abs(diferencia[0]) > 3) filas.push([...base, c.alimentos.length ? "Ajuste del total a mano" : "Total de la comida", "", "", null, ...diferencia, null, "", "", ...MICROS.map(() => null)]);
     }
   }
   return `﻿${filas.map((f) => f.map(celda).join(";")).join("\r\n")}`;

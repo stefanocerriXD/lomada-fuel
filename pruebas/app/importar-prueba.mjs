@@ -191,8 +191,22 @@ assert.equal(marcas(["Huevo 72 kcal", "Huevo frito 72 kcal"].join(String.fromCha
   const real = leerResumen(fs.readFileSync(new URL("./archivos/mfp-real.txt", import.meta.url), "utf8"));
   const fila = filaDeComida(real, "merienda");
   assert.deepEqual(fila.alimentos.map((a) => a.nombre), ["galletas de arroz (Microbiotica)", "Queso Cottage (Festa)", "Maracuya (Yolita)", "Yogurt cremoso balance (Milkaut)"]);
-  const suma = (k) => Math.round(fila.alimentos.reduce((t, a) => t + a[k], 0));
-  assert.deepEqual([suma("kcal"), suma("p"), suma("c"), suma("g")], [139, 9, 22, 1], "los macros estimados se ajustan a los de la captura");
+  // La comida queda con los macros de la captura; los alimentos estimados no se deforman para que cierre la suma.
+  assert.deepEqual([fila.kcal, fila.p, fila.c, fila.g], [139, 9, 22, 1], "la comida guarda los macros de la captura");
+  for (const a of fila.alimentos.filter((x) => x.estimado)) {
+    const deMacros = a.p * 4 + a.c * 4 + a.g * 9;
+    assert.ok(Math.abs(deMacros - a.kcal) <= Math.max(8, a.kcal * 0.2), `${a.nombre}: sus macros explican sus calorías (${deMacros} vs ${a.kcal})`);
+    assert.ok(a.p + a.c + a.g <= (a.gramos || Infinity) * 1.05, `${a.nombre}: los macros no pesan más que el alimento`);
+  }
+}
+// Captura con alimentos con macros propios y otros estimados: los estimados no quedan con composiciones imposibles.
+{
+  const [f] = leerResumen(["Almuerzo 616", "C 60 P 50 G 20", "Cuadril (Carne Vacuna)", "210 g · 275 calorías", "Verduras Mixtas - V", "290 g · 81 calorías", "Arroz blanco", "200 g · 260 calorías", "C 56 P 5 G 1"].join(String.fromCharCode(10)));
+  assert.deepEqual([f.p, f.c, f.g], [50, 60, 20], "la comida con los macros de la captura");
+  const cuadril = f.alimentos.find((a) => /cuadril/i.test(a.nombre));
+  assert.ok(cuadril.p > 30, `el cuadril conserva su proteína (${cuadril.p} g en 210 g)`);
+  const verduras = f.alimentos.find((a) => /verduras/i.test(a.nombre));
+  assert.ok(verduras.c > 3, `las verduras conservan sus carbos (${verduras.c} g)`);
 }
 // Un macro imposible para las calorías: "C 71g" leído como "C713".
 {
