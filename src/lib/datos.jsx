@@ -104,14 +104,19 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
   perfilesRef.current = perfiles;
   const [extras, setExtras] = useState({ disponible: false, favoritas: [], agua: [], desafios: [], medallas: [] });
 
+  // Los perfiles también quedan en el celu: al abrir la app se muestran enseguida, sin esperar a la red.
+  const clavePerfiles = `perfiles:${usuario.id}:${grupo.id || "lomada"}`;
+  const perfilesDeLaRed = useRef(false);
   const cargarPerfiles = useCallback(async () => {
     const { data, error } = await supabase.from("perfiles").select("*");
     if (error) throw error;
+    perfilesDeLaRed.current = true;
     const mapa = Object.fromEntries(data.map((p) => [p.id, { ...AVATAR_BASE, ...p }]));
     configurarTotales(mapa);
     setPerfiles(mapa);
+    guardarGrupo(clavePerfiles, { filas: data });
     return mapa;
-  }, []);
+  }, [clavePerfiles]);
 
   const firmarRutas = useCallback(async (todas, { forzar = false } = {}) => {
     // Solo se firma lo nuevo o lo vencido: firmar de nuevo cambia el link y la foto parpadea.
@@ -666,7 +671,23 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
 
   useEffect(() => {
     let activo = true;
+    let conCopia = false;
     (async () => {
+      // Lo que quedó en el celu de la última vez (perfiles y comidas del grupo) se muestra ya, sin esperar a la red;
+      // lo nuevo llega atrás y lo reemplaza. Sin copia (primera vez, o se cerró sesión), se espera como siempre.
+      const [copiaPerfiles, copiaComidas] = await Promise.all([leerGrupo(clavePerfiles), leerGrupo(`comidas:${claveCopia}`)]);
+      if (activo && copiaPerfiles?.filas.some((p) => p.id === usuario.id) && copiaComidas?.filas.length) {
+        if (!perfilesDeLaRed.current) {
+          const mapa = Object.fromEntries(copiaPerfiles.filas.map((p) => [p.id, { ...AVATAR_BASE, ...p }]));
+          configurarTotales(mapa);
+          setPerfiles(mapa);
+        }
+        setComidas((actuales) => (actuales.length ? actuales : copiaComidas.filas));
+        conCopia = true;
+        setEstado({ listo: true, error: "" });
+        // Primero las fotos de arriba (las más nuevas), después el resto.
+        firmarFotos(copiaComidas.filas.slice(0, 12)).then(() => firmarFotos(copiaComidas.filas.slice(12))).catch(() => {});
+      }
       try {
         const nombre = usuario.user_metadata?.nombre || usuario.email.split("@")[0];
         // Tiene que existir antes de cualquier comida o mensaje, que dependen del perfil.
@@ -680,7 +701,8 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
         if (!perfilesCargados) await cargarPerfiles();
         if (activo) setEstado({ listo: true, error: "" });
       } catch (err) {
-        if (activo) setEstado({ listo: true, error: err.message || "No se pudieron cargar los datos" });
+        // Si ya se ve lo guardado (por ejemplo, sin señal), se sigue con eso.
+        if (activo && !conCopia) setEstado({ listo: true, error: err.message || "No se pudieron cargar los datos" });
       }
     })();
 
@@ -705,6 +727,11 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
   }, [cargarComidas, cargarMensajes, cargarReacciones, cargarSocial, cargarInvitaciones]);
 
   // Deslizar hacia abajo: trae todo de nuevo, también los logros y lo de cada pantalla.
+  // Después de corregir comidas viejas: baja solo lo que cambió (la historia guardada se completa con eso).
+  const recargarHistoria = useCallback(async () => {
+    await Promise.allSettled([cargarComidas(), cargarLogros()]);
+  }, [cargarComidas, cargarLogros]);
+
   const actualizarTodo = useCallback(async () => {
     await Promise.allSettled([refrescar(true, true), cargarLogros({ completa: true })]);
     window.dispatchEvent(new Event("lomada:registros"));
@@ -1035,6 +1062,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       progreso,
       registrosLogros,
       actualizarTodo,
+      recargarHistoria,
       cargarDia,
       perfilId,
       abrirPerfil,
@@ -1058,7 +1086,7 @@ export function DatosProvider({ usuario, grupo = GRUPO_BASE, misGrupos = SIN_GRU
       cargarExtras,
       cambiarAgua,
     }),
-    [usuario, grupo, misGrupos, cambiarGrupo, recargarGrupos, perfilesConFoto, castigo, comidasVisibles, fotos, estado, cargarComidas, cargarHistorial, cargarComida, respuesta, recetaAlChat, eliminarMensaje, cargarDia, perfilId, mensajesVisibles, mensajesListos, presentes, avisarEstado, reaccionesMensajes, alternarReaccionMensaje, lecturas, lecturasListas, sinLeer, marcarLeido, invitaciones, comidasInvitadas, cargarInvitaciones, firmarRutas, agregarMensaje, quitarMensaje, emitirChat, avisarActividad, comidasLogros, aguaLogros, registrosLogros, progreso, actualizarTodo, cargarPerfiles, whoop, cargarWhoop, salud, pesos, cargarSalud, reacciones, alternarReaccion, puntajes, puntuar, desempates, elegirDesempate, platosCinco, bloqueados, bloquear, desbloquear, extras, cargarExtras, cambiarAgua],
+    [usuario, grupo, misGrupos, cambiarGrupo, recargarGrupos, perfilesConFoto, castigo, comidasVisibles, fotos, estado, cargarComidas, cargarHistorial, cargarComida, respuesta, recetaAlChat, eliminarMensaje, cargarDia, perfilId, mensajesVisibles, mensajesListos, presentes, avisarEstado, reaccionesMensajes, alternarReaccionMensaje, lecturas, lecturasListas, sinLeer, marcarLeido, invitaciones, comidasInvitadas, cargarInvitaciones, firmarRutas, agregarMensaje, quitarMensaje, emitirChat, avisarActividad, comidasLogros, aguaLogros, registrosLogros, progreso, actualizarTodo, recargarHistoria, cargarPerfiles, whoop, cargarWhoop, salud, pesos, cargarSalud, reacciones, alternarReaccion, puntajes, puntuar, desempates, elegirDesempate, platosCinco, bloqueados, bloquear, desbloquear, extras, cargarExtras, cambiarAgua],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

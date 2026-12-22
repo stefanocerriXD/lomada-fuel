@@ -416,6 +416,14 @@ function leerMedidas(texto) {
   });
 }
 
+// En las bebidas con alcohol, las calorías que no explican los macros son del alcohol (7 kcal por gramo).
+const CON_ALCOHOL = /\b(cerveza|vino|espumante|fernet|gin|whisky|vodka|aperol|sidra|licor|trago)\b/;
+const alcoholDe = (nombre, kcal, p, c, g) => {
+  if (!CON_ALCOHOL.test(normalizar(nombre)) || /sin alcohol/.test(normalizar(nombre))) return {};
+  const gramos = Math.round(((kcal - p * 4 - c * 4 - g * 9) / 7) * 10) / 10;
+  return gramos > 0 ? { alcohol: gramos } : {};
+};
+
 const BASE = FILAS.map(([nombre, kcal, p, c, g, medidas, otros = "", estado]) => {
   const lista = leerMedidas(medidas);
   return {
@@ -424,7 +432,7 @@ const BASE = FILAS.map(([nombre, kcal, p, c, g, medidas, otros = "", estado]) =>
     marca: "",
     fuente: "tipico",
     // Fibra y azúcar, para el ratio de la comida.
-    por100: { kcal, p, c, g, ...fibraAzucarTipico(nombre, c) },
+    por100: { kcal, p, c, g, ...fibraAzucarTipico(nombre, c), ...alcoholDe(nombre, kcal, p, c, g) },
     medidas: lista,
     porcion: { nombre: `1 ${lista[0].nombre}`, g: lista[0].g },
     indice: normalizar(`${nombre} ${otros}`),

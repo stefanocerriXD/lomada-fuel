@@ -6,11 +6,12 @@ import Tutorial from "../componentes/Tutorial.jsx";
 import ObjetivosMFP from "../componentes/ObjetivosMFP.jsx";
 import MisGrupos from "../componentes/MisGrupos.jsx";
 import MiMotivacion from "../componentes/MiMotivacion.jsx";
+const RevisarAlimentos = perezosa(() => import("../componentes/RevisarAlimentos.jsx"));
 import { Suspense, useEffect, useState } from "react";
 import { perezosa } from "../lib/perezosa.js";
 import Recuperable, { CargandoSeccion } from "../componentes/Recuperable.jsx";
 import { motion } from "motion/react";
-import { ArrowLeft, Bell, BellOff, BookOpen, Camera, Check, ChefHat, ChevronRight, Crown, Download, FileText, HeartPulse, KeyRound, ListChecks, Lock, LogOut, Megaphone, MessageSquarePlus, MoonStar, Palette, Plane, RefreshCw, Skull, Sprout, SunMedium, Target, Unplug, UserRound, Users, Volume2, VolumeX, Watch } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, BookOpen, Camera, Check, ChefHat, ClipboardCheck, ChevronRight, Crown, Download, FileText, HeartPulse, KeyRound, ListChecks, Lock, LogOut, Megaphone, MessageSquarePlus, MoonStar, Palette, Plane, RefreshCw, Skull, Sprout, SunMedium, Target, Unplug, UserRound, Users, Volume2, VolumeX, Watch } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import { useDatos } from "../lib/datos.jsx";
 import { guardarTema, leerTema } from "../lib/tema.js";
@@ -154,6 +155,7 @@ export default function Ajustes({ avisar, onEditarCuerpo, pedido }) {
     { grupo: "Vos", id: "registros", titulo: "Registros diarios", detalle: "Creatina, gym, tus actividades y recordatorios", icono: ListChecks },
     { grupo: "Vos", id: "motivacion", titulo: "Viaje y Match Day", detalle: "Tu cuenta regresiva y tu día de partido", icono: Plane },
     { grupo: "Vos", id: "recetas", titulo: "Mis recetas", detalle: "Tus comidas caseras por porción", icono: ChefHat },
+    { grupo: "Vos", id: "revisar-alimentos", titulo: "Revisar mis alimentos", detalle: "Valores que no cierran y cómo corregirlos", icono: ClipboardCheck },
     { grupo: "Tu grupo", id: "grupos", titulo: "Grupos", detalle: pedidosGrupo > 0 ? `${pedidosGrupo} ${pedidosGrupo === 1 ? "pedido" : "pedidos"} para entrar` : misGrupos.length > 1 ? misGrupos.map((g) => g.nombre).join(" · ") : "Crear un grupo o sumarte con un código", icono: Users, nuevo: pedidosGrupo > 0, pastilla: String(pedidosGrupo) },
     { grupo: "Tu grupo", id: "caca", titulo: grupo.conBocha ? "La cacona 💩" : "La maldición de la cacona 💩", detalle: grupo.conBocha ? "La regla de las fotos y el Bocha" : "La regla de la foto del día", icono: Skull },
     { grupo: "Tu grupo", id: "privacidad", titulo: "Privacidad", detalle: "Qué ve el grupo", icono: Lock },
@@ -289,6 +291,7 @@ export default function Ajustes({ avisar, onEditarCuerpo, pedido }) {
       {seccion === "caca" && <LaCaca avisar={avisar} />}
       {seccion === "registros" && <AjustesRegistros avisar={avisar} />}
       {seccion === "motivacion" && <MiMotivacion avisar={avisar} />}
+      {seccion === "revisar-alimentos" && <Recuperable><Suspense fallback={<CargandoSeccion />}><RevisarAlimentos avisar={avisar} /></Suspense></Recuperable>}
       {seccion === "actualizaciones" && <Actualizaciones />}
       {seccion === "legal" && <section className="tarjeta ajuste"><PrivacidadTerminos /></section>}
       {seccion === "grupos" && <MisGrupos avisar={avisar} />}

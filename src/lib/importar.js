@@ -289,6 +289,11 @@ function completarAlimento(a) {
 }
 
 export function leerAlimentos(lineas, totalDelTitulo) {
+  return leerComida(lineas, totalDelTitulo).alimentos;
+}
+
+// Los alimentos de una comida y, si la captura los trae, los macros de toda la comida.
+function leerComida(lineas, totalDelTitulo) {
   const hallados = [];
   let actual = null;
   let agregadas = 0;
@@ -373,7 +378,8 @@ export function leerAlimentos(lineas, totalDelTitulo) {
     }
     unicos.push(alimento);
   }
-  return ajustarEstimados(cuadrarPesoYCalorias(sinFilaDeTotal(unicos), totalDelTitulo), macrosDeLaComida);
+  const alimentos = cuadrarPesoYCalorias(sinFilaDeTotal(unicos), totalDelTitulo);
+  return { alimentos, macros: macrosDeLaCaptura(alimentos, macrosDeLaComida) };
 }
 
 // Peso y calorías cruzados: nada tiene más de 9 kcal por gramo, así que "Aceite 90 g 10 kcal" estaba al revés.
@@ -406,23 +412,16 @@ function leerMacrosSueltos(linea) {
   return { p: valor("P"), c: valor("C"), g: valor("GF") };
 }
 
-// Si la captura trae los macros de toda la comida, los alimentos estimados se corrigen para que la suma dé igual.
-function ajustarEstimados(lista, leido) {
-  if (!leido || !lista.some((a) => a.estimado)) return lista;
+// Si la captura trae los macros de toda la comida y hay alimentos estimados, esos macros son los de la comida.
+// Antes se repartían entre los estimados con un factor distinto para cada macro, y eso inventaba composiciones
+// imposibles (un cuadril con 5 g de proteína, verduras sin carbos). Ahora cada alimento queda con la composición
+// de la lista (proporcional a sus calorías) y la comida guarda los macros de la captura.
+function macrosDeLaCaptura(lista, leido) {
+  if (!leido || !lista.some((a) => a.estimado)) return null;
   const objetivo = macrosPosibles(leido, lista.reduce((t, a) => t + a.kcal, 0));
-  const factores = {};
-  for (const k of ["p", "c", "g"]) {
-    if (objetivo[k] === undefined) continue;
-    const propios = lista.filter((a) => !a.estimado).reduce((t, a) => t + a[k], 0);
-    const estimados = lista.filter((a) => a.estimado).reduce((t, a) => t + a[k], 0);
-    if (estimados > 0) factores[k] = Math.max(0, objetivo[k] - propios) / estimados;
-  }
-  return lista.map((a) => {
-    if (!a.estimado) return a;
-    const nuevo = { ...a };
-    for (const [k, f] of Object.entries(factores)) nuevo[k] = Math.round(a[k] * f * 10) / 10;
-    return { ...nuevo, ...macrosPosibles(nuevo) };
-  });
+  const r = {};
+  for (const k of ["p", "c", "g"]) if (objetivo[k] !== undefined) r[k] = objetivo[k];
+  return Object.keys(r).length ? r : null;
 }
 
 // Muchas apps muestran al final el total de la comida como si fuera otra fila: si una fila suma exactamente lo de las demás, es el total.
@@ -436,9 +435,9 @@ function sinFilaDeTotal(lista) {
   return i >= 0 ? lista.filter((_, j) => j !== i) : lista;
 }
 
-function sumarAlimentos(alimentos) {
+function sumarAlimentos(alimentos, macrosDeLaComida = null) {
   const total = alimentos.reduce((t, a) => ({ kcal: t.kcal + a.kcal, p: t.p + a.p, c: t.c + a.c, g: t.g + a.g }), { kcal: 0, p: 0, c: 0, g: 0 });
-  return { ...completar(total), alimentos };
+  return { ...completar({ ...total, ...(macrosDeLaComida || {}) }), alimentos };
 }
 
 // Con el peso se puede seguir ajustando la cantidad después de importar.
@@ -502,16 +501,16 @@ export function leerResumen(texto) {
     // "Almuerzo 640" sin etiqueta: el número del título son las calorías.
     const delTitulo = numerosDe(s.lineas[0])[0]?.valor;
     if (!v.kcal && delTitulo >= 20) v.kcal = delTitulo;
-    const alimentos = leerAlimentos(s.lineas.slice(1), delTitulo);
+    const { alimentos, macros } = leerComida(s.lineas.slice(1), delTitulo);
     if (porComida.has(s.tipo)) continue;
-    if (alimentos.length) porComida.set(s.tipo, sumarAlimentos(alimentos));
+    if (alimentos.length) porComida.set(s.tipo, sumarAlimentos(alimentos, macros));
     else if (tieneDatos(v)) porComida.set(s.tipo, completar(v));
   }
 
   const sueltas = secciones.filter((x) => !x.tipo).flatMap((x) => x.lineas);
   const general = leerMacros(sueltas);
-  const alimentosSueltos = porComida.size ? [] : leerAlimentos(sueltas);
-  if (alimentosSueltos.length) return [{ tipo: "resumen", ...sumarAlimentos(alimentosSueltos) }];
+  const sueltos = porComida.size ? { alimentos: [] } : leerComida(sueltas);
+  if (sueltos.alimentos.length) return [{ tipo: "resumen", ...sumarAlimentos(sueltos.alimentos, sueltos.macros) }];
   const comidasConMacros = [...porComida.values()].some((v) => v.p || v.c || v.g);
   const generalConMacros = general.p || general.c || general.g;
 

@@ -80,6 +80,12 @@ db.desafios = [
   { id: "d2", tipo: "fotos", meta: 3, inicio: hoy(12), fin: hoy(6), creado_por: "u2", creado_en: ts(12, 9) },
 ];
 db.medallas = [{ usuario_id: "u2", codigo: "racha:1" }, { usuario_id: "u3", codigo: "comidas:1" }];
+// Alimentos con valores imposibles, para Revisar mis alimentos.
+if (window.__alimentosMal) {
+  const papa = (gramos) => ({ nombre: "Papa hervida sin cáscara", fuente: "importado", gramos, por100: { kcal: 70, p: 0.4, c: 15.8, g: 0.1 }, kcal: 0.7 * gramos, p: 0.004 * gramos, c: 0.158 * gramos, g: 0.001 * gramos, estimado: true });
+  db.comidas.find((x) => x.id === "c8").alimentos = [papa(200)];
+  db.comidas.find((x) => x.id === "c9").alimentos = [papa(100), { nombre: "Cacao amargo", marca: "Mayana", fuente: "etiqueta", gramos: 5, unidad: { nombre: "g", g: 1 }, cantidad: 5, por100: { kcal: 360, p: 36, c: 76, g: 6 } }];
+}
 window.__db = db;
 db.comidas.push(c("cs", "u1", "resumen", 1, 23, "Resumen de Apple Salud", 1800, 90, 200, 60));
 db.reacciones_mensajes = [{ mensaje_id: "m5", usuario_id: "u3", emoji: "😂" }];
@@ -156,7 +162,8 @@ class Consulta {
   update(fila) { this.op = "update"; this.fila = fila; return this; }
   delete() { this.op = "delete"; return this; }
   then(ok, mal) {
-    const demora = this.op === "insert" && this.tabla === "mensajes" ? window.__demoraInsert || 0 : 0;
+    // __redLenta: cada consulta tarda eso (como con poca señal).
+    const demora = (this.op === "insert" && this.tabla === "mensajes" ? window.__demoraInsert || 0 : 0) + (window.__redLenta || 0);
     return new Promise((listo) => setTimeout(listo, demora)).then(() => this.correr()).then(ok, mal);
   }
   correr() {

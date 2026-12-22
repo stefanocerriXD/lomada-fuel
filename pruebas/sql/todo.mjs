@@ -978,6 +978,24 @@ assert.match(jobs52["lomada-matchday"], /"tipo":"matchday"/);
 assert.match(jobs52["lomada-matchday-previa"], /"tipo":"matchday_previa"/);
 console.log("052: pruebas pasadas");
 
+// ===== 082: sacar el Match Day de los domingos (va despues de 052) =====
+{
+  const s082 = fs.readFileSync(raiz + "082_sacar_matchday_domingo.sql", "utf8");
+  assert.ok(/^[\x01-\x7f]*$/.test(s082), "082 en ASCII");
+  // U[0] y U[1] quedaron con el domingo que cargo el 052; U[2] arma el suyo el domingo pero a otra hora.
+  await db.query("update motivacion set match_activo = true, match_dia = 0, match_hora = 18, match_nombre = 'futbol' where usuario_id = $1", [U[2]]);
+  const antes82 = await match52("matchday", "2026-12-20");
+  assert.ok(de52(antes82, "https://p/0") && de52(antes82, "https://p/1"), "antes les llegaba el del domingo");
+  console.log((await db.exec(s082)).at(-1).rows[0].resultado);
+  await db.exec(s082);
+  const despues82 = await match52("matchday", "2026-12-20");
+  assert.equal(de52(despues82, "https://p/0"), undefined, "el domingo cargado de fabrica ya no llega");
+  assert.equal(de52(despues82, "https://p/1"), undefined);
+  assert.match(de52(despues82, "https://p/2").cuerpo, /Hoy a las 18 hay futbol/, "el que se armo cada uno sigue");
+  await db.query("update motivacion set match_activo = false where usuario_id = $1", [U[2]]);
+  console.log("082: pruebas pasadas");
+}
+
 // ===== 053: registros a medida y recordatorios propios =====
 await db.exec("create or replace function cron.unschedule(n text) returns boolean language sql as $$ delete from cron.job where jobname = n returning true $$;");
 const s053 = fs.readFileSync(raiz + "053_registros_y_recordatorios.sql", "utf8");
@@ -2003,3 +2021,4 @@ console.log("backup: pruebas pasadas");
   await db.query("delete from fotos_achicadas");
   console.log("081: pruebas pasadas");
 }
+
