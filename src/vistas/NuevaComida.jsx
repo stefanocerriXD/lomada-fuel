@@ -27,6 +27,7 @@ import { conPostreAlFinal, llevaPostre, macrosDeItem, sinPostre, sumarItems, tip
 import { problemasDe } from "../lib/validarAlimento.js";
 import { conCantidad, conUnidad, leerCantidad, mostrarCantidad, paraCargar, prepararItem, restar, sumar, textoMedida, unidadesDe } from "../lib/unidades.js";
 import { buscarTipicos } from "../data/alimentos-ar.js";
+import { buscarMcDonalds } from "../data/mcdonalds.js";
 import { etiquetaEstado } from "../lib/estadoAlimento.js";
 import { Avatar, Hoja, Numero, vibrar } from "../componentes/Base.jsx";
 import IconoComida from "../componentes/IconoComida.jsx";
@@ -1302,6 +1303,8 @@ export function Resultados({ texto, onElegir, propios, anteriores = null, onArma
   const usoDe = (a) => usados.get(claveAlimento(a)) || (a.marca ? null : usados.get(claveAlimento({ nombre: a.nombre })));
   // De la lista propia (comidas caseras), pocas: lo que más se busca son marcas.
   const locales = useMemo(() => buscarTipicos(texto).slice(0, 5), [texto]);
+  // McDonald's de Argentina y de Brasil, con lo que publica cada país.
+  const mcdonalds = useMemo(() => (texto.trim().length >= 2 ? buscarMcDonalds(texto).slice(0, 8) : []), [texto]);
   const [productos, setProductos] = useState([]);
   const [catalogo, setCatalogo] = useState([]);
   const [buscando, setBuscando] = useState(false);
@@ -1383,6 +1386,15 @@ export function Resultados({ texto, onElegir, propios, anteriores = null, onArma
         </>
       )}
 
+      {mcdonalds.length > 0 && (
+        <>
+          <h3 className="titulo-lista">McDonald's</h3>
+          <ul className="resultados">
+            {mcdonalds.map((a) => <FilaResultado key={a.id} alimento={a} onElegir={onElegir} uso={usoDe(a)} />)}
+          </ul>
+        </>
+      )}
+
       {anteriores}
 
       {recetas.length > 0 && (
@@ -1415,7 +1427,7 @@ export function Resultados({ texto, onElegir, propios, anteriores = null, onArma
       )}
 
       {falla && <p className="nota">No pudimos buscar productos. Probá de nuevo.</p>}
-      {conMarcas && !buscando && !falla && !marcas.length && locales.length === 0 && limpio.length >= 2 && (
+      {conMarcas && !buscando && !falla && !marcas.length && locales.length === 0 && mcdonalds.length === 0 && limpio.length >= 2 && (
         <p className="nota">{onArmar ? "Sin resultados. Probá con otra palabra o armalo con el botón." : "Sin resultados. Probá con otra palabra o cargalo a mano."}</p>
       )}
       {!largo && armar}
